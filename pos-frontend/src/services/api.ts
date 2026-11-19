@@ -1,0 +1,111 @@
+const API_BASE = '/api';
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem('fb_token');
+}
+
+export function setAuthToken(token: string) {
+  localStorage.setItem('fb_token', token);
+}
+
+export function removeAuthToken() {
+  localStorage.removeItem('fb_token');
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = getAuthToken();
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+
+  if (token) {
+    (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Request failed');
+  }
+
+  return data;
+}
+
+export const api = {
+  // Auth
+  login: (credentials: { username: string; password: string }) =>
+    request<{ token: string; user: any; activeShift: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    }),
+
+  verifyAdminPassword: (adminPassword: string) =>
+    request<{ verified: boolean; adminUserId?: string; adminName?: string }>('/auth/verify-admin-password', {
+      method: 'POST',
+      body: JSON.stringify({ adminPassword }),
+    }),
+
+  // Shifts
+  openShift: (payload: { openingFloat: number; notes?: string }) =>
+    request<{ shift: any }>('/shifts/open', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getActiveShift: () => request<{ activeShift: any }>('/shifts/active'),
+
+  recordCashMovement: (payload: { type: 'CASH_IN' | 'CASH_OUT'; amount: number; reason: string }) =>
+    request<{ movement: any }>('/shifts/cash-movement', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  closeShift: (payload: { countedCash: number; notes?: string }) =>
+    request<{ summary: any }>('/shifts/close', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Menu & Inventory
+  getMenu: () => request<{ categories: any[] }>('/menu'),
+
+  toggleAvailability: (payload: { targetType: 'PRODUCT' | 'VARIANT'; targetId: string; isAvailable: boolean }) =>
+    request<{ success: boolean }>('/menu/availability', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getInventory: () => request<{ ingredients: any[] }>('/inventory'),
+
+  // Orders
+  createOrder: (payload: any) =>
+    request<{ order: any }>('/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  punchOrder: (id: string) =>
+    request<{ order: any; message: string }>(`/orders/${id}/punch`, {
+      method: 'POST',
+    }),
+
+  collectPayment: (id: string, payload: any) =>
+    request<{ success: boolean; order: any }>(`/orders/${id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  cancelOrder: (id: string, payload: { reason: string; adminPassword: string }) =>
+    request<{ success: boolean; order: any }>(`/orders/${id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getActiveOrders: () => request<{ orders: any[] }>('/orders/active'),
+};
+

@@ -1,0 +1,281 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../../services/api';
+import { adminApi } from '../../services/adminApi';
+import { Search, RefreshCw, ShoppingBag, Check, X } from 'lucide-react';
+
+interface MenuVariant {
+  id: string;
+  name: string;
+  price: number;
+  isAvailable: boolean;
+}
+
+interface MenuProduct {
+  id: string;
+  name: string;
+  description: string | null;
+  isKitchenItem: boolean;
+  isAvailable: boolean;
+  variants: MenuVariant[];
+}
+
+interface MenuCategory {
+  id: string;
+  name: string;
+  products: MenuProduct[];
+}
+
+export const MenuTab: React.FC = () => {
+  // SWR: Initialize instantly from cache
+  const [categories, setCategories] = useState<MenuCategory[]>(() => {
+    try {
+      const cached = sessionStorage.getItem('fb_cache_menu');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [activeCategoryId, setActiveCategoryId] = useState<string>('ALL');
+  const [error, setError] = useState('');
+
+  const fetchMenu = async (isManual = false) => {
+    if (isManual) setLoading(true);
+    setError('');
+    try {
+      const data = await api.getMenu();
+      setCategories(data.categories);
+      sessionStorage.setItem('fb_cache_menu', JSON.stringify(data.categories));
+    } catch (err: any) {
+      setError(err.message || 'Failed to load menu catalog');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMenu();
+  }, []);
+
+  const handleToggleProduct = async (product: MenuProduct) => {
+    const nextVal = !product.isAvailable;
+    // Optimistic update
+    setCategories((prev) =>
+      prev.map((cat) => ({
+        ...cat,
+        products: cat.products.map((p) =>
+          p.id === product.id ? { ...p, isAvailable: nextVal } : p
+        ),
+      }))
+    );
+
+    try {
+      await adminApi.toggleProductAvailability({
+        targetType: 'PRODUCT',
+        targetId: product.id,
+        isAvailable: nextVal,
+      });
+    } catch (err: any) {
+      alert(err.message || 'Failed to update product availability');
+      // Rollback
+      fetchMenu();
+    }
+  };
+
+  const handleToggleVariant = async (variant: MenuVariant, productId: string) => {
+    const nextVal = !variant.isAvailable;
+    // Optimistic update
+    setCategories((prev) =>
+      prev.map((cat) => ({
+        ...cat,
+        products: cat.products.map((p) => {
+          if (p.id !== productId) return p;
+          return {
+            ...p,
+            variants: p.variants.map((v) =>
+              v.id === variant.id ? { ...v, isAvailable: nextVal } : v
+            ),
+          };
+        }),
+      }))
+    );
+
+    try {
+      await adminApi.toggleProductAvailability({
+        targetType: 'VARIANT',
+        targetId: variant.id,
+        isAvailable: nextVal,
+      });
+    } catch (err: any) {
+      alert(err.message || 'Failed to update variant availability');
+      fetchMenu();
+    }
+  };
+
+  const allProducts = categories.flatMap((c) =>
+    c.products.map((p) => ({ ...p, categoryName: c.name, categoryId: c.id }))
+  );
+
+  const filteredProducts = allProducts
+    .filter((p) => activeCategoryId === 'ALL' || p.categoryId === activeCategoryId)
+    .filter((p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.categoryName.toLowerCase().includes(search.toLowerCase())
+    );
+
+  return (
+    <div className="space-y-4">
+      {/* Search & Category Filter */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search menu item or category..."
+            className="w-full h-9 pl-9 pr-3 rounded border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
+          />
+        </div>
+
+        <button
+          onClick={fetchMenu}
+          disabled={loading}
+          className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-auto"
+        >
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      {/* Category Pills Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <button
+          onClick={() => setActiveCategoryId('ALL')}
+          className={`h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            activeCategoryId === 'ALL'
+              ? 'bg-cafe-black text-cafe-bg'
+              : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
+          }`}
+        >
+          All Items ({allProducts.length})
+        </button>
+        {categories.map((cat) => (
+          <button
+            key={cat.id}
+            onClick={() => setActiveCategoryId(cat.id)}
+            className={`h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+              activeCategoryId === cat.id
+                ? 'bg-cafe-black text-cafe-bg'
+                : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
+            }`}
+          >
+            {cat.name} ({cat.products.length})
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
+          {error}
+        </div>
+      )}
+
+      {/* Products & Variants Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {filteredProducts.length === 0 ? (
+          <div className="col-span-full py-12 text-center text-cafe-grey font-medium border border-cafe-border rounded-xl bg-cafe-surface">
+            {loading ? 'Loading catalog items...' : 'No menu items match criteria.'}
+          </div>
+        ) : (
+          filteredProducts.map((p) => (
+            <div
+              key={p.id}
+              className={`p-4 rounded-xl border transition-all shadow-xs space-y-3 ${
+                p.isAvailable
+                  ? 'border-cafe-border bg-cafe-surface'
+                  : 'border-red-200 bg-red-50/40 opacity-75'
+              }`}
+            >
+              {/* Product Header & Main Toggle */}
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
+                    {p.categoryName}
+                  </span>
+                  <h4 className="font-extrabold text-sm text-cafe-black">{p.name}</h4>
+                  {p.description && (
+                    <p className="text-xs text-cafe-grey line-clamp-1">{p.description}</p>
+                  )}
+                </div>
+
+                {/* 1-Click Product Level Toggle */}
+                <button
+                  onClick={() => handleToggleProduct(p)}
+                  title={p.isAvailable ? 'Click to mark Out of Stock' : 'Click to make Available'}
+                  className={`h-7 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
+                    p.isAvailable
+                      ? 'bg-green-100 text-green-900 border border-green-300 hover:bg-green-200'
+                      : 'bg-red-600 text-white hover:bg-red-700'
+                  }`}
+                >
+                  {p.isAvailable ? (
+                    <>
+                      <Check size={12} />
+                      <span>Available</span>
+                    </>
+                  ) : (
+                    <>
+                      <X size={12} />
+                      <span>Out of Stock</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Variants Sub-grid */}
+              {p.variants && p.variants.length > 0 && (
+                <div className="pt-2 border-t border-cafe-border/60 space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
+                    Sizes & Variants
+                  </span>
+                  <div className="space-y-1">
+                    {p.variants.map((v) => (
+                      <div
+                        key={v.id}
+                        className="flex items-center justify-between p-1.5 rounded bg-cafe-bg text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold">{v.name}</span>
+                          <span className="font-mono text-cafe-grey">
+                            Rs. {Number(v.price).toLocaleString()}
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => handleToggleVariant(v, p.id)}
+                          disabled={!p.isAvailable}
+                          className={`h-6 px-2 rounded text-[10px] font-bold transition-all cursor-pointer ${
+                            !p.isAvailable
+                              ? 'opacity-40 cursor-not-allowed bg-zinc-200 text-zinc-600'
+                              : v.isAvailable
+                              ? 'bg-green-700 text-white'
+                              : 'bg-red-600 text-white'
+                          }`}
+                        >
+                          {v.isAvailable ? 'Available' : 'Unavailable'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+

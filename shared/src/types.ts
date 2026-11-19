@@ -1,0 +1,133 @@
+import {
+  UserRole,
+  OrderStatus,
+  OrderType,
+  PaymentMethod,
+  CashMovementType,
+  ShiftStatus,
+  VarianceStatus,
+  DiscountType,
+} from './enums.js';
+
+export interface UserDTO {
+  id: string;
+  name: string;
+  username: string;
+  role: UserRole;
+  isActive: boolean;
+}
+
+export interface UnitDTO {
+  id: string;
+  name: string;
+  symbol: string;
+  baseUnitId?: string | null;
+  conversionFactor: number;
+}
+
+export interface IngredientDTO {
+  id: string;
+  name: string;
+  sku: string;
+  baseUnitId: string;
+  currentStock: number;
+  lowStockThreshold: number;
+  costPerBaseUnit: number;
+  isActive: boolean;
+}
+
+export interface ModifierDTO {
+  id: string;
+  name: string;
+  extraPrice: number;
+  ingredientId?: string | null;
+  ingredientQuantity?: number | null;
+}
+
+export interface ProductVariantDTO {
+  id: string;
+  productId: string;
+  name: string;
+  price: number;
+  costPrice: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+  isActive: boolean;
+}
+
+export interface ProductDTO {
+  id: string;
+  categoryId: string;
+  name: string;
+  description?: string | null;
+  isKitchenItem: boolean;
+  isAvailable: boolean;
+  isActive: boolean;
+  variants: ProductVariantDTO[];
+}
+
+export interface CategoryDTO {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  products?: ProductDTO[];
+}
+
+export interface ShiftSummaryDTO {
+  shiftId: string;
+  cashierName: string;
+  startTime: string;
+  endTime?: string | null;
+  openingFloat: number;
+  cashSales: number;
+  cardSales: number;
+  digitalSales: number;
+  cashIn: number;
+  cashOut: number;
+  expectedCash: number;
+  countedCash?: number | null;
+  variance?: number | null;
+  varianceStatus?: VarianceStatus | null;
+  status: ShiftStatus;
+}
+
+export interface OrderItemDTO {
+  id: string;
+  productVariantId: string;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  modifiers: {
+    id: string;
+    name: string;
+    extraPrice: number;
+  }[];
+  notes?: string | null;
+}
+
+export interface OrderDTO {
+  id: string;
+  invoiceNumber: string;
+  dailyTokenNumber: number;
+  orderType: OrderType;
+  tableNumber?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  status: OrderStatus;
+  subtotal: number;
+  discountAmount: number;
+  grandTotal: number;
+  paymentMethod?: PaymentMethod | null;
+  amountPaidCash: number;
+  amountPaidCard: number;
+  amountPaidDigital: number;
+  changeDue?: number | null;
+  createdByName: string;
+  items: OrderItemDTO[];
+  createdAt: string;
+  paidAt?: string | null;
+}
+

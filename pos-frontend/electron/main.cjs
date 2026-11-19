@@ -1,0 +1,83 @@
+const { app, BrowserWindow, screen, ipcMain } = require('electron');
+const path = require('path');
+
+let primaryWindow = null;
+let customerWindow = null;
+
+function createWindows() {
+  const displays = screen.getAllDisplays();
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const secondaryDisplay = displays.find((d) => d.id !== primaryDisplay.id);
+
+  // 1. Primary POS Window (Cashier)
+  primaryWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    title: 'Fizz & Brew POS',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
+  const startUrl = process.env.VITE_DEV_SERVER_URL || `file://${path.join(__dirname, '../dist/index.html')}`;
+  primaryWindow.loadURL(startUrl);
+
+  // 2. Secondary Display Window (Customer Facing Screen)
+  if (secondaryDisplay) {
+    const { x, y, width, height } = secondaryDisplay.bounds;
+    customerWindow = new BrowserWindow({
+      x,
+      y,
+      width,
+      height,
+      frame: false,
+      fullscreen: true,
+      title: 'Fizz & Brew Customer Display',
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
+
+    const customerUrl = process.env.VITE_DEV_SERVER_URL
+      ? `${process.env.VITE_DEV_SERVER_URL}/#/customer-display`
+      : `file://${path.join(__dirname, '../dist/index.html')}#/customer-display`;
+
+    customerWindow.loadURL(customerUrl);
+  }
+
+  primaryWindow.on('closed', () => {
+    primaryWindow = null;
+    if (customerWindow) {
+      customerWindow.close();
+      customerWindow = null;
+    }
+  });
+}
+
+// IPC handler for Silent 1-Click Thermal Printing
+ipcMain.handle('print-thermal-silent', async (event, { data, printerName }) => {
+  if (!primaryWindow) return { success: false, error: 'No active window' };
+  try {
+    // Uses native silent print options without dialog
+    await primaryWindow.webContents.print({
+      silent: true,
+      deviceName: printerName || undefined,
+      printBackground: true,
+    });
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+app.whenReady().then(createWindows);
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
