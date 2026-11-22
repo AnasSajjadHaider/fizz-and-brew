@@ -54,6 +54,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [activeShift, setActiveShift] = useState<any>(null);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
   // Modals state
   const [isTenderOpen, setIsTenderOpen] = useState(false);
@@ -562,27 +563,81 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       </main>
 
       {/* ========================================================
-          RIGHT COLUMN (~28%): Sticky Receipt Cart Sidebar
+          MOBILE BOTTOM FLOATING CART PILL (< lg screens)
           ======================================================== */}
-      <OrderReceiptPanel
-        receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
-        orderType={orderType}
-        onToggleOrderType={setOrderType}
-        tableNumber={tableNumber}
-        onChangeTableNumber={setTableNumber}
-        customerName={customerName}
-        onChangeCustomerName={setCustomerName}
-        items={cartItems}
-        onUpdateQuantity={handleUpdateQuantity}
-        onRemoveItem={handleRemoveItem}
-        subtotal={subtotal}
-        discount={discount}
-        grandTotal={grandTotal}
-        onOpenPay={() => {
-          if (cartItems.length > 0) setIsTenderOpen(true);
-        }}
-        onVoidCart={() => setIsAdminAuthOpen(true)}
-      />
+      {cartItems.length > 0 && (
+        <div className="lg:hidden fixed bottom-4 left-4 right-4 z-30 animate-in slide-in-from-bottom duration-200">
+          <button
+            type="button"
+            onClick={() => setIsMobileCartOpen(true)}
+            className="w-full h-12 rounded-full bg-cafe-black text-white px-5 flex items-center justify-between font-extrabold text-xs sm:text-sm shadow-2xl cursor-pointer active:scale-98 transition-transform"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-full bg-white/20 text-[11px] flex items-center justify-center font-black">
+                {cartItems.reduce((s, i) => s + i.quantity, 0)}
+              </span>
+              <span>View Receipt Cart</span>
+            </div>
+            <span>Rs. {grandTotal} →</span>
+          </button>
+        </div>
+      )}
+
+      {/* ========================================================
+          RIGHT COLUMN (~28%): Sticky Receipt Cart Sidebar
+          Desktop (lg:block) + Slide-over Drawer (< lg)
+          ======================================================== */}
+      {/* Desktop Persistent Sidebar */}
+      <div className="hidden lg:block h-full shrink-0">
+        <OrderReceiptPanel
+          receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
+          orderType={orderType}
+          onToggleOrderType={setOrderType}
+          tableNumber={tableNumber}
+          onChangeTableNumber={setTableNumber}
+          customerName={customerName}
+          onChangeCustomerName={setCustomerName}
+          items={cartItems}
+          onUpdateQuantity={handleUpdateQuantity}
+          onRemoveItem={handleRemoveItem}
+          subtotal={subtotal}
+          discount={discount}
+          grandTotal={grandTotal}
+          onOpenPay={() => {
+            if (cartItems.length > 0) setIsTenderOpen(true);
+          }}
+          onVoidCart={() => setIsAdminAuthOpen(true)}
+        />
+      </div>
+
+      {/* Mobile/Tablet Slide-over Drawer (< lg) */}
+      {isMobileCartOpen && (
+        <div className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-150">
+          <div className="w-full max-w-sm h-full p-3 animate-in slide-in-from-right duration-200">
+            <OrderReceiptPanel
+              receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
+              orderType={orderType}
+              onToggleOrderType={setOrderType}
+              tableNumber={tableNumber}
+              onChangeTableNumber={setTableNumber}
+              customerName={customerName}
+              onChangeCustomerName={setCustomerName}
+              items={cartItems}
+              onUpdateQuantity={handleUpdateQuantity}
+              onRemoveItem={handleRemoveItem}
+              subtotal={subtotal}
+              discount={discount}
+              grandTotal={grandTotal}
+              onOpenPay={() => {
+                setIsMobileCartOpen(false);
+                if (cartItems.length > 0) setIsTenderOpen(true);
+              }}
+              onVoidCart={() => setIsAdminAuthOpen(true)}
+              onToggleCollapse={() => setIsMobileCartOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* ========================================================
           MODALS & PRINT DIALOGS

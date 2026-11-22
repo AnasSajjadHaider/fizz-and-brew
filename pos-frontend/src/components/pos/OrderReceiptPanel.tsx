@@ -42,7 +42,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   onToggleCollapse,
 }) => {
   return (
-    <aside className="w-80 md:w-96 h-full rounded-3xl bg-white border border-cafe-border p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden">
+    <aside className="w-full lg:w-80 xl:w-96 h-full rounded-3xl bg-white border border-cafe-border p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden">
       {/* 1. Receipt Top Header Bar */}
       <div className="pb-3 border-b border-zinc-100">
         <div className="flex items-center justify-between">
