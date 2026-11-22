@@ -189,3 +189,4 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
     </div>
   );
 };
+

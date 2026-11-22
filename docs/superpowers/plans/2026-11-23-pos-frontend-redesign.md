@@ -216,15 +216,14 @@ git commit -m "feat(admin): add local file upload modal to MenuTab"
 - Create: `pos-frontend/src/components/pos/CategoryHeroCard.tsx`
 - Create: `pos-frontend/src/components/pos/ProductCard.tsx`
 - Create: `pos-frontend/src/components/pos/OrderReceiptPanel.tsx`
-- Create: `pos-frontend/src/components/pos/VariantPickerModal.tsx`
 
 **Interfaces:**
-- `getBeveragePlaceholder(productName: string, categoryName: string, customUrl?: string | null): string`
-- `CategoryHeroCard`: Props `{ category: Category; isSelected: boolean; itemCount: number; isLowStock: boolean; onSelect: () => void }`
-- `ProductCard`: Props `{ product: Product; onAdd: (prod: Product, variant?: ProductVariant) => void }`
-- `OrderReceiptPanel`: Props `{ cartItems: CartItem[]; orderType: string; onToggleOrderType: (t: any) => void; customerName: string; onCustomerNameChange: (v: string) => void; tableNumber: string; onTableChange: (v: string) => void; onUpdateQuantity: (idx: number, delta: number) => void; onRemoveItem: (idx: number) => void; subtotal: number; discount: number; grandTotal: number; onPlaceOrder: () => void; }`
+- `getProductImage(productName: string, categoryName: string, customUrl?: string | null): string`
+- `CategoryHeroCard`: Props `{ id, name, itemCount, isSelected, isLowStock, onSelect }`
+- `ProductCard`: Props `{ product, categoryName, onSelectVariant }` with Instant Variant Popover
+- `OrderReceiptPanel`: Props `{ receiptNumber, orderType, onToggleOrderType, customerName, onChangeCustomerName, tableNumber, onChangeTableNumber, items, onUpdateQuantity, onRemoveItem, subtotal, discount, grandTotal, onOpenPay, onVoidCart }`
 
-- [ ] **Step 1: Implement `beveragePlaceholders.ts`**
+- [x] **Step 1: Implement `beveragePlaceholders.ts`**
 Provide high-resolution curated aesthetic drink cutouts / high-quality vector placeholders for each of the 8 categories:
 - Hot Coffee (Latte, Espresso, Cappuccino, Americano, Mocha, Flat White)
 - Iced Coffee (Iced Latte, Cold Brew, Iced Caramel)
@@ -235,7 +234,7 @@ Provide high-resolution curated aesthetic drink cutouts / high-quality vector pl
 - Falooda (Royal Falooda, Rabri Falooda)
 - Add-ons (Syrups, Extra Espresso Shot, Whipped Cream)
 
-- [ ] **Step 2: Implement `CategoryHeroCard.tsx`**
+- [x] **Step 2: Implement `CategoryHeroCard.tsx`**
 Build the exact card shown in the reference designs:
 - Rounded container (`rounded-2xl border p-3.5 relative overflow-hidden cursor-pointer`)
 - Top status pill: `"Available"` badge or `"Need to re-stock ⚠️"` badge
@@ -244,31 +243,29 @@ Build the exact card shown in the reference designs:
 - SVG watermark background graphic (latte cup, tea glass, dessert outline) positioned at bottom-right with opacity
 - Active state: `#111111` solid background with pure white typography
 
-- [ ] **Step 3: Implement `ProductCard.tsx`**
+- [x] **Step 3: Implement `ProductCard.tsx`**
 Build the exact product card shown in the reference designs:
 - Rounded container (`rounded-3xl bg-white border border-[#E4E0D7] p-3 flex flex-col justify-between hover:shadow-md transition-all`)
 - Centered isolated image/placeholder (`h-28 w-full object-contain p-2`)
 - Name (`font-bold text-sm text-[#111111] truncate`)
 - Price (`text-xs font-semibold text-zinc-600 mt-0.5`)
 - Bottom-right circular `+` button (`w-8 h-8 rounded-full border border-zinc-200 flex items-center justify-center hover:bg-black hover:text-white transition-colors`)
+- Instant Variant Popover right on the card for multi-variant products (Decision Q4).
 
-- [ ] **Step 4: Implement `OrderReceiptPanel.tsx`**
+- [x] **Step 4: Implement `OrderReceiptPanel.tsx`**
 Build the sticky right-column receipt container:
 - Top receipt bar: collapse icon, `"Purchase Receipt #<Token>"`, action menu icon
 - Segmented 3-way pill toggle: `[ Dine In | Take Away | Online ]`
 - Side-by-side inputs: `Customer name` and `Table`
 - Scrollable list of items with square thumbnail, title, price calculation, notes badge, subtotal, and stepper (`-` `Qty` `+`)
 - Summary calculation: Subtotal, Tax/Discount, Grand Total
-- Bottom pill action button with left arrow `→`, `Pay / Place Order Rs. X,XXX`, and `>>` chevron
+- Bottom pill action button with left arrow `→`, `Place Order Rs. X,XXX`, and `>>` chevron
 
-- [ ] **Step 5: Implement `VariantPickerModal.tsx`**
-When a product has >1 variant (e.g. Regular vs Large) or optional modifiers, show a clean modal matching the theme to select the variant before adding to cart.
-
-- [ ] **Step 6: Run frontend build to verify compilation**
+- [x] **Step 5: Run frontend build to verify compilation**
 Run: `npm run build --workspace=pos-frontend`
 Expected: PASS
 
-- [ ] **Step 7: Commit**
+- [x] **Step 6: Commit**
 ```bash
 git add pos-frontend/src/services/beveragePlaceholders.ts pos-frontend/src/components/pos/
 git commit -m "feat(pos): create reusable UI design system primitives for new POS theme"
