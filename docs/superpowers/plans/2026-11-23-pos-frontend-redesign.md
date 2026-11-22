@@ -316,19 +316,19 @@ git commit -m "feat(pos): integrate new 2-column layout and design language into
 **Files:**
 - Run: Entire test suite across backend and frontend.
 
-- [ ] **Step 1: Run backend tests**
+- [x] **Step 1: Run backend tests**
 Run: `npm test`
 Expected: 12 test suites pass, 0 failures.
 
-- [ ] **Step 2: Run frontend production build**
+- [x] **Step 2: Run frontend production build**
 Run: `npm run build --workspace=pos-frontend`
 Expected: 0 errors, clean bundle generated.
 
-- [ ] **Step 3: Update knowledge graph**
+- [x] **Step 3: Update knowledge graph**
 Run: `graphify update .`
 Expected: Knowledge graph updated to reflect new components and relations.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 ```bash
 git add .
 git commit -m "chore: complete POS frontend redesign and update knowledge graph"
