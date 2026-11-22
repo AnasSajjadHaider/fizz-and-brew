@@ -76,7 +76,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
         </div>
 
         {/* 2. Segmented 3-Way Order Type Toggle */}
-        <div className="mt-3.5 p-1 rounded-full border border-cafe-border bg-[#FBF9F5] grid grid-cols-3 gap-1">
+        <div className="mt-3.5 p-1 rounded-full border border-cafe-border bg-cafe-bg grid grid-cols-3 gap-1">
           <button
             type="button"
             onClick={() => onToggleOrderType('DINE_IN')}

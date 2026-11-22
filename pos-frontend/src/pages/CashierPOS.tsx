@@ -391,7 +391,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   }, []);
 
   return (
-    <div className="h-screen w-screen bg-[#FAF7F2] p-4 flex gap-4 overflow-hidden font-sans select-none">
+    <div className="h-screen w-screen bg-cafe-bg p-4 flex gap-4 overflow-hidden font-sans select-none">
       {/* ========================================================
           LEFT STAGE (~72%): Header, Search, Categories, Product Grid
           ======================================================== */}
