@@ -6,8 +6,8 @@ import { TenderModal } from '../components/TenderModal.js';
 import { CustomerModal } from '../components/CustomerModal.js';
 import { ShiftModal } from '../components/ShiftModal.js';
 import { AdminPasswordModal } from '../components/AdminPasswordModal.js';
+import { ThermalSlipModal } from '../components/ThermalSlipModal.js';
 import { api } from '../services/api.js';
-import { printService } from '../services/printService.js';
 import { displaySync } from '../services/displayChannel.js';
 import { useKeyboardNav } from '../hooks/useKeyboardNav.js';
 
@@ -34,7 +34,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [isCustomerOpen, setIsCustomerOpen] = useState(false);
   const [isShiftOpen, setIsShiftOpen] = useState(false);
   const [isAdminAuthOpen, setIsAdminAuthOpen] = useState(false);
-  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen;
+  const [slipModal, setSlipModal] = useState<{
+    isOpen: boolean;
+    orderId?: string;
+    type: 'RECEIPT' | 'KOT';
+    initialText?: string;
+  }>({ isOpen: false, type: 'RECEIPT' });
+  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || slipModal.isOpen;
 
   // Load Menu, Shift, and Low Stock counts
   const loadInitialData = async () => {
@@ -163,7 +169,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       });
 
       await api.punchOrder(res.order.id);
-      await printService.printKOT(res.order.id);
+      // Open KOT slip preview modal on screen for 1-click printing
+      setSlipModal({
+        isOpen: true,
+        orderId: res.order.id,
+        type: 'KOT',
+      });
+      setCartItems([]);
     } catch (err: any) {
       alert(err.message || 'KOT punch failed');
     }
@@ -198,10 +210,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      // 3. Print Customer Receipt (Silent Electron / Iframe print)
-      await printService.printReceipt(res.order.id);
-
-      // 4. Notify Customer Display
+      // 3. Notify Customer Display
       displaySync.send({
         type: 'ORDER_PAID',
         tokenNumber: paidRes.order.dailyTokenNumber,
@@ -209,9 +218,16 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         total: grandTotal,
       });
 
-      // 5. Reset Cart
+      // 4. Reset Cart & close Tender
       setCartItems([]);
       setIsTenderOpen(false);
+
+      // 5. Open Customer Receipt slip preview modal on screen for 1-click printing
+      setSlipModal({
+        isOpen: true,
+        orderId: res.order.id,
+        type: 'RECEIPT',
+      });
 
       // Refresh active shift totals
       const updatedShift = await api.getActiveShift();
@@ -349,6 +365,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setCartItems([]);
           setIsAdminAuthOpen(false);
         }}
+      />
+
+      <ThermalSlipModal
+        isOpen={slipModal.isOpen}
+        orderId={slipModal.orderId}
+        type={slipModal.type}
+        initialText={slipModal.initialText}
+        onClose={() => setSlipModal({ isOpen: false, type: 'RECEIPT' })}
       />
     </div>
   );

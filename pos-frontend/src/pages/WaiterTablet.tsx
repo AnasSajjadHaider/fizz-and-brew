@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { printService } from '../services/printService';
+import { ThermalSlipModal } from '../components/ThermalSlipModal';
 import {
   UtensilsCrossed,
   Plus,
@@ -54,6 +54,10 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [isOpenActiveOrdersModal, setIsOpenActiveOrdersModal] = useState(false);
+  const [slipModal, setSlipModal] = useState<{
+    isOpen: boolean;
+    orderId?: string;
+  }>({ isOpen: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successToast, setSuccessToast] = useState<{ tokenNumber: number; table: string } | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
@@ -149,7 +153,10 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
       // 2. Punch order to trigger Kitchen Token (KOT)
       await api.punchOrder(order.id);
-      await printService.printKOT(order.id);
+      setSlipModal({
+        isOpen: true,
+        orderId: order.id,
+      });
 
       // 3. Reset and toast
       setSuccessToast({
@@ -554,6 +561,13 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
           </div>
         </div>
       )}
+
+      <ThermalSlipModal
+        isOpen={slipModal.isOpen}
+        orderId={slipModal.orderId}
+        type="KOT"
+        onClose={() => setSlipModal({ isOpen: false })}
+      />
     </div>
   );
 };
