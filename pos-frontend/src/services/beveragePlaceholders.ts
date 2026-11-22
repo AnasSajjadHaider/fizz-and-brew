@@ -232,3 +232,4 @@ export function getCategoryWatermarkKey(categoryName: string): string {
   if (c.includes('gelato') || c.includes('ice cream') || c.includes('falooda')) return 'icecream';
   return 'generic';
 }
+

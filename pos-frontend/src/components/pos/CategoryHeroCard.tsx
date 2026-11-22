@@ -81,3 +81,4 @@ export const CategoryHeroCard: React.FC<CategoryHeroCardProps> = ({
     </div>
   );
 };
+

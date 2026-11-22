@@ -149,3 +149,4 @@ export function formatKotText(data: ReceiptFormatInput, width: PaperWidth = 80):
   out += divider('-');
   return out;
 }
+
