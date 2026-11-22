@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, Check, X } from 'lucide-react';
+import { Search, RefreshCw, Check, X, Camera } from 'lucide-react';
+import { EditProductImageModal } from './EditProductImageModal';
 
 interface MenuVariant {
   id: string;
@@ -14,6 +15,7 @@ interface MenuProduct {
   id: string;
   name: string;
   description: string | null;
+  imageUrl?: string | null;
   isKitchenItem: boolean;
   isAvailable: boolean;
   variants: MenuVariant[];
@@ -39,6 +41,7 @@ export const MenuTab: React.FC = () => {
   const [search, setSearch] = useState('');
   const [activeCategoryId, setActiveCategoryId] = useState<string>('ALL');
   const [error, setError] = useState('');
+  const [editingImageProduct, setEditingImageProduct] = useState<any | null>(null);
 
   const fetchMenu = async (isManual = false) => {
     if (isManual) setLoading(true);
@@ -199,15 +202,41 @@ export const MenuTab: React.FC = () => {
               }`}
             >
               {/* Product Header & Main Toggle */}
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
-                    {p.categoryName}
-                  </span>
-                  <h4 className="font-extrabold text-sm text-cafe-black">{p.name}</h4>
-                  {p.description && (
-                    <p className="text-xs text-cafe-grey line-clamp-1">{p.description}</p>
-                  )}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  {/* Picture Thumbnail / Upload trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setEditingImageProduct(p)}
+                    title="Click to add or change picture"
+                    className="w-12 h-12 rounded-xl border border-cafe-border bg-cafe-bg overflow-hidden shrink-0 flex items-center justify-center group relative cursor-pointer hover:border-cafe-black transition-all shadow-2xs"
+                  >
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center text-cafe-grey group-hover:text-cafe-black">
+                        <Camera size={16} />
+                        <span className="text-[8px] font-bold mt-0.5">Photo</span>
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
+                      <Camera size={14} />
+                    </div>
+                  </button>
+
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block truncate">
+                      {p.categoryName}
+                    </span>
+                    <h4 className="font-extrabold text-sm text-cafe-black leading-tight truncate">{p.name}</h4>
+                    {p.description && (
+                      <p className="text-xs text-cafe-grey line-clamp-1 mt-0.5">{p.description}</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* 1-Click Product Level Toggle */}
@@ -275,6 +304,26 @@ export const MenuTab: React.FC = () => {
           ))
         )}
       </div>
+
+      {/* Product Image Upload Modal */}
+      {editingImageProduct && (
+        <EditProductImageModal
+          product={editingImageProduct}
+          onClose={() => setEditingImageProduct(null)}
+          onSuccess={(updated) => {
+            setCategories((prev) => {
+              const next = prev.map((cat) => ({
+                ...cat,
+                products: cat.products.map((prod) =>
+                  prod.id === updated.id ? { ...prod, imageUrl: updated.imageUrl } : prod
+                ),
+              }));
+              sessionStorage.setItem('fb_cache_menu', JSON.stringify(next));
+              return next;
+            });
+          }}
+        />
+      )}
     </div>
   );
 };

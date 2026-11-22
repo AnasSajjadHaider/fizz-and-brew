@@ -116,7 +116,7 @@
 - Consumes: Prisma Client, Express Request/Response, Multer disk storage.
 - Produces: `imageUrl` on `Product` entity; `POST /api/menu/products/:id/upload-image` endpoint to upload file to local disk and save `/uploads/products/<filename>` in DB.
 
-- [ ] **Step 1: Write the failing test for `imageUrl` and local image upload**
+- [x] **Step 1: Write the failing test for `imageUrl` and local image upload**
 
 ```typescript
 // backend/tests/menuImage.test.ts
@@ -136,11 +136,11 @@ describe('Menu Product Image API', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 Run: `npx vitest run backend/tests/menuImage.test.ts`
 Expected: FAIL with `imageUrl` not defined on products.
 
-- [ ] **Step 3: Update `schema.prisma`, `app.ts`, and `menuController.ts`**
+- [x] **Step 3: Update `schema.prisma`, `app.ts`, and `menuController.ts`**
 Add `imageUrl String?` to `model Product` in `backend/prisma/schema.prisma`.
 Run Prisma DB push to sync with Neon PostgreSQL:
 `npx prisma db push --schema=backend/prisma/schema.prisma`
@@ -148,11 +148,11 @@ Configure `backend/src/app.ts` to serve `/uploads` statically via `express.stati
 Add Multer disk storage upload handler in `backend/src/routes/menuRoutes.ts` saving into `backend/uploads/products/`.
 Update `backend/src/controllers/menuController.ts` to include `imageUrl` in product queries and update DB with relative path.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 Run: `npx vitest run backend/tests/menuImage.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 ```bash
 git add backend/prisma/schema.prisma backend/src/app.ts backend/src/controllers/menuController.ts backend/src/routes/menuRoutes.ts backend/tests/menuImage.test.ts
 git commit -m "feat(backend): add local disk image upload and imageUrl to Product model"
@@ -171,7 +171,7 @@ git commit -m "feat(backend): add local disk image upload and imageUrl to Produc
 - Consumes: `adminApi.uploadProductImage(productId: string, file: File)`.
 - Produces: Modal in Admin Menu Tab allowing admin to choose an image file from their computer, preview it, and upload directly to backend local storage.
 
-- [ ] **Step 1: Write frontend admin API method for local file upload**
+- [x] **Step 1: Write frontend admin API method for local file upload**
 In `pos-frontend/src/services/adminApi.ts`, add:
 ```typescript
 uploadProductImage: async (productId: string, file: File) => {
@@ -186,7 +186,7 @@ uploadProductImage: async (productId: string, file: File) => {
 }
 ```
 
-- [ ] **Step 2: Create `EditProductImageModal.tsx`**
+- [x] **Step 2: Create `EditProductImageModal.tsx`**
 Create modal component with:
 - Product name display
 - File selector `<input type="file" accept="image/*" />` with drag-and-drop or click to browse
@@ -194,14 +194,14 @@ Create modal component with:
 - "Upload & Save to Local Storage" button
 - "Remove / Reset to Default" button
 
-- [ ] **Step 3: Integrate image preview and edit button into `MenuTab.tsx`**
+- [x] **Step 3: Integrate image preview and edit button into `MenuTab.tsx`**
 Add an image thumbnail column in each product row with an edit icon that opens `EditProductImageModal`.
 
-- [ ] **Step 4: Run typecheck and frontend build**
+- [x] **Step 4: Run typecheck and frontend build**
 Run: `npm run build --workspace=pos-frontend`
 Expected: PASS with 0 TypeScript errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 ```bash
 git add pos-frontend/src/services/adminApi.ts pos-frontend/src/components/admin/MenuTab.tsx pos-frontend/src/components/admin/EditProductImageModal.tsx
 git commit -m "feat(admin): add local file upload modal to MenuTab"

@@ -127,5 +127,35 @@ export const adminApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  uploadProductImage: async (productId: string, file: File): Promise<{ success: boolean; product: any }> => {
+    const token = getAuthToken();
+    const formData = new FormData();
+    formData.append('image', file);
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}/menu/products/${productId}/upload-image`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (res.status === 401) {
+        removeAuthToken();
+        localStorage.removeItem('fb_user');
+        window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+      }
+      throw new Error(data.error || 'Failed to upload product image');
+    }
+    return data;
+  },
+
+  removeProductImage: (productId: string) =>
+    adminRequest<{ success: boolean; product: any }>(`/menu/products/${productId}/image`, {
+      method: 'DELETE',
+    }),
 };
 
