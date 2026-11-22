@@ -30,6 +30,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const data = await res.json();
   if (!res.ok) {
+    if (res.status === 401 && !endpoint.includes('/auth/login')) {
+      removeAuthToken();
+      localStorage.removeItem('fb_user');
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+    }
     throw new Error(data.error || 'Request failed');
   }
 

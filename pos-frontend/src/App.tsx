@@ -34,6 +34,24 @@ export const App: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<ViewMode>(() => getInitialViewMode(currentUser));
 
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setAuthTokenState(null);
+      setCurrentUser(null);
+      removeAuthToken();
+      localStorage.removeItem('fb_user');
+      localStorage.removeItem('fb_view_mode');
+      localStorage.removeItem('fb_admin_tab');
+      sessionStorage.clear();
+      window.location.hash = '';
+    };
+
+    window.addEventListener('fb_session_expired', handleSessionExpired);
+    return () => {
+      window.removeEventListener('fb_session_expired', handleSessionExpired);
+    };
+  }, []);
+
   // Sync view switch with URL hash and localStorage
   const switchView = useCallback((mode: ViewMode) => {
     setViewMode(mode);

@@ -1,4 +1,4 @@
-import { getAuthToken } from './api';
+import { getAuthToken, removeAuthToken } from './api';
 
 const API_BASE = '/api';
 
@@ -20,6 +20,11 @@ async function adminRequest<T>(endpoint: string, options: RequestInit = {}): Pro
 
   const data = await res.json();
   if (!res.ok) {
+    if (res.status === 401) {
+      removeAuthToken();
+      localStorage.removeItem('fb_user');
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+    }
     throw new Error(data.error || 'Admin request failed');
   }
 
