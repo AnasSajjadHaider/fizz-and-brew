@@ -32,10 +32,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const isAvailable = product.isAvailable;
   const variants = product.variants || [];
+
+  // Sort variants so Regular always appears first, then Large
+  const sortedVariants = [...variants].sort((a, b) => {
+    if (a.name.toLowerCase().includes('reg')) return -1;
+    if (b.name.toLowerCase().includes('reg')) return 1;
+    return 0;
+  });
   
-  // Default to first variant
+  // Default to Regular variant
   const [selectedVariantId, setSelectedVariantId] = useState<string>(() => {
-    return variants[0]?.id || '';
+    const regular = variants.find((v) => v.name.toLowerCase().includes('reg'));
+    return regular ? regular.id : variants[0]?.id || '';
   });
 
   const activeVariant = variants.find((v) => v.id === selectedVariantId) || variants[0];
@@ -50,11 +58,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div
-      onClick={handleAdd}
       className={`rounded-3xl bg-white border border-cafe-border p-3.5 flex flex-col justify-between transition-all select-none relative group ${
         !isAvailable
-          ? 'opacity-55 cursor-not-allowed bg-zinc-50'
-          : 'hover:shadow-md hover:border-zinc-400 cursor-pointer'
+          ? 'opacity-55 bg-zinc-50'
+          : 'hover:shadow-md hover:border-zinc-400'
       }`}
     >
       {/* Out of Stock Overlay Badge */}
@@ -88,10 +95,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </span>
         </div>
 
-        {/* Centered Large Size Pill Buttons (No 'SIZE' label) */}
-        {variants.length > 1 && (
+        {/* Centered Large Size Pill Buttons (Regular & Large) */}
+        {sortedVariants.length > 1 && (
           <div className="flex items-center justify-center gap-2 mt-3 w-full">
-            {variants.map((v) => {
+            {sortedVariants.map((v) => {
               const isSelected = v.id === selectedVariantId;
               return (
                 <button
