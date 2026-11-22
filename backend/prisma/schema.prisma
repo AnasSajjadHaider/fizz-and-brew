@@ -153,6 +153,7 @@ model Product {
   categoryId     String
   name           String
   description    String?
+  imageUrl       String?
   isKitchenItem  Boolean         @default(true)
   isAvailable    Boolean         @default(true)
   isActive       Boolean         @default(true)

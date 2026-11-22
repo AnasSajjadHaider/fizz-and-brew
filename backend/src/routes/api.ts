@@ -22,7 +22,10 @@ import {
   getMenu,
   toggleAvailability,
   getInventoryStatus,
+  uploadProductImage,
+  removeProductImage,
 } from '../controllers/menuController.js';
+import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
   punchOrder,
@@ -61,6 +64,8 @@ router.post('/shifts/close', requireAuth, requireRole([UserRole.COUNTER, UserRol
 // --- Menu & Catalog Routes ---
 router.get('/menu', getMenu);
 router.post('/menu/availability', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleAvailability);
+router.post('/menu/products/:id/upload-image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadProductImage);
+router.delete('/menu/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeProductImage);
 router.get('/inventory', requireAuth, getInventoryStatus);
 
 // --- Order Routes ---

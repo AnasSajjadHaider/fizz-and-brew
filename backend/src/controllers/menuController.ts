@@ -93,3 +93,49 @@ export async function getInventoryStatus(req: Request, res: Response) {
   }
 }
 
+export async function uploadProductImage(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image file uploaded' });
+    }
+
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const imageUrl = `/uploads/products/${req.file.filename}`;
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { imageUrl },
+    });
+
+    return res.json({ success: true, product: updated });
+  } catch (err: any) {
+    console.error('Error in uploadProductImage:', err);
+    return res.status(500).json({ error: 'Failed to upload product image', details: err.message });
+  }
+}
+
+export async function removeProductImage(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { imageUrl: null },
+    });
+
+    return res.json({ success: true, product: updated });
+  } catch (err: any) {
+    console.error('Error in removeProductImage:', err);
+    return res.status(500).json({ error: 'Failed to remove product image', details: err.message });
+  }
+}
+
+
