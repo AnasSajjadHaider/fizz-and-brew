@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, ShoppingBag, Check, X } from 'lucide-react';
+import { Search, RefreshCw, Check, X } from 'lucide-react';
 
 interface MenuVariant {
   id: string;
@@ -140,7 +140,7 @@ export const MenuTab: React.FC = () => {
         </div>
 
         <button
-          onClick={fetchMenu}
+          onClick={() => fetchMenu()}
           disabled={loading}
           className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-auto"
         >

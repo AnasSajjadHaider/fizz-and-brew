@@ -6,8 +6,6 @@ import {
   LogOut,
   LayoutDashboard,
   ShoppingCart,
-  Timer,
-  BadgeCheck,
 } from 'lucide-react';
 import { useLiveClock, useShiftTimer } from '../hooks/useShiftTimer';
 
@@ -30,12 +28,10 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   cashierName = 'Cashier',
-  cashierUsername,
   shiftStatus = 'CLOSED',
   shiftStartTime = null,
   shiftTotalSales = 0,
   shiftOrdersCount = 0,
-  expectedCash = 0,
   lowStockCount = 0,
   userRole = 'COUNTER',
   currentView = 'POS',

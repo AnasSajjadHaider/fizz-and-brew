@@ -65,7 +65,7 @@ export const ShiftsTab: React.FC = () => {
         </div>
 
         <button
-          onClick={fetchShifts}
+          onClick={() => fetchShifts()}
           disabled={loading}
           className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-auto"
         >

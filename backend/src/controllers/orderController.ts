@@ -2,7 +2,8 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma.js';
 import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
-import { CreateOrderSchema, CollectPaymentSchema, CancelOrderSchema, UserRole } from '@fizz-and-brew/shared';
+import { EscPosGenerator, PaperWidth } from '../services/EscPosGenerator.js';
+import { CreateOrderSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
 
 export async function createOrder(req: Request, res: Response) {
   const parsed = CreateOrderSchema.safeParse(req.body);
@@ -321,4 +322,123 @@ export async function getActiveOrders(req: Request, res: Response) {
 
   return res.json({ orders });
 }
+
+export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderData | null> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      invoiceNumber: true,
+      dailyTokenNumber: true,
+      orderType: true,
+      tableNumber: true,
+      customerName: true,
+      customerPhone: true,
+      subtotal: true,
+      discountAmount: true,
+      grandTotal: true,
+      paymentMethod: true,
+      amountPaidCash: true,
+      amountPaidCard: true,
+      amountPaidDigital: true,
+      cashTendered: true,
+      changeDue: true,
+      createdAt: true,
+      createdByUser: { select: { name: true } },
+      cashier: { select: { name: true } },
+      items: {
+        select: {
+          quantity: true,
+          unitPrice: true,
+          subtotal: true,
+          notes: true,
+          productVariant: {
+            select: {
+              name: true,
+              product: { select: { name: true } },
+            },
+          },
+          modifiers: {
+            select: {
+              modifier: { select: { name: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!order) return null;
+
+  return {
+    invoiceNumber: order.invoiceNumber,
+    dailyTokenNumber: order.dailyTokenNumber,
+    orderType: order.orderType,
+    tableNumber: order.tableNumber,
+    cashierName: order.cashier?.name || undefined,
+    waiterName: order.createdByUser?.name || undefined,
+    customerName: order.customerName || undefined,
+    customerPhone: order.customerPhone || undefined,
+    items: order.items.map((i) => ({
+      name: i.productVariant.product.name,
+      variantName: i.productVariant.name,
+      quantity: i.quantity,
+      unitPrice: Number(i.unitPrice),
+      subtotal: Number(i.subtotal),
+      modifiers: i.modifiers.map((m) => m.modifier.name),
+      notes: i.notes || undefined,
+    })),
+    subtotal: Number(order.subtotal),
+    discountAmount: Number(order.discountAmount),
+    grandTotal: Number(order.grandTotal),
+    paymentMethod: order.paymentMethod,
+    amountPaidCash: order.amountPaidCash ? Number(order.amountPaidCash) : undefined,
+    amountPaidCard: order.amountPaidCard ? Number(order.amountPaidCard) : undefined,
+    amountPaidDigital: order.amountPaidDigital ? Number(order.amountPaidDigital) : undefined,
+    cashTendered: order.cashTendered ? Number(order.cashTendered) : undefined,
+    changeDue: order.changeDue ? Number(order.changeDue) : undefined,
+    createdAt: order.createdAt.toISOString(),
+  };
+}
+
+export async function getOrderKOTPrint(req: Request, res: Response) {
+  const { id } = req.params;
+  const width = (req.query.width === '58' ? 58 : 80) as PaperWidth;
+  const printData = await getOrderPrintPayload(id);
+  if (!printData) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+
+  const binaryBuffer = EscPosGenerator.generateKOT(printData, width);
+  const text = EscPosGenerator.generateTextKOT(printData, width);
+
+  return res.json({
+    success: true,
+    width,
+    text,
+    escposBase64: binaryBuffer.toString('base64'),
+    printData,
+  });
+}
+
+export async function getOrderReceiptPrint(req: Request, res: Response) {
+  const { id } = req.params;
+  const width = (req.query.width === '58' ? 58 : 80) as PaperWidth;
+  const printData = await getOrderPrintPayload(id);
+  if (!printData) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+
+  const binaryBuffer = EscPosGenerator.generateCustomerReceipt(printData, width);
+  const text = EscPosGenerator.generateTextReceipt(printData, width);
+
+  return res.json({
+    success: true,
+    width,
+    text,
+    escposBase64: binaryBuffer.toString('base64'),
+    printData,
+  });
+}
+
 

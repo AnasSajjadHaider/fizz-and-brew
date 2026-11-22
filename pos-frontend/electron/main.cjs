@@ -9,11 +9,13 @@ function createWindows() {
   const primaryDisplay = screen.getPrimaryDisplay();
   const secondaryDisplay = displays.find((d) => d.id !== primaryDisplay.id);
 
-  // 1. Primary POS Window (Cashier)
+  // 1. Primary POS Window (Cashier Counter)
   primaryWindow = new BrowserWindow({
     width: 1280,
     height: 800,
-    title: 'Fizz & Brew POS',
+    minWidth: 1024,
+    minHeight: 700,
+    title: 'Fizz & Brew POS Counter',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -58,10 +60,9 @@ function createWindows() {
 }
 
 // IPC handler for Silent 1-Click Thermal Printing
-ipcMain.handle('print-thermal-silent', async (event, { data, printerName }) => {
+ipcMain.handle('print-thermal-silent', async (_event, { data, printerName }) => {
   if (!primaryWindow) return { success: false, error: 'No active window' };
   try {
-    // Uses native silent print options without dialog
     await primaryWindow.webContents.print({
       silent: true,
       deviceName: printerName || undefined,
@@ -73,6 +74,18 @@ ipcMain.handle('print-thermal-silent', async (event, { data, printerName }) => {
   }
 });
 
+// IPC handler to query attached system printers
+ipcMain.handle('get-printers', async () => {
+  if (!primaryWindow) return [];
+  try {
+    const printers = await primaryWindow.webContents.getPrintersAsync();
+    return printers;
+  } catch (err) {
+    console.error('Failed to get printers:', err);
+    return [];
+  }
+});
+
 app.whenReady().then(createWindows);
 
 app.on('window-all-closed', () => {
@@ -80,4 +93,3 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
-

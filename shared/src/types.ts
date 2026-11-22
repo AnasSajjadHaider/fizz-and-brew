@@ -131,3 +131,36 @@ export interface OrderDTO {
   paidAt?: string | null;
 }
 
+export interface PrintOrderItem {
+  name: string;
+  variantName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  modifiers?: string[];
+  notes?: string;
+}
+
+export interface PrintOrderData {
+  invoiceNumber: string;
+  dailyTokenNumber: number;
+  orderType: string;
+  tableNumber?: string | null;
+  cashierName?: string;
+  waiterName?: string;
+  customerName?: string;
+  customerPhone?: string;
+  items: PrintOrderItem[];
+  subtotal: number;
+  discountAmount: number;
+  grandTotal: number;
+  paymentMethod?: string | null;
+  amountPaidCash?: number | null;
+  amountPaidCard?: number | null;
+  amountPaidDigital?: number | null;
+  cashTendered?: number | null;
+  changeDue?: number | null;
+  createdAt?: string;
+}
+
+

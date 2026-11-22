@@ -123,7 +123,7 @@ export const InventoryTab: React.FC = () => {
           )}
 
           <button
-            onClick={fetchInventory}
+            onClick={() => fetchInventory()}
             disabled={loading}
             className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-1"
           >

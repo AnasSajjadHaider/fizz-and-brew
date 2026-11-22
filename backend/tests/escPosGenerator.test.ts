@@ -28,13 +28,14 @@ describe('EscPosGenerator (TDD)', () => {
     changeDue: 470,
   };
 
-  it('generates binary KOT with cut command and token number', () => {
-    const buffer = EscPosGenerator.generateKOT(sampleOrder);
+  it('generates 80mm binary KOT with cut command and token number', () => {
+    const buffer = EscPosGenerator.generateKOT(sampleOrder, 80);
     expect(buffer).toBeInstanceOf(Buffer);
     expect(buffer.length).toBeGreaterThan(50);
 
     const text = buffer.toString('latin1');
     expect(text).toContain('FIZZ & BREW');
+    expect(text).toContain('THE SPOT FOR CHILL');
     expect(text).toContain('* KITCHEN TOKEN *');
     expect(text).toContain('#42');
     expect(text).toContain('Caramel Frappe');
@@ -42,19 +43,57 @@ describe('EscPosGenerator (TDD)', () => {
     expect(text).toContain(EscPosGenerator.CUT);
   });
 
-  it('generates binary Customer Receipt with payment breakdown and change due', () => {
-    const buffer = EscPosGenerator.generateCustomerReceipt(sampleOrder);
+  it('generates 58mm binary KOT with compact formatting', () => {
+    const buffer = EscPosGenerator.generateKOT(sampleOrder, 58);
+    expect(buffer).toBeInstanceOf(Buffer);
+    const text = buffer.toString('latin1');
+    expect(text).toContain('FIZZ & BREW');
+    expect(text).toContain('#42');
+    expect(text).toContain('--------------------------------'); // 32 chars divider
+    expect(text).toContain(EscPosGenerator.CUT);
+  });
+
+  it('generates 80mm binary Customer Receipt with payment breakdown and change due', () => {
+    const buffer = EscPosGenerator.generateCustomerReceipt(sampleOrder, 80);
     expect(buffer).toBeInstanceOf(Buffer);
     expect(buffer.length).toBeGreaterThan(100);
 
     const text = buffer.toString('latin1');
     expect(text).toContain('INV-2026-0042');
     expect(text).toContain('Token: #42');
-    expect(text).toContain('TOTAL PAYABLE:         Rs. 1530');
-    expect(text).toContain('Cash Tendered:         Rs. 2000');
-    expect(text).toContain('Change Returned:       Rs. 470');
-    expect(text).toContain('Thank you for your visit!');
+    expect(text).toContain('TOTAL PAYABLE:');
+    expect(text).toContain('Rs. 1530');
+    expect(text).toContain('Cash Tendered:');
+    expect(text).toContain('Rs. 2000');
+    expect(text).toContain('Change Returned:');
+    expect(text).toContain('Rs. 470');
+    expect(text).toContain('Thank you for chilling with us!');
     expect(text).toContain(EscPosGenerator.CUT);
   });
-});
 
+  it('generates 58mm binary Customer Receipt with compact 32-column layout', () => {
+    const buffer = EscPosGenerator.generateCustomerReceipt(sampleOrder, 58);
+    expect(buffer).toBeInstanceOf(Buffer);
+
+    const text = buffer.toString('latin1');
+    expect(text).toContain('ITEM              QTY     TOTAL');
+    expect(text).toContain('================================'); // 32 chars divider
+    expect(text).toContain('Rs. 1530');
+    expect(text).toContain(EscPosGenerator.CUT);
+  });
+
+  it('generates plain ASCII preview text for KOT and Receipt', () => {
+    const textKOT = EscPosGenerator.generateTextKOT(sampleOrder, 80);
+    expect(textKOT).toContain('FIZZ & BREW');
+    expect(textKOT).toContain('* KITCHEN TOKEN *');
+    expect(textKOT).toContain('[ #42 ]');
+    expect(textKOT).toContain('Caramel Frappe');
+
+    const textReceipt = EscPosGenerator.generateTextReceipt(sampleOrder, 80);
+    expect(textReceipt).toContain('FIZZ & BREW');
+    expect(textReceipt).toContain('THE SPOT FOR CHILL');
+    expect(textReceipt).toContain('INV-2026-0042');
+    expect(textReceipt).toContain('TOTAL PAYABLE:');
+    expect(textReceipt).toContain('Rs. 1530');
+  });
+});

@@ -29,6 +29,8 @@ import {
   collectPayment,
   cancelOrder,
   getActiveOrders,
+  getOrderKOTPrint,
+  getOrderReceiptPrint,
 } from '../controllers/orderController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { UserRole } from '@fizz-and-brew/shared';
@@ -64,6 +66,8 @@ router.get('/inventory', requireAuth, getInventoryStatus);
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);
 router.get('/orders/active', requireAuth, getActiveOrders);
+router.get('/orders/:id/escpos/kot', requireAuth, getOrderKOTPrint);
+router.get('/orders/:id/escpos/receipt', requireAuth, getOrderReceiptPrint);
 router.post('/orders/:id/punch', requireAuth, punchOrder);
 router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), collectPayment);
 router.post('/orders/:id/cancel', requireAuth, cancelOrder);

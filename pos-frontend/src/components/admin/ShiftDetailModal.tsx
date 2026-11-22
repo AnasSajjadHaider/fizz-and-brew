@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShiftHistoryItem } from '../../services/adminApi';
-import { X, Clock, DollarSign, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { X, Clock, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 
 interface ShiftDetailModalProps {
   isOpen: boolean;

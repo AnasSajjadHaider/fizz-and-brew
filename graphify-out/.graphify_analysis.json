@@ -1,55 +1,9 @@
 {
   "communities": {
     "0": [
-      "backend_src_app",
-      "backend_src_app_app",
-      "backend_src_controllers_admincontroller",
-      "backend_src_controllers_admincontroller_adjustinventory",
-      "backend_src_controllers_admincontroller_getanalyticssummary",
-      "backend_src_controllers_admincontroller_getshifthistory",
-      "backend_src_controllers_admincontroller_invalidateanalyticscache",
-      "backend_src_controllers_admincontroller_toggleuserstatus",
-      "backend_src_controllers_admincontroller_updatestaffuser",
-      "backend_src_controllers_authcontroller",
-      "backend_src_controllers_authcontroller_createstaffuser",
-      "backend_src_controllers_authcontroller_getstaffusers",
-      "backend_src_controllers_authcontroller_login",
-      "backend_src_controllers_authcontroller_verifyadminpassword",
-      "backend_src_controllers_menucontroller",
-      "backend_src_controllers_menucontroller_getinventorystatus",
-      "backend_src_controllers_menucontroller_getmenu",
-      "backend_src_controllers_menucontroller_toggleavailability",
-      "backend_src_controllers_ordercontroller",
-      "backend_src_controllers_ordercontroller_cancelorder",
-      "backend_src_controllers_ordercontroller_collectpayment",
-      "backend_src_controllers_ordercontroller_createorder",
-      "backend_src_controllers_ordercontroller_getactiveorders",
-      "backend_src_controllers_ordercontroller_punchorder",
-      "backend_src_db_prisma",
-      "backend_src_db_prisma_prisma",
-      "backend_src_middleware_auth",
-      "backend_src_middleware_auth_authuser",
-      "backend_src_middleware_auth_express",
-      "backend_src_middleware_auth_generatetoken",
-      "backend_src_middleware_auth_request",
-      "backend_src_middleware_auth_requireauth",
-      "backend_src_middleware_auth_requirerole",
-      "backend_src_routes_api",
-      "backend_src_routes_api_router",
-      "backend_src_server",
-      "backend_src_services_recipedeductionservice",
-      "backend_src_services_recipedeductionservice_modifierfordeduction",
-      "backend_src_services_recipedeductionservice_orderitemfordeduction",
-      "backend_src_services_recipedeductionservice_recipedeductionservice",
-      "backend_src_services_recipedeductionservice_recipedeductionservice_calculatedeductions",
-      "backend_src_services_recipedeductionservice_recipeitemfordeduction",
-      "backend_tests_adminapi_test",
-      "backend_tests_api_integration_test",
-      "backend_tests_neon_live_test",
-      "backend_tests_prisma_test",
-      "backend_tests_recipededuction_test"
-    ],
-    "1": [
+      "pos_frontend_src_app",
+      "pos_frontend_src_app_app",
+      "pos_frontend_src_app_viewmode",
       "pos_frontend_src_components_admin_addstaffmodal",
       "pos_frontend_src_components_admin_addstaffmodal_addstaffmodal",
       "pos_frontend_src_components_admin_addstaffmodal_addstaffmodalprops",
@@ -59,10 +13,11 @@
       "pos_frontend_src_components_admin_inventorytab",
       "pos_frontend_src_components_admin_inventorytab_ingredientitem",
       "pos_frontend_src_components_admin_inventorytab_inventorytab",
-      "pos_frontend_src_components_admin_overviewtab",
-      "pos_frontend_src_components_admin_overviewtab_activeshiftlivecard",
-      "pos_frontend_src_components_admin_overviewtab_overviewtab",
-      "pos_frontend_src_components_admin_overviewtab_overviewtabprops",
+      "pos_frontend_src_components_admin_menutab",
+      "pos_frontend_src_components_admin_menutab_menucategory",
+      "pos_frontend_src_components_admin_menutab_menuproduct",
+      "pos_frontend_src_components_admin_menutab_menutab",
+      "pos_frontend_src_components_admin_menutab_menuvariant",
       "pos_frontend_src_components_admin_shiftdetailmodal",
       "pos_frontend_src_components_admin_shiftdetailmodal_shiftdetailmodal",
       "pos_frontend_src_components_admin_shiftdetailmodal_shiftdetailmodalprops",
@@ -74,27 +29,27 @@
       "pos_frontend_src_components_admin_stockadjustmentmodal",
       "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodal",
       "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodalprops",
-      "pos_frontend_src_components_navbar",
-      "pos_frontend_src_components_navbar_navbar",
-      "pos_frontend_src_components_navbar_navbarprops",
-      "pos_frontend_src_components_shiftmodal",
-      "pos_frontend_src_components_shiftmodal_shiftmodal",
-      "pos_frontend_src_components_shiftmodal_shiftmodalprops",
-      "pos_frontend_src_hooks_useshifttimer",
-      "pos_frontend_src_hooks_useshifttimer_useliveclock",
-      "pos_frontend_src_hooks_useshifttimer_useshifttimer",
       "pos_frontend_src_pages_admindashboard",
       "pos_frontend_src_pages_admindashboard_admindashboard",
       "pos_frontend_src_pages_admindashboard_admindashboardprops",
       "pos_frontend_src_pages_admindashboard_tabtype",
+      "pos_frontend_src_pages_login",
+      "pos_frontend_src_pages_login_login",
+      "pos_frontend_src_pages_login_loginprops",
       "pos_frontend_src_services_adminapi",
       "pos_frontend_src_services_adminapi_adminapi",
-      "pos_frontend_src_services_adminapi_analyticssummary",
+      "pos_frontend_src_services_adminapi_adminrequest",
       "pos_frontend_src_services_adminapi_shifthistoryitem",
       "pos_frontend_src_services_adminapi_staffuser",
-      "pos_frontend_src_services_adminapi_stockadjustmentpayload"
+      "pos_frontend_src_services_adminapi_stockadjustmentpayload",
+      "pos_frontend_src_services_api",
+      "pos_frontend_src_services_api_api",
+      "pos_frontend_src_services_api_getauthtoken",
+      "pos_frontend_src_services_api_removeauthtoken",
+      "pos_frontend_src_services_api_request",
+      "pos_frontend_src_services_api_setauthtoken"
     ],
-    "2": [
+    "1": [
       "shared_src_enums",
       "shared_src_enums_cashmovementtype",
       "shared_src_enums_discounttype",
@@ -132,6 +87,8 @@
       "shared_src_types_modifierdto",
       "shared_src_types_orderdto",
       "shared_src_types_orderitemdto",
+      "shared_src_types_printorderdata",
+      "shared_src_types_printorderitem",
       "shared_src_types_productdto",
       "shared_src_types_productvariantdto",
       "shared_src_types_shiftsummarydto",
@@ -139,7 +96,73 @@
       "shared_src_types_userdto",
       "shared_tests_schemas_test"
     ],
+    "2": [
+      "backend_src_app",
+      "backend_src_app_app",
+      "backend_src_controllers_admincontroller",
+      "backend_src_controllers_admincontroller_adjustinventory",
+      "backend_src_controllers_admincontroller_getanalyticssummary",
+      "backend_src_controllers_admincontroller_getshifthistory",
+      "backend_src_controllers_admincontroller_invalidateanalyticscache",
+      "backend_src_controllers_admincontroller_toggleuserstatus",
+      "backend_src_controllers_admincontroller_updatestaffuser",
+      "backend_src_controllers_authcontroller",
+      "backend_src_controllers_authcontroller_createstaffuser",
+      "backend_src_controllers_authcontroller_getstaffusers",
+      "backend_src_controllers_authcontroller_login",
+      "backend_src_controllers_authcontroller_verifyadminpassword",
+      "backend_src_controllers_menucontroller",
+      "backend_src_controllers_menucontroller_getinventorystatus",
+      "backend_src_controllers_menucontroller_getmenu",
+      "backend_src_controllers_menucontroller_toggleavailability",
+      "backend_src_db_prisma",
+      "backend_src_db_prisma_prisma",
+      "backend_src_middleware_auth",
+      "backend_src_middleware_auth_authuser",
+      "backend_src_middleware_auth_express",
+      "backend_src_middleware_auth_generatetoken",
+      "backend_src_middleware_auth_request",
+      "backend_src_middleware_auth_requireauth",
+      "backend_src_middleware_auth_requirerole",
+      "backend_src_routes_api",
+      "backend_src_routes_api_router",
+      "backend_src_server",
+      "backend_tests_adminapi_test",
+      "backend_tests_api_integration_test",
+      "backend_tests_escposapi_test",
+      "backend_tests_fulle2eflow_test",
+      "backend_tests_neon_live_test",
+      "backend_tests_prisma_test"
+    ],
     "3": [
+      "backend_src_controllers_ordercontroller",
+      "backend_src_controllers_ordercontroller_cancelorder",
+      "backend_src_controllers_ordercontroller_collectpayment",
+      "backend_src_controllers_ordercontroller_createorder",
+      "backend_src_controllers_ordercontroller_getactiveorders",
+      "backend_src_controllers_ordercontroller_getorderkotprint",
+      "backend_src_controllers_ordercontroller_getorderprintpayload",
+      "backend_src_controllers_ordercontroller_getorderreceiptprint",
+      "backend_src_controllers_ordercontroller_punchorder",
+      "backend_src_services_escposgenerator",
+      "backend_src_services_escposgenerator_escposgenerator",
+      "backend_src_services_escposgenerator_escposgenerator_divider",
+      "backend_src_services_escposgenerator_escposgenerator_generatecustomerreceipt",
+      "backend_src_services_escposgenerator_escposgenerator_generatekot",
+      "backend_src_services_escposgenerator_escposgenerator_generatetextkot",
+      "backend_src_services_escposgenerator_escposgenerator_generatetextreceipt",
+      "backend_src_services_escposgenerator_escposgenerator_getlinewidth",
+      "backend_src_services_escposgenerator_paperwidth",
+      "backend_src_services_recipedeductionservice",
+      "backend_src_services_recipedeductionservice_modifierfordeduction",
+      "backend_src_services_recipedeductionservice_orderitemfordeduction",
+      "backend_src_services_recipedeductionservice_recipedeductionservice",
+      "backend_src_services_recipedeductionservice_recipedeductionservice_calculatedeductions",
+      "backend_src_services_recipedeductionservice_recipeitemfordeduction",
+      "backend_tests_escposgenerator_test",
+      "backend_tests_recipededuction_test"
+    ],
+    "4": [
       "backend_package",
       "backend_package_dependencies",
       "backend_package_dependencies_bcryptjs",
@@ -166,31 +189,33 @@
       "jsonwebtoken",
       "prisma_client"
     ],
-    "4": [
-      "pos_frontend_src_app",
-      "pos_frontend_src_app_app",
-      "pos_frontend_src_app_viewmode",
-      "pos_frontend_src_components_admin_menutab",
-      "pos_frontend_src_components_admin_menutab_menucategory",
-      "pos_frontend_src_components_admin_menutab_menuproduct",
-      "pos_frontend_src_components_admin_menutab_menutab",
-      "pos_frontend_src_components_admin_menutab_menuvariant",
-      "pos_frontend_src_pages_login",
-      "pos_frontend_src_pages_login_login",
-      "pos_frontend_src_pages_login_loginprops",
+    "5": [
+      "pos_frontend_src_hooks_usekeyboardnav",
+      "pos_frontend_src_hooks_usekeyboardnav_keynavhandlers",
+      "pos_frontend_src_hooks_usekeyboardnav_usekeyboardnav",
+      "pos_frontend_src_pages_cashierpos",
+      "pos_frontend_src_pages_cashierpos_cashierpos",
+      "pos_frontend_src_pages_cashierpos_cashierposprops",
+      "pos_frontend_src_pages_customerdisplay",
+      "pos_frontend_src_pages_customerdisplay_customerdisplay",
       "pos_frontend_src_pages_waitertablet",
       "pos_frontend_src_pages_waitertablet_waitercartitem",
       "pos_frontend_src_pages_waitertablet_waitertablet",
       "pos_frontend_src_pages_waitertablet_waitertabletprops",
-      "pos_frontend_src_services_adminapi_adminrequest",
-      "pos_frontend_src_services_api",
-      "pos_frontend_src_services_api_api",
-      "pos_frontend_src_services_api_getauthtoken",
-      "pos_frontend_src_services_api_removeauthtoken",
-      "pos_frontend_src_services_api_request",
-      "pos_frontend_src_services_api_setauthtoken"
+      "pos_frontend_src_services_displaychannel",
+      "pos_frontend_src_services_displaychannel_displaypayload",
+      "pos_frontend_src_services_displaychannel_displaysync",
+      "pos_frontend_src_services_displaychannel_displaysyncservice",
+      "pos_frontend_src_services_displaychannel_displaysyncservice_constructor",
+      "pos_frontend_src_services_displaychannel_displaysyncservice_send",
+      "pos_frontend_src_services_displaychannel_displaysyncservice_subscribe",
+      "pos_frontend_src_services_printservice",
+      "pos_frontend_src_services_printservice_escapehtml",
+      "pos_frontend_src_services_printservice_paperwidth",
+      "pos_frontend_src_services_printservice_printservice",
+      "pos_frontend_src_services_printservice_window"
     ],
-    "5": [
+    "6": [
       "pos_frontend_tsconfig",
       "pos_frontend_tsconfig_compileroptions",
       "pos_frontend_tsconfig_compileroptions_allowimportingtsextensions",
@@ -214,7 +239,7 @@
       "ref_es2020",
       "ref_src"
     ],
-    "6": [
+    "7": [
       "backend_package_devdependencies",
       "backend_package_devdependencies_prisma",
       "backend_package_devdependencies_supertest",
@@ -237,7 +262,29 @@
       "types_node",
       "types_supertest"
     ],
-    "7": [
+    "8": [
+      "backend_package_dependencies_fizz_and_brew_shared",
+      "fizz_and_brew_shared",
+      "lucide_react",
+      "pos_frontend_package",
+      "pos_frontend_package_dependencies",
+      "pos_frontend_package_dependencies_fizz_and_brew_shared",
+      "pos_frontend_package_dependencies_lucide_react",
+      "pos_frontend_package_dependencies_react",
+      "pos_frontend_package_dependencies_react_dom",
+      "pos_frontend_package_main",
+      "pos_frontend_package_name",
+      "pos_frontend_package_private",
+      "pos_frontend_package_scripts",
+      "pos_frontend_package_scripts_build",
+      "pos_frontend_package_scripts_dev",
+      "pos_frontend_package_scripts_preview",
+      "pos_frontend_package_type",
+      "pos_frontend_package_version",
+      "react",
+      "react_dom"
+    ],
+    "9": [
       "backend_package_devdependencies_typescript",
       "package_devdependencies",
       "package_devdependencies_typescript",
@@ -259,28 +306,7 @@
       "shared_package_version",
       "typescript"
     ],
-    "8": [
-      "backend_package_dependencies_fizz_and_brew_shared",
-      "fizz_and_brew_shared",
-      "lucide_react",
-      "pos_frontend_package",
-      "pos_frontend_package_dependencies",
-      "pos_frontend_package_dependencies_fizz_and_brew_shared",
-      "pos_frontend_package_dependencies_lucide_react",
-      "pos_frontend_package_dependencies_react",
-      "pos_frontend_package_dependencies_react_dom",
-      "pos_frontend_package_name",
-      "pos_frontend_package_private",
-      "pos_frontend_package_scripts",
-      "pos_frontend_package_scripts_build",
-      "pos_frontend_package_scripts_dev",
-      "pos_frontend_package_scripts_preview",
-      "pos_frontend_package_type",
-      "pos_frontend_package_version",
-      "react",
-      "react_dom"
-    ],
-    "9": [
+    "10": [
       "neon_config",
       "neon_env",
       "package",
@@ -299,7 +325,7 @@
       "ref_pos_frontend",
       "ref_shared"
     ],
-    "10": [
+    "11": [
       "autoprefixer",
       "pos_frontend_package_devdependencies",
       "pos_frontend_package_devdependencies_autoprefixer",
@@ -309,14 +335,14 @@
       "pos_frontend_package_devdependencies_types_react_dom",
       "pos_frontend_package_devdependencies_vite",
       "pos_frontend_package_devdependencies_vitejs_plugin_react",
-      "pos_frontend_package_json_tailwindcss",
       "postcss",
+      "tailwindcss",
       "types_react",
       "types_react_dom",
       "vite",
       "vitejs_plugin_react"
     ],
-    "11": [
+    "12": [
       "backend_src_controllers_shiftcontroller",
       "backend_src_controllers_shiftcontroller_closeshift",
       "backend_src_controllers_shiftcontroller_getactiveshift",
@@ -333,7 +359,7 @@
       "backend_src_services_shiftaccountingservice_shifttotals",
       "backend_tests_shiftaccounting_test"
     ],
-    "12": [
+    "13": [
       "backend_tsconfig",
       "backend_tsconfig_compileroptions",
       "backend_tsconfig_compileroptions_outdir",
@@ -350,24 +376,23 @@
       "shared_tsconfig_json_ref_src",
       "shared_tsconfig_json_ref_tsconfig_base_json"
     ],
-    "13": [
-      "pos_frontend_src_hooks_usekeyboardnav",
-      "pos_frontend_src_hooks_usekeyboardnav_keynavhandlers",
-      "pos_frontend_src_hooks_usekeyboardnav_usekeyboardnav",
-      "pos_frontend_src_pages_cashierpos",
-      "pos_frontend_src_pages_cashierpos_cashierpos",
-      "pos_frontend_src_pages_cashierpos_cashierposprops",
-      "pos_frontend_src_pages_customerdisplay",
-      "pos_frontend_src_pages_customerdisplay_customerdisplay",
-      "pos_frontend_src_services_displaychannel",
-      "pos_frontend_src_services_displaychannel_displaypayload",
-      "pos_frontend_src_services_displaychannel_displaysync",
-      "pos_frontend_src_services_displaychannel_displaysyncservice",
-      "pos_frontend_src_services_displaychannel_displaysyncservice_constructor",
-      "pos_frontend_src_services_displaychannel_displaysyncservice_send",
-      "pos_frontend_src_services_displaychannel_displaysyncservice_subscribe"
-    ],
     "14": [
+      "pos_frontend_src_components_admin_overviewtab",
+      "pos_frontend_src_components_admin_overviewtab_activeshiftlivecard",
+      "pos_frontend_src_components_admin_overviewtab_overviewtab",
+      "pos_frontend_src_components_admin_overviewtab_overviewtabprops",
+      "pos_frontend_src_components_navbar",
+      "pos_frontend_src_components_navbar_navbar",
+      "pos_frontend_src_components_navbar_navbarprops",
+      "pos_frontend_src_components_shiftmodal",
+      "pos_frontend_src_components_shiftmodal_shiftmodal",
+      "pos_frontend_src_components_shiftmodal_shiftmodalprops",
+      "pos_frontend_src_hooks_useshifttimer",
+      "pos_frontend_src_hooks_useshifttimer_useliveclock",
+      "pos_frontend_src_hooks_useshifttimer_useshifttimer",
+      "pos_frontend_src_services_adminapi_analyticssummary"
+    ],
+    "15": [
       "tsconfig_base",
       "tsconfig_base_compileroptions",
       "tsconfig_base_compileroptions_declaration",
@@ -380,15 +405,6 @@
       "tsconfig_base_compileroptions_sourcemap",
       "tsconfig_base_compileroptions_strict",
       "tsconfig_base_compileroptions_target"
-    ],
-    "15": [
-      "backend_src_services_escposgenerator",
-      "backend_src_services_escposgenerator_escposgenerator",
-      "backend_src_services_escposgenerator_escposgenerator_generatecustomerreceipt",
-      "backend_src_services_escposgenerator_escposgenerator_generatekot",
-      "backend_src_services_escposgenerator_printorderdata",
-      "backend_src_services_escposgenerator_printorderitem",
-      "backend_tests_escposgenerator_test"
     ],
     "16": [
       "backend_src_services_discountservice",
@@ -475,22 +491,22 @@
     ]
   },
   "cohesion": {
-    "0": 0.08325624421831637,
-    "1": 0.08970099667774087,
-    "2": 0.08084163898117387,
-    "3": 0.08,
-    "4": 0.1341991341991342,
-    "5": 0.09090909090909091,
-    "6": 0.09523809523809523,
-    "7": 0.1,
-    "8": 0.10526315789473684,
-    "9": 0.11764705882352941,
-    "10": 0.13333333333333333,
-    "11": 0.20952380952380953,
-    "12": 0.13333333333333333,
-    "13": 0.18095238095238095,
-    "14": 0.16666666666666666,
-    "15": 0.38095238095238093,
+    "0": 0.08233117483811286,
+    "1": 0.0696969696969697,
+    "2": 0.11746031746031746,
+    "3": 0.14153846153846153,
+    "4": 0.08,
+    "5": 0.10869565217391304,
+    "6": 0.09090909090909091,
+    "7": 0.09523809523809523,
+    "8": 0.1,
+    "9": 0.1,
+    "10": 0.11764705882352941,
+    "11": 0.13333333333333333,
+    "12": 0.20952380952380953,
+    "13": 0.13333333333333333,
+    "14": 0.23076923076923078,
+    "15": 0.16666666666666666,
     "16": 0.4666666666666667,
     "17": 0.3333333333333333,
     "18": 0.5,
@@ -517,14 +533,19 @@
       "degree": 16
     },
     {
+      "id": "backend_src_db_prisma_prisma",
+      "label": "prisma",
+      "degree": 12
+    },
+    {
       "id": "tsconfig_base_compileroptions",
       "label": "compilerOptions",
       "degree": 11
     },
     {
-      "id": "backend_src_db_prisma_prisma",
-      "label": "prisma",
-      "degree": 10
+      "id": "backend_src_services_escposgenerator_escposgenerator",
+      "label": "EscPosGenerator",
+      "degree": 9
     },
     {
       "id": "pos_frontend_src_services_adminapi_adminapi",
@@ -532,13 +553,13 @@
       "degree": 8
     },
     {
-      "id": "backend_package_scripts",
-      "label": "scripts",
-      "degree": 7
-    },
-    {
       "id": "pos_frontend_src_services_api_api",
       "label": "api",
+      "degree": 8
+    },
+    {
+      "id": "backend_package_scripts",
+      "label": "scripts",
       "degree": 7
     },
     {
@@ -552,28 +573,12 @@
       "degree": 6
     },
     {
-      "id": "pos_frontend_src_services_api_getauthtoken",
-      "label": "getAuthToken()",
+      "id": "backend_src_app_app",
+      "label": "app",
       "degree": 6
-    },
-    {
-      "id": "shared_src_enums_orderstatus",
-      "label": "OrderStatus",
-      "degree": 5
     }
   ],
   "surprises": [
-    {
-      "source": "UserDTO",
-      "target": "UserRole",
-      "source_files": [
-        "shared/src/types.ts",
-        "shared/src/enums.ts"
-      ],
-      "confidence": "EXTRACTED",
-      "relation": "references",
-      "why": "peripheral node `UserDTO` unexpectedly reaches hub `UserRole`"
-    },
     {
       "source": "AddStaffModalProps",
       "target": "StaffUser",
@@ -586,15 +591,15 @@
       "why": "peripheral node `AddStaffModalProps` unexpectedly reaches hub `StaffUser`"
     },
     {
-      "source": "adminRequest()",
-      "target": "getAuthToken()",
+      "source": "ActiveShiftLiveCard()",
+      "target": "useShiftTimer()",
       "source_files": [
-        "pos-frontend/src/services/adminApi.ts",
-        "pos-frontend/src/services/api.ts"
+        "pos-frontend/src/components/admin/OverviewTab.tsx",
+        "pos-frontend/src/hooks/useShiftTimer.ts"
       ],
       "confidence": "EXTRACTED",
       "relation": "calls",
-      "why": "peripheral node `adminRequest()` unexpectedly reaches hub `getAuthToken()`"
+      "why": "peripheral node `ActiveShiftLiveCard()` unexpectedly reaches hub `useShiftTimer()`"
     },
     {
       "source": "ShiftModal()",
@@ -608,15 +613,26 @@
       "why": "peripheral node `ShiftModal()` unexpectedly reaches hub `useShiftTimer()`"
     },
     {
-      "source": "ActiveShiftLiveCard()",
-      "target": "useShiftTimer()",
+      "source": "adminRequest()",
+      "target": "getAuthToken()",
       "source_files": [
-        "pos-frontend/src/components/admin/OverviewTab.tsx",
-        "pos-frontend/src/hooks/useShiftTimer.ts"
+        "pos-frontend/src/services/adminApi.ts",
+        "pos-frontend/src/services/api.ts"
       ],
       "confidence": "EXTRACTED",
       "relation": "calls",
-      "why": "peripheral node `ActiveShiftLiveCard()` unexpectedly reaches hub `useShiftTimer()`"
+      "why": "peripheral node `adminRequest()` unexpectedly reaches hub `getAuthToken()`"
+    },
+    {
+      "source": "login()",
+      "target": "generateToken()",
+      "source_files": [
+        "backend/src/controllers/authController.ts",
+        "backend/src/middleware/auth.ts"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "cross-file semantic connection"
     }
   ],
   "tokens": {

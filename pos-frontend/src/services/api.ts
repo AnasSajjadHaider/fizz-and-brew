@@ -107,5 +107,15 @@ export const api = {
     }),
 
   getActiveOrders: () => request<{ orders: any[] }>('/orders/active'),
+
+  getOrderKOTPrint: (id: string, width: 80 | 58 = 80) =>
+    request<{ success: boolean; width: number; text: string; escposBase64: string; printData: any }>(
+      `/orders/${id}/escpos/kot?width=${width}`
+    ),
+
+  getOrderReceiptPrint: (id: string, width: 80 | 58 = 80) =>
+    request<{ success: boolean; width: number; text: string; escposBase64: string; printData: any }>(
+      `/orders/${id}/escpos/receipt?width=${width}`
+    ),
 };
 

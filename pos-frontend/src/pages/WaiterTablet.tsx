@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { printService } from '../services/printService';
 import {
   UtensilsCrossed,
   Plus,
@@ -8,12 +9,9 @@ import {
   CheckCircle2,
   Clock,
   LogOut,
-  ShoppingBag,
   Send,
   X,
   Coffee,
-  User,
-  Layers,
 } from 'lucide-react';
 
 interface WaiterCartItem {
@@ -151,6 +149,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
       // 2. Punch order to trigger Kitchen Token (KOT)
       await api.punchOrder(order.id);
+      await printService.printKOT(order.id);
 
       // 3. Reset and toast
       setSuccessToast({
@@ -180,9 +179,6 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   );
 
   const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-  // Active table orders map
-  const activeTablesCount = activeOrders.filter((o) => o.tableNumber === activeTable).length;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-cafe-bg text-cafe-black select-none font-sans overflow-hidden">

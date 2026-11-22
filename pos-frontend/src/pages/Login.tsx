@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Coffee, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { api, setAuthToken } from '../services/api.js';
 
 interface LoginProps {

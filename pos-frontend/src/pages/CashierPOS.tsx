@@ -7,6 +7,7 @@ import { CustomerModal } from '../components/CustomerModal.js';
 import { ShiftModal } from '../components/ShiftModal.js';
 import { AdminPasswordModal } from '../components/AdminPasswordModal.js';
 import { api } from '../services/api.js';
+import { printService } from '../services/printService.js';
 import { displaySync } from '../services/displayChannel.js';
 import { useKeyboardNav } from '../hooks/useKeyboardNav.js';
 
@@ -162,7 +163,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       });
 
       await api.punchOrder(res.order.id);
-      alert('KOT printed to kitchen!');
+      await printService.printKOT(res.order.id);
     } catch (err: any) {
       alert(err.message || 'KOT punch failed');
     }
@@ -197,7 +198,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      // 3. Notify Customer Display
+      // 3. Print Customer Receipt (Silent Electron / Iframe print)
+      await printService.printReceipt(res.order.id);
+
+      // 4. Notify Customer Display
       displaySync.send({
         type: 'ORDER_PAID',
         tokenNumber: paidRes.order.dailyTokenNumber,
@@ -205,7 +209,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         total: grandTotal,
       });
 
-      // 4. Reset Cart
+      // 5. Reset Cart
       setCartItems([]);
       setIsTenderOpen(false);
 
