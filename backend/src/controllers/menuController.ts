@@ -1,6 +1,26 @@
 import { Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { prisma } from '../db/prisma.js';
 import { ToggleAvailabilitySchema } from '@fizz-and-brew/shared';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadDir = path.join(__dirname, '../../uploads/products');
+
+function safeUnlink(relativeUrl?: string | null) {
+  if (!relativeUrl || !relativeUrl.startsWith('/uploads/products/')) return;
+  try {
+    const filename = path.basename(relativeUrl);
+    const fullPath = path.join(uploadDir, filename);
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+    }
+  } catch (err) {
+    console.warn('Failed to delete old image file from disk:', err);
+  }
+}
 
 export async function getMenu(req: Request, res: Response) {
   try {
@@ -105,6 +125,9 @@ export async function uploadProductImage(req: Request, res: Response) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
+    // Delete previous physical file to avoid disk waste (Decision Q2)
+    safeUnlink(product.imageUrl);
+
     const imageUrl = `/uploads/products/${req.file.filename}`;
     const updated = await prisma.product.update({
       where: { id },
@@ -125,6 +148,9 @@ export async function removeProductImage(req: Request, res: Response) {
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
+
+    // Delete previous physical file from disk
+    safeUnlink(product.imageUrl);
 
     const updated = await prisma.product.update({
       where: { id },
