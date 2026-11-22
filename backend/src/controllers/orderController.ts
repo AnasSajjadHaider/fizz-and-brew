@@ -14,11 +14,18 @@ export async function createOrder(req: Request, res: Response) {
   const { orderType, tableNumber, customerName, customerPhone, items } = parsed.data;
   const userId = req.user!.userId;
 
-  // Find active cashier shift
+  // Find active cashier shift (Mandatory: orders cannot be created without an open register)
   const activeShift = await prisma.shift.findFirst({
     where: { status: 'OPEN' },
     orderBy: { createdAt: 'desc' },
   });
+
+  if (!activeShift) {
+    return res.status(403).json({
+      error: 'NO_ACTIVE_SHIFT',
+      message: 'Cannot create order: No register shift is currently open. Please open a cashier shift first.',
+    });
+  }
 
   // Calculate daily token number (resets to 1 each day)
   const todayStart = new Date();
