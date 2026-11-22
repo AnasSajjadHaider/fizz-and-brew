@@ -122,11 +122,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Bottom Action Section: + Button */}
-      <div className="mt-3 pt-1 flex items-center justify-between">
-        <span className="text-[10px] font-bold text-zinc-400">
-          {variants.length > 1 ? activeVariant?.name : 'Standard'}
-        </span>
-
+      <div className="mt-3 pt-1 flex items-center justify-end">
         <button
           type="button"
           disabled={!isAvailable || (activeVariant && !activeVariant.isAvailable)}

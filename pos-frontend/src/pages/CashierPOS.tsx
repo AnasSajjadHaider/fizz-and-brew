@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, Bell, FileText, LogOut, Shield, Coffee } from 'lucide-react';
+import { Search, Bell, FileText, LogOut, Shield } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel } from '../components/pos/OrderReceiptPanel';
@@ -391,19 +391,32 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   }, []);
 
   return (
-    <div className="h-screen w-screen bg-cafe-bg p-4 flex gap-4 overflow-hidden font-sans select-none">
+    <div className="h-screen w-screen bg-cafe-bg p-4 flex gap-4 overflow-hidden font-sans select-none relative">
+      {/* ========================================================
+          BACKGROUND WATERMARK LOGO (50% Opacity)
+          ======================================================== */}
+      <div className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
+        <img
+          src="/logo.png"
+          alt="Fizz & Brew Watermark"
+          className="w-[450px] sm:w-[600px] md:w-[750px] lg:w-[850px] max-w-[85vw] max-h-[85vh] object-contain opacity-50 select-none mix-blend-multiply transition-opacity"
+        />
+      </div>
+
       {/* ========================================================
           LEFT STAGE (~72%): Header, Search, Categories, Product Grid
           ======================================================== */}
-      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5">
+      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5 relative z-10">
         {/* 1. TOP HEADER BAR */}
         <header className="h-14 flex items-center justify-between shrink-0 px-1">
           {/* Brand Identity & Live Date */}
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-cafe-black text-white flex items-center justify-center shadow-xs">
-                <Coffee size={20} strokeWidth={2.5} />
-              </div>
+              <img
+                src="/logo.png"
+                alt="Fizz & Brew Logo"
+                className="w-11 h-11 rounded-2xl object-contain drop-shadow-xs shrink-0"
+              />
               <div>
                 <h1 className="font-black text-lg md:text-xl text-cafe-black leading-none tracking-tight">
                   Fizz & Brew
@@ -588,7 +601,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           Desktop (lg:block) + Slide-over Drawer (< lg)
           ======================================================== */}
       {/* Desktop Persistent Sidebar */}
-      <div className="hidden lg:block h-full shrink-0">
+      <div className="hidden lg:block h-full shrink-0 relative z-10">
         <OrderReceiptPanel
           receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
           orderType={orderType}
