@@ -88,49 +88,44 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </span>
         </div>
 
-        {/* Direct Size Pill Buttons (Small / Regular / Large as shown in reference) */}
+        {/* Centered Large Size Pill Buttons (No 'SIZE' label) */}
         {variants.length > 1 && (
-          <div className="flex items-center gap-1.5 mt-2.5">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
-              Size
-            </span>
-            <div className="flex items-center gap-1 flex-wrap">
-              {variants.map((v) => {
-                const isSelected = v.id === selectedVariantId;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    disabled={!v.isAvailable}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedVariantId(v.id);
-                    }}
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-cafe-black text-white shadow-2xs'
-                        : 'bg-white border border-zinc-200 text-zinc-600 hover:border-black'
-                    } ${!v.isAvailable ? 'opacity-35 cursor-not-allowed line-through' : ''}`}
-                  >
-                    {v.name}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex items-center justify-center gap-2 mt-3 w-full">
+            {variants.map((v) => {
+              const isSelected = v.id === selectedVariantId;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  disabled={!v.isAvailable}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedVariantId(v.id);
+                  }}
+                  className={`flex-1 py-1.5 px-3 rounded-full text-xs font-black transition-all cursor-pointer text-center ${
+                    isSelected
+                      ? 'bg-cafe-black text-white shadow-xs scale-[1.02]'
+                      : 'bg-white border border-zinc-200 text-zinc-700 hover:border-black'
+                  } ${!v.isAvailable ? 'opacity-35 cursor-not-allowed line-through' : ''}`}
+                >
+                  {v.name}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Bottom Action Section: + Button */}
-      <div className="mt-3 pt-1 flex items-center justify-end">
+      {/* Bottom Action Section: Full-Width Add to Cart Button */}
+      <div className="mt-3.5 pt-1">
         <button
           type="button"
           disabled={!isAvailable || (activeVariant && !activeVariant.isAvailable)}
           onClick={handleAdd}
-          title={`Add ${activeVariant?.name || ''} to receipt`}
-          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-zinc-200 bg-white text-cafe-black flex items-center justify-center shrink-0 hover:bg-cafe-black hover:text-white hover:border-cafe-black transition-all cursor-pointer shadow-2xs group-hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full h-9 rounded-full bg-cafe-black text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-2xs hover:bg-black transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus size={14} strokeWidth={2.5} />
+          <span>Add to Cart</span>
         </button>
       </div>
     </div>
