@@ -191,3 +191,4 @@ describe('TICKET-18: Full End-to-End System Integration Testing', () => {
     expect(receiptRes.body.text).toContain('Thank you for chilling with us!');
   });
 });
+
