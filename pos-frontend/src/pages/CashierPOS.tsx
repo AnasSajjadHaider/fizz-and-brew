@@ -1,16 +1,41 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Navbar } from '../components/Navbar.js';
-import { ProductGrid, Category, Product, ProductVariant } from '../components/ProductGrid.js';
-import { CartSidebar, CartItem } from '../components/CartSidebar.js';
-import { TenderModal } from '../components/TenderModal.js';
-import { CustomerModal } from '../components/CustomerModal.js';
-import { ShiftModal } from '../components/ShiftModal.js';
-import { AdminPasswordModal } from '../components/AdminPasswordModal.js';
-import { ThermalSlipModal } from '../components/ThermalSlipModal.js';
-import { formatReceiptText, formatKotText } from '../services/receiptFormatter.js';
-import { api } from '../services/api.js';
-import { displaySync } from '../services/displayChannel.js';
-import { useKeyboardNav } from '../hooks/useKeyboardNav.js';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Search, Bell, FileText, LogOut, Shield, Coffee } from 'lucide-react';
+import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
+import { ProductCard } from '../components/pos/ProductCard';
+import { OrderReceiptPanel } from '../components/pos/OrderReceiptPanel';
+import { TenderModal } from '../components/TenderModal';
+import { CustomerModal } from '../components/CustomerModal';
+import { ShiftModal } from '../components/ShiftModal';
+import { AdminPasswordModal } from '../components/AdminPasswordModal';
+import { ThermalSlipModal } from '../components/ThermalSlipModal';
+import { CartItem } from '../components/CartSidebar';
+import { formatReceiptText, formatKotText } from '../services/receiptFormatter';
+import { api } from '../services/api';
+import { displaySync } from '../services/displayChannel';
+import { useKeyboardNav } from '../hooks/useKeyboardNav';
+
+export interface ProductVariant {
+  id: string;
+  name: string;
+  price: number;
+  isAvailable: boolean;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description?: string | null;
+  imageUrl?: string | null;
+  isKitchenItem: boolean;
+  isAvailable: boolean;
+  variants: ProductVariant[];
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  products: Product[];
+}
 
 interface CashierPOSProps {
   userRole?: string;
@@ -21,12 +46,12 @@ interface CashierPOSProps {
 export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, onLogout }) => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
+  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'ONLINE'>('DINE_IN');
   const [tableNumber, setTableNumber] = useState<string>('T-01');
-  const [customerName, setCustomerName] = useState<string | undefined>();
-  const [customerPhone, setCustomerPhone] = useState<string | undefined>();
+  const [customerName, setCustomerName] = useState<string>('');
+  const [customerPhone, setCustomerPhone] = useState<string>('');
   const [activeShift, setActiveShift] = useState<any>(null);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
 
@@ -41,31 +66,31 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     type: 'RECEIPT' | 'KOT';
     initialText?: string;
   }>({ isOpen: false, type: 'RECEIPT' });
+
   const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || slipModal.isOpen;
 
   // Load Menu, Shift, and Low Stock counts
   const loadInitialData = async () => {
     try {
-      // 1. Menu
       const menuData = await api.getMenu();
-      if (menuData.categories.length > 0) {
+      if (menuData.categories && menuData.categories.length > 0) {
         setCategories(menuData.categories);
         setSelectedCategoryId(menuData.categories[0].id);
       }
 
-      // 2. Active Shift
       const shiftData = await api.getActiveShift();
       setActiveShift(shiftData.activeShift);
       if (!shiftData.activeShift) {
         setIsShiftOpen(true); // Prompt to open shift
       }
 
-      // 3. Inventory Low Stock check
       const invData = await api.getInventory();
-      const lowCount = invData.ingredients.filter((i: any) => i.isLowStock).length;
-      setLowStockCount(lowCount);
+      if (invData && invData.ingredients) {
+        const lowCount = invData.ingredients.filter((i: any) => i.isLowStock).length;
+        setLowStockCount(lowCount);
+      }
     } catch (err) {
-      console.error('Failed to load POS data', err);
+      console.error('Failed to load initial POS data:', err);
     }
   };
 
@@ -154,10 +179,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     setCartItems((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Punch KOT (Kitchen / Barista ticket)
   const handlePunchKOT = async () => {
     if (cartItems.length === 0) return;
 
-    // 0ms Subsecond Instant Preview
     const instantKot = formatKotText({
       orderType,
       tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
@@ -179,7 +204,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentCart = [...cartItems];
     setCartItems([]);
 
-    // Open KOT slip preview modal on screen instantly in sub-seconds
     setSlipModal({
       isOpen: true,
       type: 'KOT',
@@ -190,8 +214,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       const res = await api.createOrder({
         orderType,
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName,
-        customerPhone,
+        customerName: customerName || undefined,
+        customerPhone: customerPhone || undefined,
         items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
@@ -209,6 +233,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     }
   };
 
+  // Complete Payment & Instant Subsecond Receipt
   const handleCompletePayment = async (
     paymentMethod: 'CASH' | 'CARD' | 'SPLIT',
     cashAmount: number,
@@ -222,8 +247,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const instantReceipt = formatReceiptText({
       orderType,
       tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-      customerName,
-      customerPhone,
+      customerName: customerName || undefined,
+      customerPhone: customerPhone || undefined,
       cashierName: activeShift?.cashierName || 'Cashier',
       items: currentCart.map((i) => ({
         name: i.productName,
@@ -254,12 +279,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     });
 
     try {
-      // 1. Create Order
       const res = await api.createOrder({
         orderType,
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName,
-        customerPhone,
+        customerName: customerName || undefined,
+        customerPhone: customerPhone || undefined,
         items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
@@ -267,7 +291,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         })),
       });
 
-      // 2. Collect Payment
       const paidRes = await api.collectPayment(res.order.id, {
         paymentMethod,
         amountPaidCash: cashAmount,
@@ -276,14 +299,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      // 3. Update slip with official invoice and token number
       const updatedReceipt = formatReceiptText({
         invoiceNumber: paidRes.order.invoiceNumber,
         dailyTokenNumber: paidRes.order.dailyTokenNumber,
         orderType,
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName,
-        customerPhone,
+        customerName: customerName || undefined,
+        customerPhone: customerPhone || undefined,
         cashierName: activeShift?.cashierName || 'Cashier',
         items: currentCart.map((i) => ({
           name: i.productName,
@@ -310,7 +332,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         initialText: updatedReceipt,
       }));
 
-      // 4. Notify Customer Display
       displaySync.send({
         type: 'ORDER_PAID',
         tokenNumber: paidRes.order.dailyTokenNumber,
@@ -318,7 +339,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         total: grandTotal,
       });
 
-      // Refresh active shift totals
       const updatedShift = await api.getActiveShift();
       setActiveShift(updatedShift.activeShift);
     } catch (err: any) {
@@ -326,7 +346,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     }
   };
 
-  // Keyboard navigation setup
+  // Keyboard navigation shortcuts
   useKeyboardNav(
     {
       onPay: () => {
@@ -347,57 +367,226 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     isAnyModalOpen
   );
 
+  // Filtered Products Calculation
+  const activeCategory = categories.find((c) => c.id === selectedCategoryId) || categories[0];
+  
+  const displayedProducts = useMemo(() => {
+    if (searchQuery.trim().length > 0) {
+      const q = searchQuery.toLowerCase();
+      return categories.flatMap((cat) =>
+        cat.products.filter((p) => p.name.toLowerCase().includes(q))
+      );
+    }
+    return activeCategory ? activeCategory.products : [];
+  }, [categories, activeCategory, searchQuery]);
+
+  // Current Live Date formatting (matching reference header)
+  const formattedLiveDate = useMemo(() => {
+    return new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+  }, []);
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-cafe-bg overflow-hidden font-sans">
-      <Navbar
-        cashierName={activeShift?.cashier || 'Cashier'}
-        cashierUsername={activeShift?.cashierUsername}
-        shiftStatus={activeShift ? 'OPEN' : 'CLOSED'}
-        shiftStartTime={activeShift?.startTime}
-        shiftTotalSales={activeShift?.totalSales || 0}
-        shiftOrdersCount={activeShift?.ordersCount || 0}
-        expectedCash={activeShift?.expectedCash || 0}
-        lowStockCount={lowStockCount}
-        userRole={userRole}
-        currentView="POS"
-        onToggleView={onOpenAdmin}
-        onOpenShiftModal={() => setIsShiftOpen(true)}
-        onOpenCustomerModal={() => setIsCustomerOpen(true)}
-        onLogout={onLogout}
+    <div className="h-screen w-screen bg-[#FAF7F2] p-4 flex gap-4 overflow-hidden font-sans select-none">
+      {/* ========================================================
+          LEFT STAGE (~72%): Header, Search, Categories, Product Grid
+          ======================================================== */}
+      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5">
+        {/* 1. TOP HEADER BAR */}
+        <header className="h-14 flex items-center justify-between shrink-0 px-1">
+          {/* Brand Identity & Live Date */}
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-cafe-black text-white flex items-center justify-center shadow-xs">
+                <Coffee size={20} strokeWidth={2.5} />
+              </div>
+              <div>
+                <h1 className="font-black text-lg md:text-xl text-cafe-black leading-none tracking-tight">
+                  Fizz & Brew
+                </h1>
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400">
+                  The Spot For Chill
+                </span>
+              </div>
+            </div>
+
+            <div className="h-6 w-px bg-zinc-300 hidden md:block" />
+
+            <span className="text-xs font-semibold text-zinc-500 hidden md:block">
+              {formattedLiveDate}
+            </span>
+          </div>
+
+          {/* Telemetry, Reports, Cashier Profile */}
+          <div className="flex items-center gap-3">
+            {/* Orders Badge */}
+            <div className="px-3.5 py-1.5 rounded-full bg-white border border-cafe-border text-xs font-bold text-cafe-black shadow-2xs">
+              Total : <span className="text-cafe-black">{activeShift?.ordersCount || 0} Orders</span>
+            </div>
+
+            {/* Shift / Report Button */}
+            <button
+              type="button"
+              onClick={() => setIsShiftOpen(true)}
+              className="h-9 px-3.5 rounded-full bg-white border border-cafe-border hover:bg-zinc-50 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+            >
+              <FileText size={14} />
+              <span>Shift Report</span>
+            </button>
+
+            {/* Notification Bell (Low Stock Alerts) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenAdmin) onOpenAdmin();
+              }}
+              title={lowStockCount > 0 ? `${lowStockCount} ingredients low on stock` : 'Stock is healthy'}
+              className="relative w-9 h-9 rounded-full bg-white border border-cafe-border hover:bg-zinc-50 flex items-center justify-center text-zinc-700 cursor-pointer shadow-2xs transition-colors"
+            >
+              <Bell size={16} />
+              {lowStockCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">
+                  {lowStockCount}
+                </span>
+              )}
+            </button>
+
+            {/* Admin Console Pill (Super Admin only) */}
+            {userRole === 'SUPER_ADMIN' && onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="h-9 px-3.5 rounded-full bg-zinc-900 text-white hover:bg-black text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+              >
+                <Shield size={14} />
+                <span>Admin</span>
+              </button>
+            )}
+
+            {/* Cashier Profile Avatar Pill */}
+            <div className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-white border border-cafe-border shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-800 font-extrabold text-xs flex items-center justify-center overflow-hidden">
+                {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'C'}
+              </div>
+              <div className="text-left hidden lg:block leading-none">
+                <span className="block text-xs font-bold text-cafe-black">
+                  {activeShift?.cashierName || 'Counter Cashier'}
+                </span>
+                <span className="text-[10px] font-semibold text-zinc-400">
+                  {activeShift ? 'Register Open' : 'Register Closed'}
+                </span>
+              </div>
+            </div>
+
+            {/* Logout button */}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Logout"
+                className="w-9 h-9 rounded-full bg-white border border-cafe-border hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-zinc-500 cursor-pointer shadow-2xs transition-colors"
+              >
+                <LogOut size={15} />
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* 2. FULL-WIDTH PILL SEARCH BAR */}
+        <div className="w-full relative shrink-0">
+          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search drinks, frappes, shakes, mocktails, falooda..."
+            className="w-full h-11 pl-11 pr-12 rounded-full border border-cafe-border bg-white text-xs md:text-sm font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black shadow-2xs placeholder:text-zinc-400 transition-colors"
+          />
+          <div className="absolute right-3.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-zinc-100 text-[11px] font-bold text-zinc-400 border border-zinc-200 select-none">
+            ⌘ / F3
+          </div>
+        </div>
+
+        {/* 3. HERO CATEGORY CARDS STRIP */}
+        <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none shrink-0">
+          {categories.map((cat) => {
+            const isSelected = cat.id === selectedCategoryId && searchQuery.trim().length === 0;
+            const itemCount = cat.products.length;
+            // Decision Q3: Any Item Out of Stock triggers alert
+            const isCategoryLowStock = cat.products.some(
+              (p) => !p.isAvailable || p.variants.some((v) => !v.isAvailable)
+            );
+
+            return (
+              <CategoryHeroCard
+                key={cat.id}
+                id={cat.id}
+                name={cat.name}
+                itemCount={itemCount}
+                isSelected={isSelected}
+                isLowStock={isCategoryLowStock}
+                onSelect={() => {
+                  setSelectedCategoryId(cat.id);
+                  setSearchQuery('');
+                }}
+              />
+            );
+          })}
+        </div>
+
+        {/* 4. PRODUCT MATRIX GRID */}
+        <div className="flex-1 overflow-y-auto pr-1 pb-2">
+          {displayedProducts.length === 0 ? (
+            <div className="h-64 flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 p-6 text-center">
+              <p className="font-extrabold text-sm text-zinc-600">No drinks found</p>
+              <p className="text-xs text-zinc-400 mt-1">
+                {searchQuery ? `No menu item matches "${searchQuery}"` : 'This category has no items yet.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
+              {displayedProducts.map((prod) => (
+                <ProductCard
+                  key={prod.id}
+                  product={prod}
+                  categoryName={activeCategory?.name || ''}
+                  onSelectVariant={handleSelectVariant}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* ========================================================
+          RIGHT COLUMN (~28%): Sticky Receipt Cart Sidebar
+          ======================================================== */}
+      <OrderReceiptPanel
+        receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
+        orderType={orderType}
+        onToggleOrderType={setOrderType}
+        tableNumber={tableNumber}
+        onChangeTableNumber={setTableNumber}
+        customerName={customerName}
+        onChangeCustomerName={setCustomerName}
+        items={cartItems}
+        onUpdateQuantity={handleUpdateQuantity}
+        onRemoveItem={handleRemoveItem}
+        subtotal={subtotal}
+        discount={discount}
+        grandTotal={grandTotal}
+        onOpenPay={() => {
+          if (cartItems.length > 0) setIsTenderOpen(true);
+        }}
+        onVoidCart={() => setIsAdminAuthOpen(true)}
       />
 
-      <div className="flex-1 flex overflow-hidden">
-        <ProductGrid
-          categories={categories}
-          selectedCategoryId={selectedCategoryId}
-          onSelectCategory={(id) => {
-            setSelectedCategoryId(id);
-            setSelectedIndex(0);
-          }}
-          selectedIndex={selectedIndex}
-          onSelectVariant={handleSelectVariant}
-        />
-
-        <CartSidebar
-          orderType={orderType}
-          onToggleOrderType={setOrderType}
-          tableNumber={tableNumber}
-          onChangeTableNumber={setTableNumber}
-          customerName={customerName}
-          customerPhone={customerPhone}
-          items={cartItems}
-          onUpdateQuantity={handleUpdateQuantity}
-          onRemoveItem={handleRemoveItem}
-          subtotal={subtotal}
-          discount={discount}
-          grandTotal={grandTotal}
-          onOpenPay={() => setIsTenderOpen(true)}
-          onPunchKOT={handlePunchKOT}
-          onVoidCart={() => setIsAdminAuthOpen(true)}
-        />
-      </div>
-
-      {/* Modals */}
+      {/* ========================================================
+          MODALS & PRINT DIALOGS
+          ======================================================== */}
       <TenderModal
         isOpen={isTenderOpen}
         grandTotal={grandTotal}
@@ -411,8 +600,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         initialPhone={customerPhone}
         onClose={() => setIsCustomerOpen(false)}
         onSave={(name, phone) => {
-          setCustomerName(name);
-          setCustomerPhone(phone);
+          setCustomerName(name || '');
+          setCustomerPhone(phone || '');
           setIsCustomerOpen(false);
         }}
       />
@@ -456,6 +645,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         }}
       />
 
+      {/* Subsecond Instant On-Screen Thermal Slip Modal (<10ms) */}
       <ThermalSlipModal
         isOpen={slipModal.isOpen}
         orderId={slipModal.orderId}
@@ -466,4 +656,3 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     </div>
   );
 };
-

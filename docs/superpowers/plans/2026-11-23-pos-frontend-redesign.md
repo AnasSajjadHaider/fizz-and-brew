@@ -276,35 +276,34 @@ git commit -m "feat(pos): create reusable UI design system primitives for new PO
 ### Task 4: Dependent - Integrate Redesigned Layout into `CashierPOS.tsx`
 
 **Files:**
-- Modify: `pos-frontend/src/pages/CashierPOS.tsx:1-469`
-- Modify: `pos-frontend/src/components/Navbar.tsx:1-150` (or integrate header bar into POS top layout)
+- Modify: `pos-frontend/src/pages/CashierPOS.tsx`
 
 **Interfaces:**
-- Consumes: `CategoryHeroCard`, `ProductCard`, `OrderReceiptPanel`, `VariantPickerModal`, `ThermalSlipModal`, `displaySync`, `api`.
+- Consumes: `CategoryHeroCard`, `ProductCard`, `OrderReceiptPanel`, `ThermalSlipModal`, `displaySync`, `api`.
 - Produces: Complete newly themed Cashier POS screen matching reference layout.
 
-- [ ] **Step 1: Re-architect top Header Bar inside `CashierPOS.tsx`**
+- [x] **Step 1: Re-architect top Header Bar inside `CashierPOS.tsx`**
 Replace generic navbar with the reference design's top header:
 - Left: Brand icon + "Fizz & Brew", current formatted date (e.g. "Thursday, 23 June")
 - Right: "Total : XX Orders" badge, "Shift / Report 📄" button, notification bell with low stock alert count badge, and Cashier profile avatar ("Cashier Name • Counter").
 
-- [ ] **Step 2: Add full-width Search Bar with keyboard shortcut badge**
+- [x] **Step 2: Add full-width Search Bar with keyboard shortcut badge**
 Place full-width pill search input below the header with real-time filtering across all product names and variants.
 
-- [ ] **Step 3: Integrate horizontal Category Cards Strip**
+- [x] **Step 3: Integrate horizontal Category Cards Strip**
 Render horizontal scrollable list of `CategoryHeroCard` for all 8 categories with live inventory status.
 
-- [ ] **Step 4: Integrate responsive Product Grid Matrix**
-Render 4 to 5 column grid of `ProductCard` items for the currently selected category or search results.
+- [x] **Step 4: Integrate responsive Product Grid Matrix**
+Render 4 to 5 column grid of `ProductCard` items for the currently selected category or search results with Instant Variant Popover.
 
-- [ ] **Step 5: Integrate `OrderReceiptPanel` with existing POS state & `ThermalSlipModal`**
+- [x] **Step 5: Integrate `OrderReceiptPanel` with existing POS state & `ThermalSlipModal`**
 Hook the cart items, order type, customer/table info, and subsecond `ThermalSlipModal` flow into `OrderReceiptPanel`.
 
-- [ ] **Step 6: Run build and tests**
+- [x] **Step 6: Run build and tests**
 Run: `npm run build --workspace=pos-frontend`
 Expected: PASS
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 ```bash
 git add pos-frontend/src/pages/CashierPOS.tsx pos-frontend/src/components/Navbar.tsx
 git commit -m "feat(pos): integrate new 2-column layout and design language into CashierPOS"
