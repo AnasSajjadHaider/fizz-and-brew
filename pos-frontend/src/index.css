@@ -2,11 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --cafe-bg: #EAE1D5;
+  --cafe-dark: #2B150C;
+  --cafe-mocha: #4A2A1A;
+  --cafe-caramel: #8C5835;
+  --cafe-latte: #C5A582;
+  --cafe-border: #D5C8B7;
+  --cafe-surface: #FFFFFF;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
-  background-color: #F5EFEB;
+  background-color: #EAE1D5;
   color: #2B150C;
+}
+
+/* Explicit Brand Overrides for Fizz & Brew Theme */
+.bg-cafe-bg {
+  background-color: #EAE1D5 !important;
+}
+
+.bg-cafe-black {
+  background-color: #2B150C !important;
+}
+
+.text-cafe-black {
+  color: #2B150C !important;
+}
+
+.border-cafe-border {
+  border-color: #D5C8B7 !important;
+}
+
+.border-cafe-black {
+  border-color: #2B150C !important;
+}
+
+.hover\:bg-cafe-black:hover {
+  background-color: #2B150C !important;
+}
+
+.hover\:border-cafe-black:hover {
+  border-color: #2B150C !important;
 }
 
 /* Minimal Custom Scrollbar */
@@ -15,13 +54,12 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F5EFEB;
+  background: #EAE1D5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #DFD5C6;
+  background: #D5C8B7;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #966A46;
+  background: #8C5835;
 }
-
