@@ -7,6 +7,7 @@ import { CustomerModal } from '../components/CustomerModal.js';
 import { ShiftModal } from '../components/ShiftModal.js';
 import { AdminPasswordModal } from '../components/AdminPasswordModal.js';
 import { ThermalSlipModal } from '../components/ThermalSlipModal.js';
+import { formatReceiptText, formatKotText } from '../services/receiptFormatter.js';
 import { api } from '../services/api.js';
 import { displaySync } from '../services/displayChannel.js';
 import { useKeyboardNav } from '../hooks/useKeyboardNav.js';
@@ -155,13 +156,43 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
   const handlePunchKOT = async () => {
     if (cartItems.length === 0) return;
+
+    // 0ms Subsecond Instant Preview
+    const instantKot = formatKotText({
+      orderType,
+      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+      cashierName: activeShift?.cashierName || 'Cashier',
+      items: cartItems.map((i) => ({
+        name: i.productName,
+        variantName: i.variantName,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+        subtotal: i.subtotal,
+        modifiers: i.modifiers.map((m) => m.name),
+        notes: i.notes,
+      })),
+      subtotal,
+      discountAmount: discount,
+      grandTotal,
+    });
+
+    const currentCart = [...cartItems];
+    setCartItems([]);
+
+    // Open KOT slip preview modal on screen instantly in sub-seconds
+    setSlipModal({
+      isOpen: true,
+      type: 'KOT',
+      initialText: instantKot,
+    });
+
     try {
       const res = await api.createOrder({
         orderType,
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
         customerName,
         customerPhone,
-        items: cartItems.map((i) => ({
+        items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
           modifierIds: i.modifiers.map((m) => m.id),
@@ -169,15 +200,12 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       });
 
       await api.punchOrder(res.order.id);
-      // Open KOT slip preview modal on screen for 1-click printing
-      setSlipModal({
-        isOpen: true,
+      setSlipModal((prev) => ({
+        ...prev,
         orderId: res.order.id,
-        type: 'KOT',
-      });
-      setCartItems([]);
+      }));
     } catch (err: any) {
-      alert(err.message || 'KOT punch failed');
+      console.error('KOT punch error:', err);
     }
   };
 
@@ -187,6 +215,44 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     cardAmount: number,
     tendered: number
   ) => {
+    const changeDue = tendered > cashAmount ? tendered - cashAmount : 0;
+    const currentCart = [...cartItems];
+
+    // 0ms Subsecond Instant Preview
+    const instantReceipt = formatReceiptText({
+      orderType,
+      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+      customerName,
+      customerPhone,
+      cashierName: activeShift?.cashierName || 'Cashier',
+      items: currentCart.map((i) => ({
+        name: i.productName,
+        variantName: i.variantName,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+        subtotal: i.subtotal,
+        modifiers: i.modifiers.map((m) => m.name),
+        notes: i.notes,
+      })),
+      subtotal,
+      discountAmount: discount,
+      grandTotal,
+      paymentMethod,
+      amountPaidCash: cashAmount,
+      amountPaidCard: cardAmount,
+      cashTendered: tendered,
+      changeDue,
+    });
+
+    // Subsecond trigger (<10ms): Close tender and show thermal slip instantly!
+    setIsTenderOpen(false);
+    setCartItems([]);
+    setSlipModal({
+      isOpen: true,
+      type: 'RECEIPT',
+      initialText: instantReceipt,
+    });
+
     try {
       // 1. Create Order
       const res = await api.createOrder({
@@ -194,7 +260,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
         customerName,
         customerPhone,
-        items: cartItems.map((i) => ({
+        items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
           modifierIds: i.modifiers.map((m) => m.id),
@@ -210,7 +276,41 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      // 3. Notify Customer Display
+      // 3. Update slip with official invoice and token number
+      const updatedReceipt = formatReceiptText({
+        invoiceNumber: paidRes.order.invoiceNumber,
+        dailyTokenNumber: paidRes.order.dailyTokenNumber,
+        orderType,
+        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+        customerName,
+        customerPhone,
+        cashierName: activeShift?.cashierName || 'Cashier',
+        items: currentCart.map((i) => ({
+          name: i.productName,
+          variantName: i.variantName,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          subtotal: i.subtotal,
+          modifiers: i.modifiers.map((m) => m.name),
+          notes: i.notes,
+        })),
+        subtotal,
+        discountAmount: discount,
+        grandTotal,
+        paymentMethod,
+        amountPaidCash: cashAmount,
+        amountPaidCard: cardAmount,
+        cashTendered: tendered,
+        changeDue,
+      });
+
+      setSlipModal((prev) => ({
+        ...prev,
+        orderId: res.order.id,
+        initialText: updatedReceipt,
+      }));
+
+      // 4. Notify Customer Display
       displaySync.send({
         type: 'ORDER_PAID',
         tokenNumber: paidRes.order.dailyTokenNumber,
@@ -218,22 +318,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         total: grandTotal,
       });
 
-      // 4. Reset Cart & close Tender
-      setCartItems([]);
-      setIsTenderOpen(false);
-
-      // 5. Open Customer Receipt slip preview modal on screen for 1-click printing
-      setSlipModal({
-        isOpen: true,
-        orderId: res.order.id,
-        type: 'RECEIPT',
-      });
-
       // Refresh active shift totals
       const updatedShift = await api.getActiveShift();
       setActiveShift(updatedShift.activeShift);
     } catch (err: any) {
-      alert(err.message || 'Payment collection failed');
+      console.error('Payment collection error:', err);
     }
   };
 

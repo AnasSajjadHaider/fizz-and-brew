@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { ThermalSlipModal } from '../components/ThermalSlipModal';
+import { formatKotText } from '../services/receiptFormatter';
 import {
   UtensilsCrossed,
   Plus,
@@ -57,6 +58,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   const [slipModal, setSlipModal] = useState<{
     isOpen: boolean;
     orderId?: string;
+    initialText?: string;
   }>({ isOpen: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successToast, setSuccessToast] = useState<{ tokenNumber: number; table: string } | null>(null);
@@ -131,6 +133,36 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   const handlePunchOrder = async () => {
     if (cart.length === 0) return;
 
+    // 0ms Instant Preview
+    const currentCart = [...cart];
+    const instantKot = formatKotText({
+      orderType: activeTable === 'Takeaway' ? 'TAKEAWAY' : 'DINE_IN',
+      tableNumber: activeTable === 'Takeaway' ? undefined : activeTable,
+      waiterName: currentUser?.name || 'Waiter',
+      customerName: customerName.trim() || undefined,
+      customerPhone: customerPhone.trim() || undefined,
+      items: currentCart.map((item) => ({
+        name: item.productName,
+        variantName: item.variantName,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        subtotal: item.price * item.quantity,
+        notes: item.notes,
+      })),
+      subtotal: cartSubtotal,
+      discountAmount: 0,
+      grandTotal: cartSubtotal,
+    });
+
+    // Subsecond trigger: open thermal slip modal instantly!
+    setSlipModal({
+      isOpen: true,
+      initialText: instantKot,
+    });
+
+    setCart([]);
+    setCustomerName('');
+    setCustomerPhone('');
     setIsSubmitting(true);
     setErrorToast(null);
 
@@ -141,7 +173,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         tableNumber: activeTable === 'Takeaway' ? undefined : activeTable,
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
-        items: cart.map((item) => ({
+        items: currentCart.map((item) => ({
           productVariantId: item.productVariantId,
           quantity: item.quantity,
           modifierIds: [],
@@ -153,21 +185,40 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
       // 2. Punch order to trigger Kitchen Token (KOT)
       await api.punchOrder(order.id);
-      setSlipModal({
-        isOpen: true,
-        orderId: order.id,
+
+      // 3. Update slip with actual daily token #
+      const updatedKot = formatKotText({
+        dailyTokenNumber: order.dailyTokenNumber,
+        orderType: activeTable === 'Takeaway' ? 'TAKEAWAY' : 'DINE_IN',
+        tableNumber: activeTable === 'Takeaway' ? undefined : activeTable,
+        waiterName: currentUser?.name || 'Waiter',
+        customerName: customerName.trim() || undefined,
+        customerPhone: customerPhone.trim() || undefined,
+        items: currentCart.map((item) => ({
+          name: item.productName,
+          variantName: item.variantName,
+          quantity: item.quantity,
+          unitPrice: item.price,
+          subtotal: item.price * item.quantity,
+          notes: item.notes,
+        })),
+        subtotal: cartSubtotal,
+        discountAmount: 0,
+        grandTotal: cartSubtotal,
       });
 
-      // 3. Reset and toast
+      setSlipModal((prev) => ({
+        ...prev,
+        orderId: order.id,
+        initialText: updatedKot,
+      }));
+
+      // 4. Toast
       setSuccessToast({
         tokenNumber: order.dailyTokenNumber,
         table: activeTable,
       });
-      setCart([]);
-      setCustomerName('');
-      setCustomerPhone('');
       loadData(); // Re-fetch active orders
-
       setTimeout(() => setSuccessToast(null), 5000);
     } catch (err: any) {
       setErrorToast(err.message || 'Failed to punch order to kitchen');
@@ -565,6 +616,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
       <ThermalSlipModal
         isOpen={slipModal.isOpen}
         orderId={slipModal.orderId}
+        initialText={slipModal.initialText}
         type="KOT"
         onClose={() => setSlipModal({ isOpen: false })}
       />

@@ -25,6 +25,13 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printedSuccess, setPrintedSuccess] = useState<boolean>(false);
 
+  // Keep slipText in sync immediately when initialText is provided
+  useEffect(() => {
+    if (initialText) {
+      setSlipText(initialText);
+    }
+  }, [initialText]);
+
   // Fetch updated slip text when paper width or orderId changes
   useEffect(() => {
     if (!isOpen) {
@@ -32,7 +39,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       return;
     }
 
-    if (orderId) {
+    if (orderId && !initialText) {
       const fetchSlip = async () => {
         try {
           if (type === 'KOT') {
@@ -47,10 +54,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
         }
       };
       fetchSlip();
-    } else if (initialText) {
-      setSlipText(initialText);
     }
-  }, [isOpen, orderId, width, type, initialText]);
+  }, [isOpen, orderId, width, type]);
 
   // Handle single-click print
   const handlePrint = async () => {
@@ -197,3 +202,4 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     </div>
   );
 };
+
