@@ -329,3 +329,15 @@ model OrderAuditLog {
   adminAuthorizedBy     User?    @relation("AuditApprover", fields: [adminAuthorizedByUserId], references: [id])
 }
 
+model DiningTable {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  label     String
+  capacity  Int      @default(4)
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+

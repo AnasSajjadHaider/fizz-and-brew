@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ShiftAccountingService } from '../src/services/ShiftAccountingService.js';
+import { formatActiveShift } from '../src/controllers/shiftController.js';
 
 describe('ShiftAccountingService (TDD)', () => {
   it('calculates expected physical cash in drawer: Float + CashSales + CashIn - CashOut', () => {
@@ -62,6 +63,50 @@ describe('ShiftAccountingService (TDD)', () => {
     const totalCash = ShiftAccountingService.extractTotalCashSales(orders);
     // 2500 + 0 + 1000 + 0 = 3500
     expect(totalCash).toBe(3500);
+  });
+
+  it('formatActiveShift computes duration and correctly flags fresh vs stale shifts', () => {
+    // 1. Fresh shift (started 2 hours ago)
+    const freshStart = new Date(Date.now() - 2 * 3600 * 1000);
+    const freshRaw = {
+      id: 'shift-1',
+      userId: 'user-1',
+      status: 'OPEN',
+      startTime: freshStart,
+      openingFloat: 5000,
+      user: { name: 'Bilal', username: 'bilal' },
+      orders: [
+        { paymentMethod: 'CASH', amountPaidCash: 1200, amountPaidCard: 0 },
+        { paymentMethod: 'CARD', amountPaidCash: 0, amountPaidCard: 800 },
+      ],
+      movements: [
+        { type: 'CASH_OUT', amount: 500 },
+      ],
+    };
+
+    const fresh = formatActiveShift(freshRaw);
+    expect(fresh).not.toBeNull();
+    expect(fresh!.cashierName).toBe('Bilal');
+    expect(fresh!.ordersCount).toBe(2);
+    expect(fresh!.cashSales).toBe(1200);
+    expect(fresh!.cardSales).toBe(800);
+    expect(fresh!.totalSales).toBe(2000);
+    // Expected cash: 5000 float + 1200 cashSales - 500 cashOut = 5700
+    expect(fresh!.expectedCash).toBe(5700);
+    expect(fresh!.durationHours).toBe(2);
+    expect(fresh!.isStale).toBe(false);
+
+    // 2. Stale shift (started 20 hours ago)
+    const staleStart = new Date(Date.now() - 20 * 3600 * 1000);
+    const staleRaw = {
+      ...freshRaw,
+      id: 'shift-stale',
+      startTime: staleStart,
+    };
+    const stale = formatActiveShift(staleRaw);
+    expect(stale).not.toBeNull();
+    expect(stale!.durationHours).toBe(20);
+    expect(stale!.isStale).toBe(true);
   });
 });
 

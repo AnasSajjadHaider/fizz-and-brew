@@ -81,6 +81,7 @@ export const printService = {
     if (!doc) return;
 
     const paperMm = width === 58 ? '58mm' : '80mm';
+    const printableMm = width === 58 ? '48mm' : '72mm';
 
     doc.open();
     doc.write(`
@@ -92,23 +93,66 @@ export const printService = {
           <style>
             @page {
               size: ${paperMm} auto;
-              margin: 0;
+              margin: 0mm !important;
+            }
+            * {
+              box-sizing: border-box;
+            }
+            html, body {
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #fff;
+              color: #000;
+              width: 100% !important;
             }
             body {
-              font-family: 'Courier New', Courier, monospace;
-              font-size: ${width === 58 ? '10px' : '12px'};
-              line-height: 1.25;
-              margin: 0;
-              padding: 4px;
-              color: #000;
-              background: #fff;
-              width: ${paperMm};
+              font-family: 'Consolas', 'Courier New', Courier, monospace;
+              font-size: ${width === 58 ? '8.5px' : '9.5px'};
+              line-height: 1.22;
+              letter-spacing: -0.3px;
+              width: ${printableMm};
+              max-width: ${printableMm};
+              padding: 1mm 1.5mm;
+              margin: 0 auto;
             }
             pre {
               margin: 0;
-              white-space: pre-wrap;
-              word-break: break-all;
+              white-space: pre;
               font-family: inherit;
+              font-size: inherit;
+              line-height: inherit;
+              letter-spacing: inherit;
+              width: 100%;
+              overflow: visible;
+              word-break: normal;
+            }
+            @media print {
+              @page {
+                size: ${paperMm} auto;
+                margin: 0mm !important;
+              }
+              html, body {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              body {
+                font-family: 'Consolas', 'Courier New', Courier, monospace !important;
+                font-size: ${width === 58 ? '8.5px' : '9.5px'} !important;
+                line-height: 1.22 !important;
+                letter-spacing: -0.3px !important;
+                width: ${printableMm} !important;
+                max-width: ${printableMm} !important;
+                padding: 0.5mm 1mm !important;
+              }
+              pre {
+                overflow: visible !important;
+                width: 100% !important;
+                white-space: pre !important;
+              }
             }
           </style>
         </head>
@@ -119,7 +163,7 @@ export const printService = {
               window.focus();
               window.print();
               setTimeout(function() {
-                window.frameElement.remove();
+                window.frameElement?.remove();
               }, 1000);
             };
           </script>

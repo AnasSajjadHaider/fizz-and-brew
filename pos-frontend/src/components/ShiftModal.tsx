@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { useShiftTimer } from '../hooks/useShiftTimer';
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { useShiftTimerDetails } from '../hooks/useShiftTimer';
 
 interface ShiftModalProps {
   isOpen: boolean;
@@ -28,7 +29,15 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
 
-  const elapsedDuration = useShiftTimer(activeShift?.startTime);
+  const timerDetails = useShiftTimerDetails(activeShift?.startTime);
+  const elapsedDuration = timerDetails.elapsed;
+
+  // Auto-switch to CLOSE tab if shift is stale
+  useEffect(() => {
+    if (activeShift?.isStale || timerDetails.isStale) {
+      setTab('CLOSE');
+    }
+  }, [activeShift, timerDetails.isStale]);
 
   if (!isOpen) return null;
 
@@ -169,17 +178,38 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
           <span className="font-bold text-xs text-cafe-grey">In Drawer: Rs. {Number(activeShift.expectedCash || 0).toLocaleString()}</span>
         </div>
 
+        {/* Overdue / Stale Shift Warning */}
+        {(activeShift.isStale || timerDetails.isStale) && (
+          <div className="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs flex items-start gap-2 shadow-xs">
+            <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold block">Previous Shift Left Open ({timerDetails.hours}h ago)</span>
+              <span className="text-[11px] text-amber-800">
+                This drawer was opened on {activeShift.startTime ? new Date(activeShift.startTime).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'earlier'}. Please count cash and close register to balance accounts.
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Live Shift Telemetry Banner */}
         <div className="p-2.5 rounded-lg border border-cafe-border bg-cafe-bg text-xs space-y-1.5 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-              <span className="font-extrabold text-cafe-black">{activeShift.cashier}</span>
+              <span className={`w-2 h-2 rounded-full ${timerDetails.isStale ? 'bg-amber-500' : 'bg-green-500'} animate-pulse`}></span>
+              <span className="font-extrabold text-cafe-black">{activeShift.cashier || activeShift.cashierName}</span>
               {activeShift.cashierUsername && (
                 <span className="text-[10px] text-cafe-grey font-mono">@{activeShift.cashierUsername}</span>
               )}
             </div>
-            <span className="font-mono font-bold text-green-800 bg-green-50 px-1.5 py-0.5 rounded border border-green-200 text-[11px]">
+            <span
+              className={`font-mono font-bold px-1.5 py-0.5 rounded border text-[11px] ${
+                timerDetails.isStale
+                  ? 'text-red-700 bg-red-50 border-red-200'
+                  : timerDetails.isExtended
+                  ? 'text-amber-800 bg-amber-50 border-amber-200'
+                  : 'text-green-800 bg-green-50 border-green-200'
+              }`}
+            >
               ⏱️ {elapsedDuration}
             </span>
           </div>

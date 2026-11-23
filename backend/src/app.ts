@@ -1,11 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import apiRouter from './routes/api.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export const app = express();
 
@@ -13,7 +9,21 @@ app.use(cors());
 app.use(express.json());
 
 // Serve uploaded static assets from backend/uploads
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'backend/uploads')));
+
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    service: 'Fizz & Brew POS Backend API',
+    status: 'ONLINE',
+    posAppUrl: 'http://localhost:3000',
+    endpoints: {
+      health: '/health',
+      api: '/api',
+      uploads: '/uploads',
+    },
+  });
+});
 
 // Health Check
 app.get('/health', (req, res) => {

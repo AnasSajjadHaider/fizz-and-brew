@@ -57,7 +57,7 @@ export const api = {
 
   // Shifts
   openShift: (payload: { openingFloat: number; notes?: string }) =>
-    request<{ shift: any }>('/shifts/open', {
+    request<{ shift: any; activeShift?: any }>('/shifts/open', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -78,6 +78,7 @@ export const api = {
 
   // Menu & Inventory
   getMenu: () => request<{ categories: any[] }>('/menu'),
+  getTables: () => request<{ success: boolean; tables: Array<{ id: string; name: string; label: string; capacity: number; sortOrder: number }> }>('/tables'),
 
   toggleAvailability: (payload: { targetType: 'PRODUCT' | 'VARIANT'; targetId: string; isAvailable: boolean }) =>
     request<{ success: boolean }>('/menu/availability', {

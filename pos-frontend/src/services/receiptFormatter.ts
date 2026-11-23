@@ -30,6 +30,76 @@ export interface ReceiptFormatInput {
   createdAt?: string;
 }
 
+/**
+ * Format a number to strict two decimal currency representation (e.g. 120.00).
+ */
+export function formatPrice(val: number | string | undefined | null): string {
+  if (val === undefined || val === null) return '0.00';
+  const num = typeof val === 'number' ? val : parseFloat(String(val));
+  if (isNaN(num)) return String(val);
+  return num.toFixed(2);
+}
+
+/**
+ * Strict single-line row formatter. Ensures left and right columns
+ * stay strictly on the same line and never exceed totalWidth.
+ */
+function padRow(left: string, right: string, totalWidth: number): string {
+  const available = totalWidth - left.length;
+  if (available <= 0) {
+    return left.slice(0, totalWidth - right.length - 1) + ' ' + right;
+  }
+  return left + right.padStart(available);
+}
+
+function wrapText(text: string, maxWidth: number): string[] {
+  if (text.length <= maxWidth) return [text];
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  for (const w of words) {
+    if (!current) {
+      current = w;
+    } else if ((current + ' ' + w).length <= maxWidth) {
+      current += ' ' + w;
+    } else {
+      lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+
+  // Hard break any single word that still exceeds maxWidth
+  const result: string[] = [];
+  for (const line of lines) {
+    if (line.length <= maxWidth) {
+      result.push(line);
+    } else {
+      let rem = line;
+      while (rem.length > maxWidth) {
+        result.push(rem.slice(0, maxWidth));
+        rem = rem.slice(maxWidth);
+      }
+      if (rem) result.push(rem);
+    }
+  }
+  return result;
+}
+
+function formatDateSafe(dateStr?: string): string {
+  const d = dateStr ? new Date(dateStr) : new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = pad(d.getDate());
+  const month = pad(d.getMonth() + 1);
+  const year = d.getFullYear();
+  let hours = d.getHours();
+  const minutes = pad(d.getMinutes());
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${day}/${month}/${year} ${pad(hours)}:${minutes} ${ampm}`;
+}
+
 export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 80): string {
   const lineWidth = width === 58 ? 32 : 42;
   const divider = (char: string = '-') => char.repeat(lineWidth) + '\n';
@@ -45,67 +115,139 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   out += center('Islamabad, Pakistan');
   out += divider('=');
 
-  out += `Token: #${data.dailyTokenNumber || '...'}  |  Bill: ${data.invoiceNumber || 'PENDING'}\n`;
-  out += `Date: ${new Date().toLocaleString()}\n`;
-  out += `Type: ${data.orderType}${data.tableNumber ? ` | Table: ${data.tableNumber}` : ''}\n`;
-  out += `Cashier: ${data.cashierName || 'Cashier'}\n`;
+  // Header meta: strictly fit within lineWidth
+  const tokenStr = `#${data.dailyTokenNumber || '...'}`;
+  const billStr = `${data.invoiceNumber || 'PENDING'}`;
+  if (width === 58) {
+    out += `Token: ${tokenStr}\n`;
+    out += `Bill: ${billStr}\n`;
+  } else {
+    out += padRow(`Token: ${tokenStr}`, `Bill: ${billStr}`, lineWidth) + '\n';
+  }
+
+  out += `Date: ${formatDateSafe(data.createdAt)}\n`;
+
+  const orderTypeStr = data.orderType.replace('_', ' ');
+  if (data.tableNumber) {
+    if (width === 58) {
+      out += `Type: ${orderTypeStr}\n`;
+      out += `Table: ${data.tableNumber}\n`;
+    } else {
+      out += `Type: ${orderTypeStr} | Table: ${data.tableNumber}\n`;
+    }
+  } else {
+    out += `Type: ${orderTypeStr}\n`;
+  }
+
+  if (data.cashierName) {
+    out += `Cashier: ${data.cashierName.slice(0, lineWidth - 9)}\n`;
+  }
+
   if (data.customerName || data.customerPhone) {
-    out += `Customer: ${data.customerName || ''} (${data.customerPhone || ''})\n`;
+    const cust = `${data.customerName || ''}${data.customerPhone ? ` (${data.customerPhone})` : ''}`.trim();
+    if (cust.length + 10 <= lineWidth) {
+      out += `Customer: ${cust}\n`;
+    } else {
+      out += `Customer: ${data.customerName || ''}\n`;
+      if (data.customerPhone) out += `Phone: ${data.customerPhone}\n`;
+    }
   }
   out += divider('-');
 
   if (width === 58) {
+    // 58mm: Exactly 32 columns
+    // Header: ITEM(18) + ' '(1) + QTY(3) + ' '(1) + TOTAL(9) = 32 chars
     out += 'ITEM              QTY     TOTAL\n';
     out += divider('-');
     for (const item of data.items) {
-      const namePart = `${item.name} (${item.variantName})`.slice(0, 17).padEnd(18);
+      const displayName = `${item.name} (${item.variantName})`;
       const qtyPart = String(item.quantity).padStart(3);
-      const amtPart = `Rs.${item.subtotal}`.padStart(9);
-      out += `${namePart} ${qtyPart} ${amtPart}\n`;
+      const amtPart = formatPrice(item.subtotal).padStart(9);
+
+      if (displayName.length <= 18) {
+        out += `${displayName.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+      } else {
+        const wrapped = wrapText(displayName, lineWidth);
+        for (const line of wrapped) {
+          out += `${line}\n`;
+        }
+        out += `${''.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+      }
+
       if (item.modifiers && item.modifiers.length > 0) {
         for (const m of item.modifiers) {
-          out += `  + ${m}\n`;
+          const wrappedM = wrapText(`+ ${m}`, lineWidth - 2);
+          for (const ml of wrappedM) {
+            out += `  ${ml}\n`;
+          }
+        }
+      }
+      if (item.notes) {
+        const wrappedN = wrapText(`* ${item.notes}`, lineWidth - 2);
+        for (const nl of wrappedN) {
+          out += `  ${nl}\n`;
         }
       }
     }
   } else {
-    out += 'ITEM                   QTY   PRICE    TOTAL\n';
+    // 80mm: Exactly 42 columns
+    // Header: ITEM(21) + ' '(1) + QTY(3) + ' '(1) + PRICE(7) + ' '(1) + TOTAL(8) = 42 chars
+    out += 'ITEM                 QTY   PRICE    TOTAL\n';
     out += divider('-');
     for (const item of data.items) {
-      const namePart = `${item.name} (${item.variantName})`.slice(0, 21).padEnd(22);
+      const displayName = `${item.name} (${item.variantName})`;
       const qtyPart = String(item.quantity).padStart(3);
-      const pricePart = String(item.unitPrice).padStart(7);
-      const amtPart = String(item.subtotal).padStart(8);
-      out += `${namePart} ${qtyPart} ${pricePart} ${amtPart}\n`;
+      const pricePart = formatPrice(item.unitPrice).padStart(7);
+      const amtPart = formatPrice(item.subtotal).padStart(8);
+
+      if (displayName.length <= 21) {
+        out += `${displayName.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+      } else {
+        const wrapped = wrapText(displayName, lineWidth);
+        for (const line of wrapped) {
+          out += `${line}\n`;
+        }
+        out += `${''.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+      }
+
       if (item.modifiers && item.modifiers.length > 0) {
         for (const m of item.modifiers) {
-          out += `  + ${m}\n`;
+          const wrappedM = wrapText(`+ ${m}`, lineWidth - 2);
+          for (const ml of wrappedM) {
+            out += `  ${ml}\n`;
+          }
+        }
+      }
+      if (item.notes) {
+        const wrappedN = wrapText(`* ${item.notes}`, lineWidth - 2);
+        for (const nl of wrappedN) {
+          out += `  ${nl}\n`;
         }
       }
     }
   }
 
   out += divider('-');
-  out += `Subtotal:${`Rs. ${data.subtotal}`.padStart(lineWidth - 9)}\n`;
+  out += padRow('Subtotal:', `Rs. ${formatPrice(data.subtotal)}`, lineWidth) + '\n';
   if (data.discountAmount > 0) {
-    out += `Discount:${`-Rs. ${data.discountAmount}`.padStart(lineWidth - 9)}\n`;
+    out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
-  out += `TOTAL PAYABLE:${`Rs. ${data.grandTotal}`.padStart(lineWidth - 14)}\n`;
+  out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(data.grandTotal)}`, lineWidth) + '\n';
   out += divider('-');
 
   out += `Paid Via: ${data.paymentMethod || 'CASH'}\n`;
   if (data.amountPaidCash && data.amountPaidCash > 0) {
-    out += `Cash:${`Rs. ${data.amountPaidCash}`.padStart(lineWidth - 5)}\n`;
+    out += padRow('Cash:', `Rs. ${formatPrice(data.amountPaidCash)}`, lineWidth) + '\n';
   }
   if (data.amountPaidCard && data.amountPaidCard > 0) {
-    out += `Card:${`Rs. ${data.amountPaidCard}`.padStart(lineWidth - 5)}\n`;
+    out += padRow('Card:', `Rs. ${formatPrice(data.amountPaidCard)}`, lineWidth) + '\n';
   }
   if (data.amountPaidDigital && data.amountPaidDigital > 0) {
-    out += `Digital:${`Rs. ${data.amountPaidDigital}`.padStart(lineWidth - 8)}\n`;
+    out += padRow('Digital:', `Rs. ${formatPrice(data.amountPaidDigital)}`, lineWidth) + '\n';
   }
   if (data.cashTendered && data.cashTendered > 0) {
-    out += `Cash Tendered:${`Rs. ${data.cashTendered}`.padStart(lineWidth - 14)}\n`;
-    out += `Change Returned:${`Rs. ${data.changeDue || 0}`.padStart(lineWidth - 16)}\n`;
+    out += padRow('Cash Tendered:', `Rs. ${formatPrice(data.cashTendered)}`, lineWidth) + '\n';
+    out += padRow('Change Returned:', `Rs. ${formatPrice(data.changeDue || 0)}`, lineWidth) + '\n';
   }
 
   out += divider('=');
@@ -127,26 +269,55 @@ export function formatKotText(data: ReceiptFormatInput, width: PaperWidth = 80):
   out += center('THE SPOT FOR CHILL');
   out += center('* KITCHEN TOKEN *');
   out += center(`[ #${data.dailyTokenNumber || '...'} ]`);
-  out += `Type: ${data.orderType}${data.tableNumber ? ` | Table: ${data.tableNumber}` : ''}\n`;
-  out += `Server: ${data.waiterName || data.cashierName || 'Staff'}\n`;
+
+  const orderTypeStr = data.orderType.replace('_', ' ');
+  if (data.tableNumber) {
+    if (width === 58) {
+      out += `Type: ${orderTypeStr}\n`;
+      out += `Table: ${data.tableNumber}\n`;
+    } else {
+      out += `Type: ${orderTypeStr} | Table: ${data.tableNumber}\n`;
+    }
+  } else {
+    out += `Type: ${orderTypeStr}\n`;
+  }
+
+  out += `Server: ${(data.waiterName || data.cashierName || 'Staff').slice(0, lineWidth - 8)}\n`;
   out += `Time: ${new Date().toLocaleTimeString()}\n`;
   out += divider('-');
   out += 'QTY  ITEM\n';
   out += divider('-');
 
   for (const item of data.items) {
-    out += `[${item.quantity}]  ${item.name} (${item.variantName})\n`;
+    const prefix = `[${item.quantity}]  `;
+    const fullName = `${item.name} (${item.variantName})`;
+
+    if (prefix.length + fullName.length <= lineWidth) {
+      out += `${prefix}${fullName}\n`;
+    } else {
+      const wrapped = wrapText(fullName, lineWidth - prefix.length);
+      out += `${prefix}${wrapped[0]}\n`;
+      for (let i = 1; i < wrapped.length; i++) {
+        out += `     ${wrapped[i]}\n`;
+      }
+    }
+
     if (item.modifiers && item.modifiers.length > 0) {
       for (const mod of item.modifiers) {
-        out += `     + ${mod}\n`;
+        const wrappedMod = wrapText(`+ ${mod}`, lineWidth - 5);
+        for (const ml of wrappedMod) {
+          out += `     ${ml}\n`;
+        }
       }
     }
     if (item.notes) {
-      out += `     * Note: ${item.notes}\n`;
+      const wrappedNote = wrapText(`* Note: ${item.notes}`, lineWidth - 5);
+      for (const nl of wrappedNote) {
+        out += `     ${nl}\n`;
+      }
     }
   }
 
   out += divider('-');
   return out;
 }
-

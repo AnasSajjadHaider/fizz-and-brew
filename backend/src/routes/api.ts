@@ -24,7 +24,19 @@ import {
   getInventoryStatus,
   uploadProductImage,
   removeProductImage,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  createProduct,
+  updateProduct,
+  deleteProduct,
 } from '../controllers/menuController.js';
+import {
+  getTables,
+  createTable,
+  updateTable,
+  deleteTable,
+} from '../controllers/tableController.js';
 import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
@@ -67,6 +79,20 @@ router.post('/menu/availability', requireAuth, requireRole([UserRole.COUNTER, Us
 router.post('/menu/products/:id/upload-image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadProductImage);
 router.delete('/menu/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeProductImage);
 router.get('/inventory', requireAuth, getInventoryStatus);
+
+// Category & Product Management (Super Admin)
+router.post('/menu/categories', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createCategory);
+router.put('/menu/categories/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateCategory);
+router.delete('/menu/categories/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteCategory);
+router.post('/menu/products', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createProduct);
+router.put('/menu/products/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateProduct);
+router.delete('/menu/products/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteProduct);
+
+// --- Dining Tables Management ---
+router.get('/tables', requireAuth, getTables);
+router.post('/tables', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createTable);
+router.put('/tables/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateTable);
+router.delete('/tables/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteTable);
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);

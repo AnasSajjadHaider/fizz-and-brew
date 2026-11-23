@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma.js';
 import { generateToken } from '../middleware/auth.js';
+import { formatActiveShift } from './shiftController.js';
 import { LoginSchema, VerifyAdminPasswordSchema, UserRole } from '@fizz-and-brew/shared';
 
 export async function login(req: Request, res: Response) {
@@ -34,10 +35,26 @@ export async function login(req: Request, res: Response) {
   // Check if cashier has an open shift
   let activeShift = null;
   if (user.role === UserRole.COUNTER || user.role === UserRole.SUPER_ADMIN) {
-    activeShift = await prisma.shift.findFirst({
+    const openShift = await prisma.shift.findFirst({
       where: { userId: user.id, status: 'OPEN' },
+      include: {
+        user: { select: { id: true, name: true, username: true } },
+        movements: true,
+        orders: {
+          where: { status: 'PAID' },
+          select: {
+            paymentMethod: true,
+            amountPaidCash: true,
+            amountPaidCard: true,
+            amountPaidDigital: true,
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
+    if (openShift) {
+      activeShift = formatActiveShift(openShift);
+    }
   }
 
   return res.json({

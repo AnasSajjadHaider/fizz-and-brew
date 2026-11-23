@@ -20,10 +20,26 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   onClose,
   onPrinted,
 }) => {
-  const [width, setWidth] = useState<PaperWidth>(80);
+  const [width, setWidth] = useState<PaperWidth>(() => {
+    try {
+      const saved = localStorage.getItem('fizz_receipt_paper_width');
+      return saved === '58' ? 58 : 80;
+    } catch {
+      return 80;
+    }
+  });
   const [slipText, setSlipText] = useState<string>(initialText);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printedSuccess, setPrintedSuccess] = useState<boolean>(false);
+
+  const handleWidthChange = (newWidth: PaperWidth) => {
+    setWidth(newWidth);
+    try {
+      localStorage.setItem('fizz_receipt_paper_width', String(newWidth));
+    } catch (e) {
+      // ignore
+    }
+  };
 
   // Keep slipText in sync immediately when initialText is provided
   useEffect(() => {
@@ -39,7 +55,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       return;
     }
 
-    if (orderId && !initialText) {
+    if (orderId) {
       const fetchSlip = async () => {
         try {
           if (type === 'KOT') {
@@ -118,7 +134,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
             <div className="flex items-center rounded border border-cafe-border bg-cafe-bg p-0.5 text-[11px] font-bold">
               <button
                 type="button"
-                onClick={() => setWidth(80)}
+                onClick={() => handleWidthChange(80)}
                 className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
                   width === 80 ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
                 }`}
@@ -127,7 +143,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setWidth(58)}
+                onClick={() => handleWidthChange(58)}
                 className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
                   width === 58 ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
                 }`}
@@ -148,8 +164,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
         {/* Thermal Slip Body - Authentic Paper Style */}
         <div className="p-4 overflow-y-auto flex-1 flex justify-center bg-zinc-200/60">
           <div
-            className={`bg-white text-black p-4 font-mono text-[11px] leading-tight shadow-lg border border-zinc-300 rounded whitespace-pre select-text shrink-0 ${
-              width === 58 ? 'w-[260px]' : 'w-[330px]'
+            className={`bg-white text-black p-4 font-mono text-[10.5px] leading-tight tracking-tight shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-auto select-text shrink-0 ${
+              width === 58 ? 'w-[300px]' : 'w-[390px]'
             }`}
           >
             {/* Dashed paper cut indicator */}

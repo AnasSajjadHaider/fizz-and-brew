@@ -1,13 +1,16 @@
 import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { prisma } from '../db/prisma.js';
-import { ToggleAvailabilitySchema } from '@fizz-and-brew/shared';
+import {
+  ToggleAvailabilitySchema,
+  CreateCategorySchema,
+  UpdateCategorySchema,
+  CreateProductSchema,
+  UpdateProductSchema,
+} from '@fizz-and-brew/shared';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const uploadDir = path.join(__dirname, '../../uploads/products');
+const uploadDir = path.resolve(process.cwd(), 'backend/uploads/products');
 
 function safeUnlink(relativeUrl?: string | null) {
   if (!relativeUrl || !relativeUrl.startsWith('/uploads/products/')) return;
@@ -163,5 +166,242 @@ export async function removeProductImage(req: Request, res: Response) {
     return res.status(500).json({ error: 'Failed to remove product image', details: err.message });
   }
 }
+
+// --- Menu & Category Management CRUD (Super Admin) ---
+
+export async function createCategory(req: Request, res: Response) {
+  try {
+    const parsed = CreateCategorySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
+    }
+    const { name, sortOrder } = parsed.data;
+
+    let finalSortOrder = sortOrder;
+    if (finalSortOrder === undefined) {
+      const maxSort = await prisma.category.findFirst({
+        orderBy: { sortOrder: 'desc' },
+        select: { sortOrder: true },
+      });
+      finalSortOrder = (maxSort?.sortOrder ?? 0) + 1;
+    }
+
+    const category = await prisma.category.create({
+      data: {
+        name,
+        sortOrder: finalSortOrder,
+        isActive: true,
+      },
+    });
+
+    return res.status(201).json({ success: true, category });
+  } catch (err: any) {
+    console.error('Error in createCategory:', err);
+    return res.status(500).json({ error: 'Failed to create category', details: err.message });
+  }
+}
+
+export async function updateCategory(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const parsed = UpdateCategorySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
+    }
+
+    const category = await prisma.category.update({
+      where: { id },
+      data: parsed.data,
+    });
+
+    return res.json({ success: true, category });
+  } catch (err: any) {
+    console.error('Error in updateCategory:', err);
+    return res.status(500).json({ error: 'Failed to update category', details: err.message });
+  }
+}
+
+export async function deleteCategory(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    // Soft delete category and its products atomically to protect past orders
+    await prisma.$transaction([
+      prisma.category.update({
+        where: { id },
+        data: { isActive: false },
+      }),
+      prisma.product.updateMany({
+        where: { categoryId: id },
+        data: { isActive: false },
+      }),
+    ]);
+
+    return res.json({ success: true, message: 'Category deleted successfully' });
+  } catch (err: any) {
+    console.error('Error in deleteCategory:', err);
+    return res.status(500).json({ error: 'Failed to delete category', details: err.message });
+  }
+}
+
+export async function createProduct(req: Request, res: Response) {
+  try {
+    const parsed = CreateProductSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
+    }
+
+    const { categoryId, name, description, isKitchenItem, isAvailable, variants } = parsed.data;
+
+    // Atomic transaction for Product + Variants
+    const product = await prisma.$transaction(async (tx) => {
+      const newProduct = await tx.product.create({
+        data: {
+          categoryId,
+          name,
+          description: description || null,
+          isKitchenItem: isKitchenItem ?? true,
+          isAvailable: isAvailable ?? true,
+          isActive: true,
+        },
+      });
+
+      const createdVariants = [];
+      for (let i = 0; i < variants.length; i++) {
+        const v = variants[i];
+        const newVar = await tx.productVariant.create({
+          data: {
+            productId: newProduct.id,
+            name: v.name,
+            price: v.price,
+            costPrice: v.costPrice ?? 0,
+            isDefault: v.isDefault ?? i === 0,
+            isAvailable: v.isAvailable ?? true,
+            isActive: true,
+          },
+        });
+        createdVariants.push(newVar);
+      }
+
+      return {
+        ...newProduct,
+        variants: createdVariants,
+      };
+    });
+
+    return res.status(201).json({ success: true, product });
+  } catch (err: any) {
+    console.error('Error in createProduct:', err);
+    return res.status(500).json({ error: 'Failed to create product', details: err.message });
+  }
+}
+
+export async function updateProduct(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const parsed = UpdateProductSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
+    }
+
+    const { categoryId, name, description, isKitchenItem, isAvailable, isActive, variants } = parsed.data;
+
+    const product = await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
+        data: {
+          ...(categoryId && { categoryId }),
+          ...(name && { name }),
+          ...(description !== undefined && { description }),
+          ...(isKitchenItem !== undefined && { isKitchenItem }),
+          ...(isAvailable !== undefined && { isAvailable }),
+          ...(isActive !== undefined && { isActive }),
+        },
+      });
+
+      if (variants && variants.length > 0) {
+        for (let i = 0; i < variants.length; i++) {
+          const v = variants[i];
+          if (v.id) {
+            await tx.productVariant.update({
+              where: { id: v.id },
+              data: {
+                name: v.name,
+                price: v.price,
+                costPrice: v.costPrice ?? 0,
+                isDefault: v.isDefault ?? i === 0,
+                isAvailable: v.isAvailable ?? true,
+              },
+            });
+          } else {
+            const existingVar = await tx.productVariant.findFirst({
+              where: { productId: id, name: v.name, isActive: true },
+            });
+            if (existingVar) {
+              await tx.productVariant.update({
+                where: { id: existingVar.id },
+                data: {
+                  price: v.price,
+                  costPrice: v.costPrice ?? 0,
+                  isDefault: v.isDefault ?? i === 0,
+                  isAvailable: v.isAvailable ?? true,
+                },
+              });
+            } else {
+              await tx.productVariant.create({
+                data: {
+                  productId: id,
+                  name: v.name,
+                  price: v.price,
+                  costPrice: v.costPrice ?? 0,
+                  isDefault: v.isDefault ?? i === 0,
+                  isAvailable: v.isAvailable ?? true,
+                  isActive: true,
+                },
+              });
+            }
+          }
+        }
+      }
+
+      const refreshed = await tx.product.findUnique({
+        where: { id },
+        include: {
+          variants: { where: { isActive: true } },
+          category: true,
+        },
+      });
+
+      return refreshed;
+    });
+
+    return res.json({ success: true, product });
+  } catch (err: any) {
+    console.error('Error in updateProduct:', err);
+    return res.status(500).json({ error: 'Failed to update product', details: err.message });
+  }
+}
+
+export async function deleteProduct(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    // Soft delete to protect past orders and financial auditing
+    await prisma.$transaction([
+      prisma.product.update({
+        where: { id },
+        data: { isActive: false },
+      }),
+      prisma.productVariant.updateMany({
+        where: { productId: id },
+        data: { isActive: false },
+      }),
+    ]);
+
+    return res.json({ success: true, message: 'Product deleted successfully' });
+  } catch (err: any) {
+    console.error('Error in deleteProduct:', err);
+    return res.status(500).json({ error: 'Failed to delete product', details: err.message });
+  }
+}
+
 
 

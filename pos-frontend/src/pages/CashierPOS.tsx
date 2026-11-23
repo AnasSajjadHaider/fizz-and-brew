@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, Bell, FileText, LogOut, Shield } from 'lucide-react';
+import { Search, Bell, FileText, LogOut, Shield, AlertTriangle, Clock } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel } from '../components/pos/OrderReceiptPanel';
@@ -13,6 +13,7 @@ import { formatReceiptText, formatKotText } from '../services/receiptFormatter';
 import { api } from '../services/api';
 import { displaySync } from '../services/displayChannel';
 import { useKeyboardNav } from '../hooks/useKeyboardNav';
+import { useShiftTimerDetails } from '../hooks/useShiftTimer';
 
 export interface ProductVariant {
   id: string;
@@ -47,20 +48,43 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('fb_active_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'ONLINE'>('DINE_IN');
   const [tableNumber, setTableNumber] = useState<string>('T-01');
+  const [tables, setTables] = useState<Array<{ id: string; name: string; label: string }>>([]);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [activeShift, setActiveShift] = useState<any>(null);
+  const shiftTimer = useShiftTimerDetails(activeShift?.startTime);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+
+  // Sync draft cart to sessionStorage so accidental page refreshes do not lose pending items
+  useEffect(() => {
+    try {
+      if (cartItems.length > 0) {
+        sessionStorage.setItem('fb_active_cart', JSON.stringify(cartItems));
+      } else {
+        sessionStorage.removeItem('fb_active_cart');
+      }
+    } catch (err) {
+      console.warn('Failed to sync active cart to sessionStorage:', err);
+    }
+  }, [cartItems]);
 
   // Modals state
   const [isTenderOpen, setIsTenderOpen] = useState(false);
   const [isCustomerOpen, setIsCustomerOpen] = useState(false);
   const [isShiftOpen, setIsShiftOpen] = useState(false);
   const [isAdminAuthOpen, setIsAdminAuthOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [slipModal, setSlipModal] = useState<{
     isOpen: boolean;
     orderId?: string;
@@ -68,7 +92,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     initialText?: string;
   }>({ isOpen: false, type: 'RECEIPT' });
 
-  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || slipModal.isOpen;
+  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || isLogoutConfirmOpen || slipModal.isOpen;
 
   // Load Menu, Shift, and Low Stock counts
   const loadInitialData = async () => {
@@ -81,8 +105,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
       const shiftData = await api.getActiveShift();
       setActiveShift(shiftData.activeShift);
-      if (!shiftData.activeShift) {
-        setIsShiftOpen(true); // Prompt to open shift
+      if (!shiftData.activeShift || shiftData.activeShift.isStale) {
+        setIsShiftOpen(true); // Prompt to open or reconcile stale shift
       }
 
       const invData = await api.getInventory();
@@ -90,8 +114,28 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         const lowCount = invData.ingredients.filter((i: any) => i.isLowStock).length;
         setLowStockCount(lowCount);
       }
+
+      try {
+        const tableRes = await api.getTables();
+        if (tableRes.tables && tableRes.tables.length > 0) {
+          setTables(tableRes.tables);
+          if (!tableNumber) {
+            setTableNumber(tableRes.tables[0].name);
+          }
+        }
+      } catch (tableErr) {
+        console.warn('Failed to load dining tables:', tableErr);
+      }
     } catch (err) {
       console.error('Failed to load initial POS data:', err);
+    }
+  };
+
+  const handleLogoutClick = () => {
+    if (activeShift) {
+      setIsLogoutConfirmOpen(true);
+    } else if (onLogout) {
+      onLogout();
     }
   };
 
@@ -152,6 +196,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             unitPrice: Number(variant.price),
             subtotal: Number(variant.price),
             modifiers: [],
+            imageUrl: product.imageUrl,
           },
         ];
       }
@@ -435,10 +480,34 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           </div>
 
           {/* Telemetry, Reports, Cashier Profile */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {/* Live Shift Timer Badge */}
+            <button
+              type="button"
+              onClick={() => setIsShiftOpen(true)}
+              title={activeShift ? "Register is OPEN. Click to view Shift Report (F2)" : "Register is CLOSED. Click to open Shift"}
+              className={`h-9 px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
+                activeShift
+                  ? shiftTimer.isStale
+                    ? 'bg-red-50 border-red-300 text-red-700'
+                    : shiftTimer.isExtended
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-white border-cafe-border text-cafe-black hover:bg-zinc-50'
+                  : 'bg-red-50 border-red-200 text-red-600'
+              }`}
+            >
+              <Clock size={14} className={activeShift ? (shiftTimer.isStale ? 'text-red-500' : 'text-green-600 animate-pulse') : 'text-red-500'} />
+              <span>
+                {activeShift ? `Shift: ${shiftTimer.elapsed}` : 'Shift Closed'}
+              </span>
+            </button>
+
             {/* Orders Badge */}
-            <div className="px-3.5 py-1.5 rounded-full bg-white border border-cafe-border text-xs font-bold text-cafe-black shadow-2xs">
-              Total : <span className="text-cafe-black">{activeShift?.ordersCount || 0} Orders</span>
+            <div className="h-9 px-3.5 rounded-full bg-white border border-cafe-border text-xs font-bold text-cafe-black shadow-2xs flex items-center gap-1.5">
+              <span>Orders:</span>
+              <span className="font-extrabold text-cafe-black px-1.5 py-0.5 rounded-full bg-zinc-100 text-[11px]">
+                {activeShift?.ordersCount || 0}
+              </span>
             </div>
 
             {/* Shift / Report Button */}
@@ -448,7 +517,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               className="h-9 px-3.5 rounded-full bg-white border border-cafe-border hover:bg-zinc-50 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
             >
               <FileText size={14} />
-              <span>Shift Report</span>
+              <span>Report</span>
             </button>
 
             {/* Notification Bell (Low Stock Alerts) */}
@@ -499,7 +568,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             {onLogout && (
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={handleLogoutClick}
                 title="Logout"
                 className="w-9 h-9 rounded-full bg-white border border-cafe-border hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-zinc-500 cursor-pointer shadow-2xs transition-colors"
               >
@@ -608,6 +677,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           onToggleOrderType={setOrderType}
           tableNumber={tableNumber}
           onChangeTableNumber={setTableNumber}
+          availableTables={tables}
           customerName={customerName}
           onChangeCustomerName={setCustomerName}
           items={cartItems}
@@ -633,6 +703,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               onToggleOrderType={setOrderType}
               tableNumber={tableNumber}
               onChangeTableNumber={setTableNumber}
+              availableTables={tables}
               customerName={customerName}
               onChangeCustomerName={setCustomerName}
               items={cartItems}
@@ -680,7 +751,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         onClose={() => setIsShiftOpen(false)}
         onOpenShift={async (openingFloat) => {
           const res = await api.openShift({ openingFloat });
-          setActiveShift(res.shift);
+          setActiveShift(res.activeShift || res.shift);
           setIsShiftOpen(false);
         }}
         onRecordCashMovement={async (type, amount, reason) => {
@@ -694,6 +765,58 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           return res.summary;
         }}
       />
+
+      {/* Logout Warning Dialog if Shift is Open */}
+      {isLogoutConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2 text-amber-700">
+              <AlertTriangle size={20} />
+              <h3 className="font-extrabold text-sm">Register Still Open</h3>
+            </div>
+            <p className="text-xs text-zinc-600 leading-relaxed">
+              You have an active register shift open under <strong className="text-cafe-black">{activeShift?.cashierName || 'Counter Cashier'}</strong> with{' '}
+              <strong className="text-cafe-black">Rs. {Number(activeShift?.expectedCash || 0).toLocaleString()}</strong> expected in the drawer.
+            </p>
+            <p className="text-[11px] text-zinc-400">
+              Do you want to close and reconcile your cash drawer before signing out?
+            </p>
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogoutConfirmOpen(false);
+                  setIsShiftOpen(true);
+                }}
+                className="w-full h-10 rounded bg-cafe-black text-white hover:opacity-90 font-bold text-xs cursor-pointer shadow-xs transition-all"
+              >
+                End Shift & Count Drawer
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsLogoutConfirmOpen(false)}
+                  className="flex-1 h-9 rounded border border-cafe-border hover:bg-zinc-100 font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLogoutConfirmOpen(false);
+                      onLogout();
+                    }}
+                    className="flex-1 h-9 rounded border border-red-200 text-red-600 hover:bg-red-50 font-semibold text-xs cursor-pointer"
+                  >
+                    Logout Anyway
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AdminPasswordModal
         isOpen={isAdminAuthOpen}

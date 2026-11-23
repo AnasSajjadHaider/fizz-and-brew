@@ -27,9 +27,69 @@ export class EscPosGenerator {
   }
 
   /**
+   * Format a number into clean currency format.
+   * If val is integer like 1530, preserves as 'Rs. 1530' or '1530.00' safely.
+   */
+  private static formatPrice(val: number | string | undefined | null): string {
+    if (val === undefined || val === null) return '0.00';
+    const num = typeof val === 'number' ? val : parseFloat(String(val));
+    if (isNaN(num)) return String(val);
+    return num.toFixed(2);
+  }
+
+  /**
+   * Guarantees left and right text stay on the same line without overflowing lineWidth.
+   */
+  private static padRow(left: string, right: string, totalWidth: number): string {
+    const available = totalWidth - left.length;
+    if (available <= 0) {
+      return left.slice(0, totalWidth - right.length - 1) + ' ' + right;
+    }
+    return left + right.padStart(available);
+  }
+
+  /**
+   * Word wraps text so each line is strictly <= maxWidth characters.
+   */
+  private static wrapText(text: string, maxWidth: number): string[] {
+    if (text.length <= maxWidth) return [text];
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let current = '';
+
+    for (const w of words) {
+      if (!current) {
+        current = w;
+      } else if ((current + ' ' + w).length <= maxWidth) {
+        current += ' ' + w;
+      } else {
+        lines.push(current);
+        current = w;
+      }
+    }
+    if (current) lines.push(current);
+
+    const result: string[] = [];
+    for (const line of lines) {
+      if (line.length <= maxWidth) {
+        result.push(line);
+      } else {
+        let rem = line;
+        while (rem.length > maxWidth) {
+          result.push(rem.slice(0, maxWidth));
+          rem = rem.slice(maxWidth);
+        }
+        if (rem) result.push(rem);
+      }
+    }
+    return result;
+  }
+
+  /**
    * Generates binary ESC/POS Kitchen Order Token (KOT) slip for Barista / Kitchen.
    */
   static generateKOT(order: PrintOrderData, width: PaperWidth = 80): Buffer {
+    const lineWidth = this.getLineWidth(width);
     let out = '';
     out += this.INIT;
     out += this.ALIGN_CENTER;
@@ -43,8 +103,19 @@ export class EscPosGenerator {
     out += this.BOLD_OFF;
 
     out += this.ALIGN_LEFT;
-    out += `Type: ${order.orderType}${order.tableNumber ? ` | Table: ${order.tableNumber}` : ''}\n`;
-    out += `Server: ${order.waiterName || order.cashierName || 'Staff'}\n`;
+    const orderTypeStr = order.orderType.replace('_', ' ');
+    if (order.tableNumber) {
+      if (width === 58) {
+        out += `Type: ${orderTypeStr}\n`;
+        out += `Table: ${order.tableNumber}\n`;
+      } else {
+        out += `Type: ${orderTypeStr} | Table: ${order.tableNumber}\n`;
+      }
+    } else {
+      out += `Type: ${orderTypeStr}\n`;
+    }
+
+    out += `Server: ${(order.waiterName || order.cashierName || 'Staff').slice(0, lineWidth - 8)}\n`;
     out += `Time: ${order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : new Date().toLocaleTimeString()}\n`;
     out += this.divider('-', width);
     out += this.BOLD_ON;
@@ -53,14 +124,32 @@ export class EscPosGenerator {
     out += this.divider('-', width);
 
     for (const item of order.items) {
-      out += `[${item.quantity}]  ${item.name} (${item.variantName})\n`;
+      const prefix = `[${item.quantity}]  `;
+      const fullName = `${item.name} (${item.variantName})`;
+
+      if (prefix.length + fullName.length <= lineWidth) {
+        out += `${prefix}${fullName}\n`;
+      } else {
+        const wrapped = this.wrapText(fullName, lineWidth - prefix.length);
+        out += `${prefix}${wrapped[0]}\n`;
+        for (let i = 1; i < wrapped.length; i++) {
+          out += `     ${wrapped[i]}\n`;
+        }
+      }
+
       if (item.modifiers && item.modifiers.length > 0) {
         for (const mod of item.modifiers) {
-          out += `     + ${mod}\n`;
+          const wrappedMod = this.wrapText(`+ ${mod}`, lineWidth - 5);
+          for (const ml of wrappedMod) {
+            out += `     ${ml}\n`;
+          }
         }
       }
       if (item.notes) {
-        out += `     * Note: ${item.notes}\n`;
+        const wrappedNote = this.wrapText(`* Note: ${item.notes}`, lineWidth - 5);
+        for (const nl of wrappedNote) {
+          out += `     ${nl}\n`;
+        }
       }
     }
 
@@ -86,22 +175,52 @@ export class EscPosGenerator {
     out += center('THE SPOT FOR CHILL');
     out += center('* KITCHEN TOKEN *');
     out += center(`[ #${order.dailyTokenNumber} ]`);
-    out += `Type: ${order.orderType}${order.tableNumber ? ` | Table: ${order.tableNumber}` : ''}\n`;
-    out += `Server: ${order.waiterName || order.cashierName || 'Staff'}\n`;
+
+    const orderTypeStr = order.orderType.replace('_', ' ');
+    if (order.tableNumber) {
+      if (width === 58) {
+        out += `Type: ${orderTypeStr}\n`;
+        out += `Table: ${order.tableNumber}\n`;
+      } else {
+        out += `Type: ${orderTypeStr} | Table: ${order.tableNumber}\n`;
+      }
+    } else {
+      out += `Type: ${orderTypeStr}\n`;
+    }
+
+    out += `Server: ${(order.waiterName || order.cashierName || 'Staff').slice(0, lineWidth - 8)}\n`;
     out += `Time: ${order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : new Date().toLocaleTimeString()}\n`;
     out += this.divider('-', width);
     out += 'QTY  ITEM\n';
     out += this.divider('-', width);
 
     for (const item of order.items) {
-      out += `[${item.quantity}]  ${item.name} (${item.variantName})\n`;
+      const prefix = `[${item.quantity}]  `;
+      const fullName = `${item.name} (${item.variantName})`;
+
+      if (prefix.length + fullName.length <= lineWidth) {
+        out += `${prefix}${fullName}\n`;
+      } else {
+        const wrapped = this.wrapText(fullName, lineWidth - prefix.length);
+        out += `${prefix}${wrapped[0]}\n`;
+        for (let i = 1; i < wrapped.length; i++) {
+          out += `     ${wrapped[i]}\n`;
+        }
+      }
+
       if (item.modifiers && item.modifiers.length > 0) {
         for (const mod of item.modifiers) {
-          out += `     + ${mod}\n`;
+          const wrappedMod = this.wrapText(`+ ${mod}`, lineWidth - 5);
+          for (const ml of wrappedMod) {
+            out += `     ${ml}\n`;
+          }
         }
       }
       if (item.notes) {
-        out += `     * Note: ${item.notes}\n`;
+        const wrappedNote = this.wrapText(`* Note: ${item.notes}`, lineWidth - 5);
+        for (const nl of wrappedNote) {
+          out += `     ${nl}\n`;
+        }
       }
     }
 
@@ -126,71 +245,124 @@ export class EscPosGenerator {
     out += this.divider('=', width);
 
     out += this.ALIGN_LEFT;
-    out += `Token: #${order.dailyTokenNumber}  |  Bill: ${order.invoiceNumber}\n`;
+    const tokenStr = `#${order.dailyTokenNumber}`;
+    const billStr = `${order.invoiceNumber}`;
+    if (width === 58) {
+      out += `Token: ${tokenStr}\n`;
+      out += `Bill: ${billStr}\n`;
+    } else {
+      out += this.padRow(`Token: ${tokenStr}`, `Bill: ${billStr}`, lineWidth) + '\n';
+    }
+
     out += `Date: ${order.createdAt ? new Date(order.createdAt).toLocaleString() : new Date().toLocaleString()}\n`;
-    out += `Type: ${order.orderType}${order.tableNumber ? ` | Table: ${order.tableNumber}` : ''}\n`;
-    out += `Cashier: ${order.cashierName || 'Cashier'}\n`;
+    const orderTypeStr = order.orderType.replace('_', ' ');
+    if (order.tableNumber) {
+      if (width === 58) {
+        out += `Type: ${orderTypeStr}\n`;
+        out += `Table: ${order.tableNumber}\n`;
+      } else {
+        out += `Type: ${orderTypeStr} | Table: ${order.tableNumber}\n`;
+      }
+    } else {
+      out += `Type: ${orderTypeStr}\n`;
+    }
+
+    out += `Cashier: ${(order.cashierName || 'Cashier').slice(0, lineWidth - 9)}\n`;
     if (order.customerName || order.customerPhone) {
-      out += `Customer: ${order.customerName || ''} (${order.customerPhone || ''})\n`;
+      const cust = `${order.customerName || ''}${order.customerPhone ? ` (${order.customerPhone})` : ''}`.trim();
+      if (cust.length + 10 <= lineWidth) {
+        out += `Customer: ${cust}\n`;
+      } else {
+        out += `Customer: ${order.customerName || ''}\n`;
+        if (order.customerPhone) out += `Phone: ${order.customerPhone}\n`;
+      }
     }
     out += this.divider('-', width);
 
     if (width === 58) {
-      // 58mm: 32 columns
+      // 58mm: Exactly 32 columns
+      // Header: ITEM(18) + ' '(1) + QTY(3) + ' '(1) + TOTAL(9) = 32 chars
       out += 'ITEM              QTY     TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const namePart = `${item.name} (${item.variantName})`.slice(0, 17).padEnd(18);
+        const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
-        const amtPart = `Rs.${item.subtotal}`.padStart(9);
-        out += `${namePart} ${qtyPart} ${amtPart}\n`;
+        const amtPart = this.formatPrice(item.subtotal).padStart(9);
+
+        if (displayName.length <= 18) {
+          out += `${displayName.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+        } else {
+          const wrapped = this.wrapText(displayName, lineWidth);
+          for (const line of wrapped) {
+            out += `${line}\n`;
+          }
+          out += `${''.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+        }
+
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
-            out += `  + ${m}\n`;
+            const wrappedM = this.wrapText(`+ ${m}`, lineWidth - 2);
+            for (const ml of wrappedM) {
+              out += `  ${ml}\n`;
+            }
           }
         }
       }
     } else {
-      // 80mm: 42 columns
-      out += 'ITEM                   QTY   PRICE    TOTAL\n';
+      // 80mm: Exactly 42 columns
+      // Header: ITEM(21) + ' '(1) + QTY(3) + ' '(1) + PRICE(7) + ' '(1) + TOTAL(8) = 42 chars
+      out += 'ITEM                 QTY   PRICE    TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const namePart = `${item.name} (${item.variantName})`.slice(0, 21).padEnd(22);
+        const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
-        const pricePart = String(item.unitPrice).padStart(7);
-        const amtPart = String(item.subtotal).padStart(8);
-        out += `${namePart} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        const pricePart = this.formatPrice(item.unitPrice).padStart(7);
+        const amtPart = this.formatPrice(item.subtotal).padStart(8);
+
+        if (displayName.length <= 21) {
+          out += `${displayName.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        } else {
+          const wrapped = this.wrapText(displayName, lineWidth);
+          for (const line of wrapped) {
+            out += `${line}\n`;
+          }
+          out += `${''.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        }
+
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
-            out += `  + ${m}\n`;
+            const wrappedM = this.wrapText(`+ ${m}`, lineWidth - 2);
+            for (const ml of wrappedM) {
+              out += `  ${ml}\n`;
+            }
           }
         }
       }
     }
 
     out += this.divider('-', width);
-    out += `Subtotal:${`Rs. ${order.subtotal}`.padStart(lineWidth - 9)}\n`;
+    out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
     if (order.discountAmount > 0) {
-      out += `Discount:${`-Rs. ${order.discountAmount}`.padStart(lineWidth - 9)}\n`;
+      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
     out += this.BOLD_ON;
-    out += `TOTAL PAYABLE:${`Rs. ${order.grandTotal}`.padStart(lineWidth - 14)}\n`;
+    out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
     out += this.BOLD_OFF;
     out += this.divider('-', width);
 
     out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
     if (order.amountPaidCash && order.amountPaidCash > 0) {
-      out += `Cash:${`Rs. ${order.amountPaidCash}`.padStart(lineWidth - 5)}\n`;
+      out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
     }
     if (order.amountPaidCard && order.amountPaidCard > 0) {
-      out += `Card:${`Rs. ${order.amountPaidCard}`.padStart(lineWidth - 5)}\n`;
+      out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
     }
     if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-      out += `Digital:${`Rs. ${order.amountPaidDigital}`.padStart(lineWidth - 8)}\n`;
+      out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
     }
     if (order.cashTendered && order.cashTendered > 0) {
-      out += `Cash Tendered:${`Rs. ${order.cashTendered}`.padStart(lineWidth - 14)}\n`;
-      out += `Change Returned:${`Rs. ${order.changeDue || 0}`.padStart(lineWidth - 16)}\n`;
+      out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
+      out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
     }
 
     out += this.divider('=', width);
@@ -220,12 +392,37 @@ export class EscPosGenerator {
     out += center('Islamabad, Pakistan');
     out += this.divider('=', width);
 
-    out += `Token: #${order.dailyTokenNumber}  |  Bill: ${order.invoiceNumber}\n`;
+    const tokenStr = `#${order.dailyTokenNumber}`;
+    const billStr = `${order.invoiceNumber}`;
+    if (width === 58) {
+      out += `Token: ${tokenStr}\n`;
+      out += `Bill: ${billStr}\n`;
+    } else {
+      out += this.padRow(`Token: ${tokenStr}`, `Bill: ${billStr}`, lineWidth) + '\n';
+    }
+
     out += `Date: ${order.createdAt ? new Date(order.createdAt).toLocaleString() : new Date().toLocaleString()}\n`;
-    out += `Type: ${order.orderType}${order.tableNumber ? ` | Table: ${order.tableNumber}` : ''}\n`;
-    out += `Cashier: ${order.cashierName || 'Cashier'}\n`;
+    const orderTypeStr = order.orderType.replace('_', ' ');
+    if (order.tableNumber) {
+      if (width === 58) {
+        out += `Type: ${orderTypeStr}\n`;
+        out += `Table: ${order.tableNumber}\n`;
+      } else {
+        out += `Type: ${orderTypeStr} | Table: ${order.tableNumber}\n`;
+      }
+    } else {
+      out += `Type: ${orderTypeStr}\n`;
+    }
+
+    out += `Cashier: ${(order.cashierName || 'Cashier').slice(0, lineWidth - 9)}\n`;
     if (order.customerName || order.customerPhone) {
-      out += `Customer: ${order.customerName || ''} (${order.customerPhone || ''})\n`;
+      const cust = `${order.customerName || ''}${order.customerPhone ? ` (${order.customerPhone})` : ''}`.trim();
+      if (cust.length + 10 <= lineWidth) {
+        out += `Customer: ${cust}\n`;
+      } else {
+        out += `Customer: ${order.customerName || ''}\n`;
+        if (order.customerPhone) out += `Phone: ${order.customerPhone}\n`;
+      }
     }
     out += this.divider('-', width);
 
@@ -233,54 +430,80 @@ export class EscPosGenerator {
       out += 'ITEM              QTY     TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const namePart = `${item.name} (${item.variantName})`.slice(0, 17).padEnd(18);
+        const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
-        const amtPart = `Rs.${item.subtotal}`.padStart(9);
-        out += `${namePart} ${qtyPart} ${amtPart}\n`;
+        const amtPart = this.formatPrice(item.subtotal).padStart(9);
+
+        if (displayName.length <= 18) {
+          out += `${displayName.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+        } else {
+          const wrapped = this.wrapText(displayName, lineWidth);
+          for (const line of wrapped) {
+            out += `${line}\n`;
+          }
+          out += `${''.padEnd(18)} ${qtyPart} ${amtPart}\n`;
+        }
+
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
-            out += `  + ${m}\n`;
+            const wrappedM = this.wrapText(`+ ${m}`, lineWidth - 2);
+            for (const ml of wrappedM) {
+              out += `  ${ml}\n`;
+            }
           }
         }
       }
     } else {
-      out += 'ITEM                   QTY   PRICE    TOTAL\n';
+      out += 'ITEM                 QTY   PRICE    TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const namePart = `${item.name} (${item.variantName})`.slice(0, 21).padEnd(22);
+        const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
-        const pricePart = String(item.unitPrice).padStart(7);
-        const amtPart = String(item.subtotal).padStart(8);
-        out += `${namePart} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        const pricePart = this.formatPrice(item.unitPrice).padStart(7);
+        const amtPart = this.formatPrice(item.subtotal).padStart(8);
+
+        if (displayName.length <= 21) {
+          out += `${displayName.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        } else {
+          const wrapped = this.wrapText(displayName, lineWidth);
+          for (const line of wrapped) {
+            out += `${line}\n`;
+          }
+          out += `${''.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
+        }
+
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
-            out += `  + ${m}\n`;
+            const wrappedM = this.wrapText(`+ ${m}`, lineWidth - 2);
+            for (const ml of wrappedM) {
+              out += `  ${ml}\n`;
+            }
           }
         }
       }
     }
 
     out += this.divider('-', width);
-    out += `Subtotal:${`Rs. ${order.subtotal}`.padStart(lineWidth - 9)}\n`;
+    out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
     if (order.discountAmount > 0) {
-      out += `Discount:${`-Rs. ${order.discountAmount}`.padStart(lineWidth - 9)}\n`;
+      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
-    out += `TOTAL PAYABLE:${`Rs. ${order.grandTotal}`.padStart(lineWidth - 14)}\n`;
+    out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
     out += this.divider('-', width);
 
     out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
     if (order.amountPaidCash && order.amountPaidCash > 0) {
-      out += `Cash:${`Rs. ${order.amountPaidCash}`.padStart(lineWidth - 5)}\n`;
+      out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
     }
     if (order.amountPaidCard && order.amountPaidCard > 0) {
-      out += `Card:${`Rs. ${order.amountPaidCard}`.padStart(lineWidth - 5)}\n`;
+      out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
     }
     if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-      out += `Digital:${`Rs. ${order.amountPaidDigital}`.padStart(lineWidth - 8)}\n`;
+      out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
     }
     if (order.cashTendered && order.cashTendered > 0) {
-      out += `Cash Tendered:${`Rs. ${order.cashTendered}`.padStart(lineWidth - 14)}\n`;
-      out += `Change Returned:${`Rs. ${order.changeDue || 0}`.padStart(lineWidth - 16)}\n`;
+      out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
+      out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
     }
 
     out += this.divider('=', width);

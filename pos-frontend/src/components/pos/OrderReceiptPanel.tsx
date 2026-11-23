@@ -1,5 +1,5 @@
 import React from 'react';
-import { Minus, Plus, Trash2, ArrowRight, ChevronsRight, FileText, ChevronLeft, X } from 'lucide-react';
+import { Minus, Plus, Trash2, FileText, ChevronLeft, X } from 'lucide-react';
 import { CartItem } from '../CartSidebar';
 import { getProductImage } from '../../services/beveragePlaceholders';
 
@@ -9,6 +9,7 @@ interface OrderReceiptPanelProps {
   onToggleOrderType: (type: 'DINE_IN' | 'TAKEAWAY' | 'ONLINE') => void;
   tableNumber: string;
   onChangeTableNumber: (table: string) => void;
+  availableTables?: Array<{ id: string; name: string; label: string }>;
   customerName?: string;
   onChangeCustomerName: (name: string) => void;
   items: CartItem[];
@@ -29,6 +30,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   onToggleOrderType,
   tableNumber,
   onChangeTableNumber,
+  availableTables,
   customerName = '',
   onChangeCustomerName,
   items,
@@ -131,12 +133,21 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                 onChange={(e) => onChangeTableNumber(e.target.value)}
                 className="w-full text-xs font-medium text-cafe-black bg-transparent focus:outline-hidden cursor-pointer"
               >
-                <option value="T-01">T-01 (Ground)</option>
-                <option value="T-02">T-02 (Ground)</option>
-                <option value="T-03">T-03 (Indoor)</option>
-                <option value="T-04">T-04 (Indoor)</option>
-                <option value="T-05">T-05 (Outdoor)</option>
-                <option value="T-06">T-06 (Balcony)</option>
+                {(availableTables && availableTables.length > 0
+                  ? availableTables
+                  : [
+                      { name: 'T-01', label: 'T-01 (Ground)' },
+                      { name: 'T-02', label: 'T-02 (Ground)' },
+                      { name: 'T-03', label: 'T-03 (Indoor)' },
+                      { name: 'T-04', label: 'T-04 (Indoor)' },
+                      { name: 'T-05', label: 'T-05 (Outdoor)' },
+                      { name: 'T-06', label: 'T-06 (Balcony)' },
+                    ]
+                ).map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.label || t.name}
+                  </option>
+                ))}
               </select>
             ) : (
               <span className="text-xs text-zinc-400 font-medium">Counter Pickup</span>
@@ -159,7 +170,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           </div>
         ) : (
           items.map((item, idx) => {
-            const itemImg = getProductImage(item.productName, item.variantName);
+            const itemImg = item.imageUrl || getProductImage(item.productName, item.variantName);
 
             return (
               <div
@@ -167,8 +178,15 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                 className="p-2.5 rounded-2xl border border-zinc-100 bg-[#FAF9F6] flex items-center justify-between gap-3 shadow-2xs hover:border-zinc-300 transition-colors"
               >
                 {/* Left Thumbnail */}
-                <div className="w-12 h-12 rounded-xl bg-white border border-zinc-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
-                  <img src={itemImg} alt={item.productName} className="max-h-full max-w-full object-contain" />
+                <div className="w-12 h-12 rounded-xl bg-white border border-zinc-200 overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                  <img
+                    src={itemImg}
+                    alt={item.productName}
+                    className="w-full h-full object-cover rounded-lg"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = getProductImage(item.productName, item.variantName);
+                    }}
+                  />
                 </div>
 
                 {/* Center Item Details */}
@@ -253,19 +271,11 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           type="button"
           disabled={items.length === 0}
           onClick={onOpenPay}
-          className="w-full mt-2.5 h-12 rounded-full bg-cafe-black text-white px-5 flex items-center justify-between font-extrabold text-sm shadow-md hover:bg-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed group transition-all"
+          className="w-full mt-2.5 h-12 rounded-full bg-cafe-black text-white px-5 flex items-center justify-center font-extrabold text-sm shadow-md hover:bg-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
         >
-          <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
-            <ArrowRight size={14} />
-          </div>
-
           <span className="tracking-tight">
-            Place Order Rs. {grandTotal}
+            Print Bill
           </span>
-
-          <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
-            <ChevronsRight size={14} />
-          </div>
         </button>
       </div>
     </aside>

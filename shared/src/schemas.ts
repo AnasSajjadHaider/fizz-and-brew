@@ -77,3 +77,48 @@ export const ToggleAvailabilitySchema = z.object({
 });
 export type ToggleAvailabilityInput = z.infer<typeof ToggleAvailabilitySchema>;
 
+export const CreateCategorySchema = z.object({
+  name: z.string().min(1, 'Category name is required').max(50, 'Category name too long'),
+  sortOrder: z.number().int().nonnegative().optional(),
+});
+export type CreateCategoryInput = z.infer<typeof CreateCategorySchema>;
+
+export const UpdateCategorySchema = z.object({
+  name: z.string().min(1, 'Category name is required').max(50, 'Category name too long').optional(),
+  sortOrder: z.number().int().nonnegative().optional(),
+  isActive: z.boolean().optional(),
+});
+export type UpdateCategoryInput = z.infer<typeof UpdateCategorySchema>;
+
+export const VariantInputSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, 'Variant name is required'),
+  price: z.number().positive('Price must be greater than zero'),
+  costPrice: z.number().nonnegative('Cost price must be non-negative').optional().default(0),
+  isDefault: z.boolean().optional().default(false),
+  isAvailable: z.boolean().optional().default(true),
+});
+export type VariantInput = z.infer<typeof VariantInputSchema>;
+
+export const CreateProductSchema = z.object({
+  categoryId: z.string().min(1, 'Category is required'),
+  name: z.string().min(1, 'Product name is required').max(100, 'Product name too long'),
+  description: z.string().optional(),
+  isKitchenItem: z.boolean().optional().default(true),
+  isAvailable: z.boolean().optional().default(true),
+  variants: z.array(VariantInputSchema).min(1, 'At least one variant/price is required'),
+});
+export type CreateProductInput = z.infer<typeof CreateProductSchema>;
+
+export const UpdateProductSchema = z.object({
+  categoryId: z.string().min(1).optional(),
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().optional().nullable(),
+  isKitchenItem: z.boolean().optional(),
+  isAvailable: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  variants: z.array(VariantInputSchema).optional(),
+});
+export type UpdateProductInput = z.infer<typeof UpdateProductSchema>;
+
+

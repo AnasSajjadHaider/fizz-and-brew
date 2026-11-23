@@ -157,5 +157,77 @@ export const adminApi = {
     adminRequest<{ success: boolean; product: any }>(`/menu/products/${productId}/image`, {
       method: 'DELETE',
     }),
+
+  createCategory: (payload: { name: string; sortOrder?: number }) =>
+    adminRequest<{ success: boolean; category: any }>('/menu/categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateCategory: (id: string, payload: { name?: string; sortOrder?: number; isActive?: boolean }) =>
+    adminRequest<{ success: boolean; category: any }>(`/menu/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCategory: (id: string) =>
+    adminRequest<{ success: boolean; message: string }>(`/menu/categories/${id}`, {
+      method: 'DELETE',
+    }),
+
+  createProduct: (payload: {
+    categoryId: string;
+    name: string;
+    description?: string;
+    isKitchenItem?: boolean;
+    isAvailable?: boolean;
+    variants: Array<{ name: string; price: number; costPrice?: number; isDefault?: boolean }>;
+  }) =>
+    adminRequest<{ success: boolean; product: any }>('/menu/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateProduct: (
+    id: string,
+    payload: {
+      categoryId?: string;
+      name?: string;
+      description?: string | null;
+      isKitchenItem?: boolean;
+      isAvailable?: boolean;
+      isActive?: boolean;
+      variants?: Array<{ id?: string; name: string; price: number; costPrice?: number; isDefault?: boolean }>;
+    }
+  ) =>
+    adminRequest<{ success: boolean; product: any }>(`/menu/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteProduct: (id: string) =>
+    adminRequest<{ success: boolean; message: string }>(`/menu/products/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getTables: () =>
+    adminRequest<{ success: boolean; tables: any[] }>('/tables'),
+
+  createTable: (payload: { name: string; label?: string; capacity?: number; sortOrder?: number }) =>
+    adminRequest<{ success: boolean; table: any }>('/tables', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateTable: (id: string, payload: { name?: string; label?: string; capacity?: number; sortOrder?: number; isActive?: boolean }) =>
+    adminRequest<{ success: boolean; table: any }>(`/tables/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteTable: (id: string) =>
+    adminRequest<{ success: boolean; message: string }>(`/tables/${id}`, {
+      method: 'DELETE',
+    }),
 };
 

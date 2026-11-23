@@ -1,16 +1,57 @@
 import { useState, useEffect } from 'react';
 
-export function useShiftTimer(startTime?: string | null) {
-  const [elapsed, setElapsed] = useState('00h 00m 00s');
+export interface ShiftTimerDetails {
+  elapsed: string;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  isExtended: boolean; // >= 8 hours
+  isStale: boolean;    // >= 16 hours
+}
+
+export function useShiftTimer(startTime?: string | null): string {
+  const details = useShiftTimerDetails(startTime);
+  return details.elapsed;
+}
+
+export function useShiftTimerDetails(startTime?: string | null): ShiftTimerDetails {
+  const [details, setDetails] = useState<ShiftTimerDetails>({
+    elapsed: startTime ? '00h 00m 00s' : '--:--:--',
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+    isExtended: false,
+    isStale: false,
+  });
 
   useEffect(() => {
     if (!startTime) {
-      setElapsed('--:--:--');
+      setDetails({
+        elapsed: '--:--:--',
+        hours: 0,
+        minutes: 0,
+        seconds: 0,
+        isExtended: false,
+        isStale: false,
+      });
       return;
     }
 
     const calculate = () => {
-      const diffMs = Math.max(0, Date.now() - new Date(startTime).getTime());
+      const parsedTime = new Date(startTime).getTime();
+      if (isNaN(parsedTime) || parsedTime <= 0) {
+        setDetails({
+          elapsed: '--:--:--',
+          hours: 0,
+          minutes: 0,
+          seconds: 0,
+          isExtended: false,
+          isStale: false,
+        });
+        return;
+      }
+
+      const diffMs = Math.max(0, Date.now() - parsedTime);
       const hours = Math.floor(diffMs / 3600000);
       const minutes = Math.floor((diffMs % 3600000) / 60000);
       const seconds = Math.floor((diffMs % 60000) / 1000);
@@ -18,7 +59,15 @@ export function useShiftTimer(startTime?: string | null) {
       const h = String(hours).padStart(2, '0');
       const m = String(minutes).padStart(2, '0');
       const s = String(seconds).padStart(2, '0');
-      setElapsed(`${h}h ${m}m ${s}s`);
+
+      setDetails({
+        elapsed: `${h}h ${m}m ${s}s`,
+        hours,
+        minutes,
+        seconds,
+        isExtended: hours >= 8,
+        isStale: hours >= 16,
+      });
     };
 
     calculate();
@@ -26,7 +75,7 @@ export function useShiftTimer(startTime?: string | null) {
     return () => clearInterval(timer);
   }, [startTime]);
 
-  return elapsed;
+  return details;
 }
 
 export function useLiveClock() {
@@ -48,4 +97,3 @@ export function useLiveClock() {
 
   return { time, date };
 }
-

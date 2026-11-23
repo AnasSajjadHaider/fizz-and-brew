@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, Check, X, Camera } from 'lucide-react';
+import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid } from 'lucide-react';
 import { EditProductImageModal } from './EditProductImageModal';
+import { AddCategoryModal } from './AddCategoryModal';
+import { AddProductModal } from './AddProductModal';
+import { EditProductModal } from './EditProductModal';
+import { ManageTablesModal } from './ManageTablesModal';
 
 interface MenuVariant {
   id: string;
@@ -42,6 +46,10 @@ export const MenuTab: React.FC = () => {
   const [activeCategoryId, setActiveCategoryId] = useState<string>('ALL');
   const [error, setError] = useState('');
   const [editingImageProduct, setEditingImageProduct] = useState<any | null>(null);
+  const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
+  const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [isManageTablesOpen, setIsManageTablesOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
   const fetchMenu = async (isManual = false) => {
     if (isManual) setLoading(true);
@@ -142,14 +150,43 @@ export const MenuTab: React.FC = () => {
           />
         </div>
 
-        <button
-          onClick={() => fetchMenu()}
-          disabled={loading}
-          className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-auto"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={() => setIsManageTablesOpen(true)}
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+          >
+            <LayoutGrid size={14} />
+            <span>Tables</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAddCategoryOpen(true)}
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+          >
+            <Layers size={14} />
+            <span>+ Category</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAddProductOpen(true)}
+            className="h-9 px-3 rounded-xl bg-cafe-black text-white hover:opacity-95 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+          >
+            <Plus size={14} />
+            <span>+ Add Product</span>
+          </button>
+
+          <button
+            onClick={() => fetchMenu(true)}
+            disabled={loading}
+            className="h-9 w-9 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer shadow-2xs transition-colors"
+            title="Refresh menu"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </div>
 
       {/* Category Pills Bar */}
@@ -239,28 +276,40 @@ export const MenuTab: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 1-Click Product Level Toggle */}
-                <button
-                  onClick={() => handleToggleProduct(p)}
-                  title={p.isAvailable ? 'Click to mark Out of Stock' : 'Click to make Available'}
-                  className={`h-7 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
-                    p.isAvailable
-                      ? 'bg-green-100 text-green-900 border border-green-300 hover:bg-green-200'
-                      : 'bg-red-600 text-white hover:bg-red-700'
-                  }`}
-                >
-                  {p.isAvailable ? (
-                    <>
-                      <Check size={12} />
-                      <span>Available</span>
-                    </>
-                  ) : (
-                    <>
-                      <X size={12} />
-                      <span>Out of Stock</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {/* Edit Product Button */}
+                  <button
+                    type="button"
+                    onClick={() => setEditingProduct(p)}
+                    title="Edit product, sizes & prices"
+                    className="w-7 h-7 rounded-full border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <Edit3 size={13} />
+                  </button>
+
+                  {/* 1-Click Product Level Toggle */}
+                  <button
+                    onClick={() => handleToggleProduct(p)}
+                    title={p.isAvailable ? 'Click to mark Out of Stock' : 'Click to make Available'}
+                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                      p.isAvailable
+                        ? 'bg-green-100 text-green-900 border border-green-300 hover:bg-green-200'
+                        : 'bg-red-600 text-white hover:bg-red-700'
+                    }`}
+                  >
+                    {p.isAvailable ? (
+                      <>
+                        <Check size={12} />
+                        <span>Available</span>
+                      </>
+                    ) : (
+                      <>
+                        <X size={12} />
+                        <span>Out of Stock</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {/* Variants Sub-grid */}
@@ -324,6 +373,38 @@ export const MenuTab: React.FC = () => {
           }}
         />
       )}
+
+      {/* Add Category Modal */}
+      <AddCategoryModal
+        isOpen={isAddCategoryOpen}
+        onClose={() => setIsAddCategoryOpen(false)}
+        onSuccess={() => fetchMenu(true)}
+      />
+
+      {/* Add Product Modal */}
+      <AddProductModal
+        isOpen={isAddProductOpen}
+        categories={categories}
+        defaultCategoryId={activeCategoryId}
+        onClose={() => setIsAddProductOpen(false)}
+        onSuccess={() => fetchMenu(true)}
+      />
+
+      {/* Edit Product Modal */}
+      {editingProduct && (
+        <EditProductModal
+          product={editingProduct}
+          categories={categories}
+          onClose={() => setEditingProduct(null)}
+          onSuccess={() => fetchMenu(true)}
+        />
+      )}
+
+      {/* Manage Tables Modal */}
+      <ManageTablesModal
+        isOpen={isManageTablesOpen}
+        onClose={() => setIsManageTablesOpen(false)}
+      />
     </div>
   );
 };

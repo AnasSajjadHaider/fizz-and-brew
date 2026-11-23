@@ -11,6 +11,7 @@ export interface CartItem {
   subtotal: number;
   modifiers: { id: string; name: string; extraPrice: number }[];
   notes?: string;
+  imageUrl?: string | null;
 }
 
 interface CartSidebarProps {

@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
 } from 'lucide-react';
-import { useLiveClock, useShiftTimer } from '../hooks/useShiftTimer';
+import { useLiveClock, useShiftTimerDetails } from '../hooks/useShiftTimer';
 
 interface NavbarProps {
   cashierName?: string;
@@ -41,7 +41,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout,
 }) => {
   const { time, date } = useLiveClock();
-  const elapsedShiftTime = useShiftTimer(shiftStatus === 'OPEN' ? shiftStartTime : null);
+  const timerDetails = useShiftTimerDetails(shiftStatus === 'OPEN' ? shiftStartTime : null);
+  const elapsedShiftTime = timerDetails.elapsed;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -157,7 +158,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="text-left leading-tight">
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-cafe-black">{cashierName}</span>
-                <span className="font-mono text-[11px] font-bold text-green-700 bg-green-50 px-1 py-0.2 rounded border border-green-200">
+                <span
+                  className={`font-mono text-[11px] font-bold px-1 py-0.2 rounded border ${
+                    timerDetails.isStale
+                      ? 'text-red-700 bg-red-50 border-red-200'
+                      : timerDetails.isExtended
+                      ? 'text-amber-800 bg-amber-50 border-amber-200'
+                      : 'text-green-700 bg-green-50 border-green-200'
+                  }`}
+                >
                   {elapsedShiftTime}
                 </span>
               </div>
