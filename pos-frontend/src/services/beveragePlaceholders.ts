@@ -228,7 +228,7 @@ export function getCategoryWatermarkKey(categoryName: string): string {
   if (c.includes('coffee') || c.includes('hot')) return 'coffee';
   if (c.includes('tea') || c.includes('chai')) return 'tea';
   if (c.includes('frappe') || c.includes('shake')) return 'frappe';
-  if (c.includes('fizz') || c.includes('mocktail')) return 'fizz';
+  if (c.includes('fizz') || c.includes('mocktail') || c.includes('soda')) return 'fizz';
   if (c.includes('gelato') || c.includes('ice cream') || c.includes('falooda')) return 'icecream';
   return 'generic';
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, Bell, FileText, LogOut, Shield, AlertTriangle, Clock } from 'lucide-react';
+import { Search, FileText, LogOut, Shield, AlertTriangle, Clock } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel } from '../components/pos/OrderReceiptPanel';
@@ -63,7 +63,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [activeShift, setActiveShift] = useState<any>(null);
   const shiftTimer = useShiftTimerDetails(activeShift?.startTime);
-  const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
   // Sync draft cart to sessionStorage so accidental page refreshes do not lose pending items
@@ -107,12 +106,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setActiveShift(shiftData.activeShift);
       if (!shiftData.activeShift || shiftData.activeShift.isStale) {
         setIsShiftOpen(true); // Prompt to open or reconcile stale shift
-      }
-
-      const invData = await api.getInventory();
-      if (invData && invData.ingredients) {
-        const lowCount = invData.ingredients.filter((i: any) => i.isLowStock).length;
-        setLowStockCount(lowCount);
       }
 
       try {
@@ -520,23 +513,6 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               <span>Report</span>
             </button>
 
-            {/* Notification Bell (Low Stock Alerts) */}
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenAdmin) onOpenAdmin();
-              }}
-              title={lowStockCount > 0 ? `${lowStockCount} ingredients low on stock` : 'Stock is healthy'}
-              className="relative w-9 h-9 rounded-full bg-white border border-cafe-border hover:bg-zinc-50 flex items-center justify-center text-zinc-700 cursor-pointer shadow-2xs transition-colors"
-            >
-              <Bell size={16} />
-              {lowStockCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center">
-                  {lowStockCount}
-                </span>
-              )}
-            </button>
-
             {/* Admin Console Pill (Super Admin only) */}
             {userRole === 'SUPER_ADMIN' && onOpenAdmin && (
               <button
@@ -549,19 +525,20 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               </button>
             )}
 
-            {/* Cashier Profile Avatar Pill */}
-            <div className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-white border border-cafe-border shadow-2xs">
-              <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-800 font-extrabold text-xs flex items-center justify-center overflow-hidden">
-                {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'C'}
+            {/* Cashier / Admin Profile Badge */}
+            <div
+              className="h-9 px-3 rounded-full bg-white border border-cafe-border shadow-2xs flex items-center gap-2"
+              title={`${activeShift?.cashierName || 'Cashier'} — ${activeShift ? 'Register Open' : 'Register Closed'}`}
+            >
+              <div className="w-6 h-6 rounded-full bg-cafe-black text-cafe-bg font-black text-[11px] flex items-center justify-center shrink-0">
+                {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'A'}
               </div>
-              <div className="text-left hidden lg:block leading-none">
-                <span className="block text-xs font-bold text-cafe-black">
-                  {activeShift?.cashierName || 'Counter Cashier'}
-                </span>
-                <span className="text-[10px] font-semibold text-zinc-400">
-                  {activeShift ? 'Register Open' : 'Register Closed'}
-                </span>
-              </div>
+              <span className="text-xs font-bold text-cafe-black hidden sm:inline">
+                {activeShift?.cashierName || (userRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Cashier')}
+              </span>
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${activeShift ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]' : 'bg-zinc-300'}`}
+              />
             </div>
 
             {/* Logout button */}
