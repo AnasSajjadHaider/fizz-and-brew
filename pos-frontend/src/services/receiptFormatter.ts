@@ -112,7 +112,8 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   out += center('FIZZ & BREW');
   out += center('THE SPOT FOR CHILL');
   out += center('Specialty Coffee, Fizz & Eatery');
-  out += center('Islamabad, Pakistan');
+  out += center('Shop 1, SB 9, Block 2');
+  out += center('Gulshan-e-Iqbal, Karachi');
   out += divider('=');
 
   // Header meta: strictly fit within lineWidth
@@ -143,14 +144,8 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
     out += `Cashier: ${data.cashierName.slice(0, lineWidth - 9)}\n`;
   }
 
-  if (data.customerName || data.customerPhone) {
-    const cust = `${data.customerName || ''}${data.customerPhone ? ` (${data.customerPhone})` : ''}`.trim();
-    if (cust.length + 10 <= lineWidth) {
-      out += `Customer: ${cust}\n`;
-    } else {
-      out += `Customer: ${data.customerName || ''}\n`;
-      if (data.customerPhone) out += `Phone: ${data.customerPhone}\n`;
-    }
+  if (data.customerName) {
+    out += `Customer: ${data.customerName.slice(0, lineWidth - 10)}\n`;
   }
   out += divider('-');
 
@@ -252,7 +247,11 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
 
   out += divider('=');
   out += center('Thank you for chilling with us!');
-  out += center('Follow us @fizzandbrew');
+  out += center('Follow @COFFEEWITHFIZZ');
+  out += divider('-');
+  out += center('Software by SystemsTen');
+  out += center('+92 328 2790838');
+  out += divider('=');
   return out;
 }
 

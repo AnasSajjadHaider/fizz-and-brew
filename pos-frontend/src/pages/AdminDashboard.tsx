@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from '../components/Navbar';
 import { OverviewTab } from '../components/admin/OverviewTab';
+import { OrdersTab } from '../components/admin/OrdersTab';
 import { StaffTab } from '../components/admin/StaffTab';
 import { InventoryTab } from '../components/admin/InventoryTab';
 import { MenuTab } from '../components/admin/MenuTab';
@@ -8,6 +9,7 @@ import { ShiftsTab } from '../components/admin/ShiftsTab';
 import { api } from '../services/api';
 import {
   LayoutDashboard,
+  ReceiptText,
   Users,
   Layers,
   ShoppingBag,
@@ -27,7 +29,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabType = 'overview' | 'staff' | 'inventory' | 'menu' | 'shifts';
+type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'menu' | 'shifts';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
@@ -38,7 +40,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getInitialTab = (): TabType => {
     const hash = window.location.hash;
     const match = hash.match(/tab=([a-z]+)/);
-    const validTabs: TabType[] = ['overview', 'staff', 'inventory', 'menu', 'shifts'];
+    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'menu', 'shifts'];
     if (match && validTabs.includes(match[1] as TabType)) {
       return match[1] as TabType;
     }
@@ -94,12 +96,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       } else if (e.key === '1') {
         selectTab('overview');
       } else if (e.key === '2') {
-        selectTab('staff');
+        selectTab('orders');
       } else if (e.key === '3') {
-        selectTab('inventory');
+        selectTab('staff');
       } else if (e.key === '4') {
-        selectTab('menu');
+        selectTab('inventory');
       } else if (e.key === '5') {
+        selectTab('menu');
+      } else if (e.key === '6') {
         selectTab('shifts');
       }
     };
@@ -133,10 +137,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode; shortcut: string }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={15} />, shortcut: '1' },
-    { id: 'staff', label: 'Staff Roster', icon: <Users size={15} />, shortcut: '2' },
-    { id: 'inventory', label: 'Live Stock', icon: <Layers size={15} />, shortcut: '3' },
-    { id: 'menu', label: 'Catalog & Out of Stock', icon: <ShoppingBag size={15} />, shortcut: '4' },
-    { id: 'shifts', label: 'Shift Accounting', icon: <Clock size={15} />, shortcut: '5' },
+    { id: 'orders', label: 'Orders', icon: <ReceiptText size={15} />, shortcut: '2' },
+    { id: 'staff', label: 'Staff Roster', icon: <Users size={15} />, shortcut: '3' },
+    { id: 'inventory', label: 'Live Stock', icon: <Layers size={15} />, shortcut: '4' },
+    { id: 'menu', label: 'Catalog & Out of Stock', icon: <ShoppingBag size={15} />, shortcut: '5' },
+    { id: 'shifts', label: 'Shift Accounting', icon: <Clock size={15} />, shortcut: '6' },
   ];
 
   return (
@@ -196,6 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Main Tab Content Area */}
       <main className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-7xl w-full mx-auto">
         {activeTab === 'overview' && <OverviewTab onSelectTab={selectTab} />}
+        {activeTab === 'orders' && <OrdersTab />}
         {activeTab === 'staff' && <StaffTab currentUserId={currentUser.userId} />}
         {activeTab === 'inventory' && <InventoryTab />}
         {activeTab === 'menu' && <MenuTab />}

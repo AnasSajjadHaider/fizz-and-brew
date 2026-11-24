@@ -241,7 +241,8 @@ export class EscPosGenerator {
     out += this.BOLD_OFF;
     out += 'THE SPOT FOR CHILL\n';
     out += 'Specialty Coffee, Fizz & Eatery\n';
-    out += 'Islamabad, Pakistan\n';
+    out += 'Shop 1, SB 9, Block 2\n';
+    out += 'Gulshan-e-Iqbal, Karachi\n';
     out += this.divider('=', width);
 
     out += this.ALIGN_LEFT;
@@ -268,14 +269,8 @@ export class EscPosGenerator {
     }
 
     out += `Cashier: ${(order.cashierName || 'Cashier').slice(0, lineWidth - 9)}\n`;
-    if (order.customerName || order.customerPhone) {
-      const cust = `${order.customerName || ''}${order.customerPhone ? ` (${order.customerPhone})` : ''}`.trim();
-      if (cust.length + 10 <= lineWidth) {
-        out += `Customer: ${cust}\n`;
-      } else {
-        out += `Customer: ${order.customerName || ''}\n`;
-        if (order.customerPhone) out += `Phone: ${order.customerPhone}\n`;
-      }
+    if (order.customerName) {
+      out += `Customer: ${order.customerName.slice(0, lineWidth - 10)}\n`;
     }
     out += this.divider('-', width);
 
@@ -368,7 +363,11 @@ export class EscPosGenerator {
     out += this.divider('=', width);
     out += this.ALIGN_CENTER;
     out += 'Thank you for chilling with us!\n';
-    out += 'Follow us @fizzandbrew\n';
+    out += 'Follow @COFFEEWITHFIZZ\n';
+    out += this.divider('-', width);
+    out += 'Software by SystemsTen\n';
+    out += '+92 328 2790838\n';
+    out += this.divider('=', width);
     out += this.FEED_3;
     out += this.CUT;
 
@@ -389,7 +388,8 @@ export class EscPosGenerator {
     out += center('FIZZ & BREW');
     out += center('THE SPOT FOR CHILL');
     out += center('Specialty Coffee, Fizz & Eatery');
-    out += center('Islamabad, Pakistan');
+    out += center('Shop 1, SB 9, Block 2');
+    out += center('Gulshan-e-Iqbal, Karachi');
     out += this.divider('=', width);
 
     const tokenStr = `#${order.dailyTokenNumber}`;
@@ -415,14 +415,8 @@ export class EscPosGenerator {
     }
 
     out += `Cashier: ${(order.cashierName || 'Cashier').slice(0, lineWidth - 9)}\n`;
-    if (order.customerName || order.customerPhone) {
-      const cust = `${order.customerName || ''}${order.customerPhone ? ` (${order.customerPhone})` : ''}`.trim();
-      if (cust.length + 10 <= lineWidth) {
-        out += `Customer: ${cust}\n`;
-      } else {
-        out += `Customer: ${order.customerName || ''}\n`;
-        if (order.customerPhone) out += `Phone: ${order.customerPhone}\n`;
-      }
+    if (order.customerName) {
+      out += `Customer: ${order.customerName.slice(0, lineWidth - 10)}\n`;
     }
     out += this.divider('-', width);
 
@@ -508,7 +502,11 @@ export class EscPosGenerator {
 
     out += this.divider('=', width);
     out += center('Thank you for chilling with us!');
-    out += center('Follow us @fizzandbrew');
+    out += center('Follow @COFFEEWITHFIZZ');
+    out += this.divider('-', width);
+    out += center('Software by SystemsTen');
+    out += center('+92 328 2790838');
+    out += this.divider('=', width);
     return out;
   }
 }

@@ -43,6 +43,7 @@ import {
   punchOrder,
   collectPayment,
   cancelOrder,
+  getOrders,
   getActiveOrders,
   getOrderKOTPrint,
   getOrderReceiptPrint,
@@ -96,6 +97,7 @@ router.delete('/tables/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), d
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);
+router.get('/orders', requireAuth, getOrders);
 router.get('/orders/active', requireAuth, getActiveOrders);
 router.get('/orders/:id/escpos/kot', requireAuth, getOrderKOTPrint);
 router.get('/orders/:id/escpos/receipt', requireAuth, getOrderReceiptPrint);

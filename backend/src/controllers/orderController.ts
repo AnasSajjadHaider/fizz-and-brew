@@ -35,7 +35,15 @@ export async function createOrder(req: Request, res: Response) {
     where: { createdAt: { gte: todayStart } },
   });
   const dailyTokenNumber = todayOrdersCount + 1;
-  const invoiceNumber = `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+
+  // Compact sequential invoice number: FB-1001, FB-1002, ...
+  const totalOrdersCount = await prisma.order.count();
+  const seq = 1000 + totalOrdersCount + 1;
+  let invoiceNumber = `FB-${seq}`;
+  const existingInv = await prisma.order.findUnique({ where: { invoiceNumber }, select: { id: true } });
+  if (existingInv) {
+    invoiceNumber = `FB-${seq}-${String(Date.now()).slice(-3)}`;
+  }
 
   // Handle optional customer registration/lookup
   let customerId = undefined;
@@ -309,6 +317,103 @@ export async function cancelOrder(req: Request, res: Response) {
   });
 
   return res.json({ success: true, order: updated });
+}
+
+export async function getOrders(req: Request, res: Response) {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 25));
+  const skip = (page - 1) * limit;
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : 'ALL';
+  const dateFilter = typeof req.query.date === 'string' ? req.query.date : 'all';
+
+  const where: any = {};
+
+  if (status !== 'ALL' && ['DRAFT', 'PUNCHED', 'PAID', 'CANCELLED'].includes(status)) {
+    where.status = status;
+  }
+
+  if (dateFilter === 'today') {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    where.createdAt = { gte: todayStart };
+  }
+
+  if (search) {
+    const numericToken = Number(search.replace('#', ''));
+    const orConditions: any[] = [
+      { invoiceNumber: { contains: search, mode: 'insensitive' } },
+      { customerName: { contains: search, mode: 'insensitive' } },
+      { customerPhone: { contains: search, mode: 'insensitive' } },
+      { tableNumber: { contains: search, mode: 'insensitive' } },
+    ];
+    if (!Number.isNaN(numericToken) && Number.isInteger(numericToken) && numericToken > 0) {
+      orConditions.push({ dailyTokenNumber: numericToken });
+    }
+    where.OR = orConditions;
+  }
+
+  const [orders, total] = await Promise.all([
+    prisma.order.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+      select: {
+        id: true,
+        invoiceNumber: true,
+        dailyTokenNumber: true,
+        orderType: true,
+        tableNumber: true,
+        status: true,
+        paymentMethod: true,
+        customerName: true,
+        customerPhone: true,
+        subtotal: true,
+        discountAmount: true,
+        grandTotal: true,
+        amountPaidCash: true,
+        amountPaidCard: true,
+        amountPaidDigital: true,
+        cashTendered: true,
+        changeDue: true,
+        createdAt: true,
+        cashier: { select: { name: true } },
+        createdByUser: { select: { name: true } },
+        items: {
+          select: {
+            id: true,
+            quantity: true,
+            unitPrice: true,
+            subtotal: true,
+            notes: true,
+            productVariant: {
+              select: {
+                name: true,
+                product: { select: { name: true } },
+              },
+            },
+            modifiers: {
+              select: {
+                modifier: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.order.count({ where }),
+  ]);
+
+  return res.json({
+    orders,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  });
 }
 
 export async function getActiveOrders(req: Request, res: Response) {

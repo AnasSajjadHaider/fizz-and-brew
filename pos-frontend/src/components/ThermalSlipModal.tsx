@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Printer, Check, X } from 'lucide-react';
 import { printService, PaperWidth } from '../services/printService';
+import { formatReceiptText, formatKotText } from '../services/receiptFormatter';
 import { api } from '../services/api';
 
 interface ThermalSlipModalProps {
   isOpen: boolean;
   orderId?: string;
   initialText?: string;
+  receiptData?: any;
   type: 'RECEIPT' | 'KOT';
   onClose: () => void;
   onPrinted?: () => void;
@@ -16,6 +18,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   isOpen,
   orderId,
   initialText = '',
+  receiptData,
   type,
   onClose,
   onPrinted,
@@ -28,7 +31,21 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       return 80;
     }
   });
-  const [slipText, setSlipText] = useState<string>(initialText);
+  const [slipText, setSlipText] = useState<string>(() => {
+    if (receiptData) {
+      const saved = (() => {
+        try {
+          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
+        } catch {
+          return 80;
+        }
+      })();
+      return type === 'KOT'
+        ? formatKotText(receiptData, saved as PaperWidth)
+        : formatReceiptText(receiptData, saved as PaperWidth);
+    }
+    return initialText;
+  });
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printedSuccess, setPrintedSuccess] = useState<boolean>(false);
 
@@ -39,19 +56,48 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     } catch (e) {
       // ignore
     }
+
+    // Zero-flicker instant synchronous formatting
+    if (receiptData) {
+      const updated =
+        type === 'KOT'
+          ? formatKotText(receiptData, newWidth)
+          : formatReceiptText(receiptData, newWidth);
+      setSlipText(updated);
+    } else if (orderId) {
+      const fetchSlip = async () => {
+        try {
+          const res =
+            type === 'KOT'
+              ? await api.getOrderKOTPrint(orderId, newWidth)
+              : await api.getOrderReceiptPrint(orderId, newWidth);
+          setSlipText(res.text);
+        } catch (err) {
+          console.error('Failed to load slip text:', err);
+        }
+      };
+      fetchSlip();
+    }
   };
 
-  // Keep slipText in sync immediately when initialText is provided
-  useEffect(() => {
-    if (initialText) {
-      setSlipText(initialText);
-    }
-  }, [initialText]);
-
-  // Fetch updated slip text when paper width or orderId changes
+  // Keep slipText in sync when modal opens or receiptData changes
   useEffect(() => {
     if (!isOpen) {
       setPrintedSuccess(false);
+      return;
+    }
+
+    if (receiptData) {
+      const updated =
+        type === 'KOT'
+          ? formatKotText(receiptData, width)
+          : formatReceiptText(receiptData, width);
+      setSlipText(updated);
+      return;
+    }
+
+    if (initialText) {
+      setSlipText(initialText);
       return;
     }
 
@@ -71,7 +117,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       };
       fetchSlip();
     }
-  }, [isOpen, orderId, width, type]);
+  }, [isOpen, orderId, width, type, receiptData, initialText]);
 
   // Handle single-click print
   const handlePrint = async () => {
@@ -164,8 +210,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
         {/* Thermal Slip Body - Authentic Paper Style */}
         <div className="p-4 overflow-y-auto flex-1 flex justify-center bg-zinc-200/60">
           <div
-            className={`bg-white text-black p-4 font-mono text-[10.5px] leading-tight tracking-tight shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-auto select-text shrink-0 ${
-              width === 58 ? 'w-[300px]' : 'w-[390px]'
+            className={`bg-white text-black p-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 transition-all duration-150 ${
+              width === 58 ? 'w-[290px]' : 'w-[380px]'
             }`}
           >
             {/* Dashed paper cut indicator */}

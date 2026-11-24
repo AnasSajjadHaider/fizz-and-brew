@@ -10,6 +10,7 @@ import { AdminPasswordModal } from '../components/AdminPasswordModal';
 import { ThermalSlipModal } from '../components/ThermalSlipModal';
 import { CartItem } from '../components/CartSidebar';
 import { formatReceiptText, formatKotText } from '../services/receiptFormatter';
+import type { PaperWidth } from '../services/printService';
 import { api } from '../services/api';
 import { displaySync } from '../services/displayChannel';
 import { useKeyboardNav } from '../hooks/useKeyboardNav';
@@ -89,6 +90,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     orderId?: string;
     type: 'RECEIPT' | 'KOT';
     initialText?: string;
+    receiptData?: any;
   }>({ isOpen: false, type: 'RECEIPT' });
 
   const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || isLogoutConfirmOpen || slipModal.isOpen;
@@ -221,33 +223,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   // Punch KOT (Kitchen / Barista ticket)
   const handlePunchKOT = async () => {
     if (cartItems.length === 0) return;
-
-    const instantKot = formatKotText({
-      orderType,
-      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-      cashierName: activeShift?.cashierName || 'Cashier',
-      items: cartItems.map((i) => ({
-        name: i.productName,
-        variantName: i.variantName,
-        quantity: i.quantity,
-        unitPrice: i.unitPrice,
-        subtotal: i.subtotal,
-        modifiers: i.modifiers.map((m) => m.name),
-        notes: i.notes,
-      })),
-      subtotal,
-      discountAmount: discount,
-      grandTotal,
-    });
-
     const currentCart = [...cartItems];
-    setCartItems([]);
-
-    setSlipModal({
-      isOpen: true,
-      type: 'KOT',
-      initialText: instantKot,
-    });
 
     try {
       const res = await api.createOrder({
@@ -263,12 +239,49 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       });
 
       await api.punchOrder(res.order.id);
-      setSlipModal((prev) => ({
-        ...prev,
+
+      setCartItems([]);
+      sessionStorage.removeItem('fb_active_cart');
+
+      const savedWidth = (() => {
+        try {
+          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
+        } catch {
+          return 80;
+        }
+      })() as PaperWidth;
+
+      const kotData = {
+        tokenNumber: res.order.dailyTokenNumber,
+        orderType,
+        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+        cashierName: activeShift?.cashierName || 'Cashier',
+        items: currentCart.map((i) => ({
+          name: i.productName,
+          variantName: i.variantName,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          subtotal: i.subtotal,
+          modifiers: i.modifiers.map((m) => m.name),
+          notes: i.notes,
+        })),
+        subtotal,
+        discountAmount: discount,
+        grandTotal,
+      };
+
+      const officialKot = formatKotText(kotData, savedWidth);
+
+      setSlipModal({
+        isOpen: true,
+        type: 'KOT',
         orderId: res.order.id,
-      }));
+        initialText: officialKot,
+        receiptData: kotData,
+      });
     } catch (err: any) {
       console.error('KOT punch error:', err);
+      alert('KOT Punch Error: ' + (err.message || 'Failed to punch order.'));
     }
   };
 
@@ -281,41 +294,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   ) => {
     const changeDue = tendered > cashAmount ? tendered - cashAmount : 0;
     const currentCart = [...cartItems];
+    if (currentCart.length === 0) return;
 
-    // 0ms Subsecond Instant Preview
-    const instantReceipt = formatReceiptText({
-      orderType,
-      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-      customerName: customerName || undefined,
-      customerPhone: customerPhone || undefined,
-      cashierName: activeShift?.cashierName || 'Cashier',
-      items: currentCart.map((i) => ({
-        name: i.productName,
-        variantName: i.variantName,
-        quantity: i.quantity,
-        unitPrice: i.unitPrice,
-        subtotal: i.subtotal,
-        modifiers: i.modifiers.map((m) => m.name),
-        notes: i.notes,
-      })),
-      subtotal,
-      discountAmount: discount,
-      grandTotal,
-      paymentMethod,
-      amountPaidCash: cashAmount,
-      amountPaidCard: cardAmount,
-      cashTendered: tendered,
-      changeDue,
-    });
-
-    // Subsecond trigger (<10ms): Close tender and show thermal slip instantly!
     setIsTenderOpen(false);
-    setCartItems([]);
-    setSlipModal({
-      isOpen: true,
-      type: 'RECEIPT',
-      initialText: instantReceipt,
-    });
 
     try {
       const res = await api.createOrder({
@@ -338,7 +319,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      const updatedReceipt = formatReceiptText({
+      // Clear active cart once paid
+      setCartItems([]);
+      sessionStorage.removeItem('fb_active_cart');
+
+      const savedWidth = (() => {
+        try {
+          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
+        } catch {
+          return 80;
+        }
+      })() as PaperWidth;
+
+      const receiptInput = {
         invoiceNumber: paidRes.order.invoiceNumber,
         dailyTokenNumber: paidRes.order.dailyTokenNumber,
         orderType,
@@ -363,13 +356,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         amountPaidCard: cardAmount,
         cashTendered: tendered,
         changeDue,
-      });
+      };
 
-      setSlipModal((prev) => ({
-        ...prev,
+      const officialReceipt = formatReceiptText(receiptInput, savedWidth);
+
+      setSlipModal({
+        isOpen: true,
+        type: 'RECEIPT',
         orderId: res.order.id,
-        initialText: updatedReceipt,
-      }));
+        initialText: officialReceipt,
+        receiptData: receiptInput,
+      });
 
       displaySync.send({
         type: 'ORDER_PAID',
@@ -382,6 +379,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setActiveShift(updatedShift.activeShift);
     } catch (err: any) {
       console.error('Payment collection error:', err);
+      alert('Order Error: ' + (err.message || 'Please check if shift register is open before placing orders.'));
     }
   };
 
@@ -819,6 +817,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         orderId={slipModal.orderId}
         type={slipModal.type}
         initialText={slipModal.initialText}
+        receiptData={slipModal.receiptData}
         onClose={() => setSlipModal({ isOpen: false, type: 'RECEIPT' })}
       />
     </div>

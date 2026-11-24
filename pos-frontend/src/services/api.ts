@@ -114,6 +114,20 @@ export const api = {
 
   getActiveOrders: () => request<{ orders: any[] }>('/orders/active'),
 
+  getOrders: (params?: { page?: number; limit?: number; search?: string; status?: string; date?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.search) qs.set('search', params.search);
+    if (params?.status) qs.set('status', params.status);
+    if (params?.date) qs.set('date', params.date);
+    const query = qs.toString();
+    return request<{
+      orders: any[];
+      pagination: { total: number; page: number; limit: number; totalPages: number };
+    }>(`/orders${query ? `?${query}` : ''}`);
+  },
+
   getOrderKOTPrint: (id: string, width: 80 | 58 = 80) =>
     request<{ success: boolean; width: number; text: string; escposBase64: string; printData: any }>(
       `/orders/${id}/escpos/kot?width=${width}`
