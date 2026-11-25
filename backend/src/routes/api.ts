@@ -37,6 +37,22 @@ import {
   updateTable,
   deleteTable,
 } from '../controllers/tableController.js';
+import {
+  getPromotions,
+  createPromotion,
+  updatePromotion,
+  deletePromotion,
+} from '../controllers/promotionController.js';
+import {
+  getLoyaltyConfig,
+  updateLoyaltyConfig,
+  getCustomers,
+  lookupCustomerByPhone,
+} from '../controllers/loyaltyController.js';
+import {
+  getTaxConfig,
+  updateTaxConfig,
+} from '../controllers/taxController.js';
 import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
@@ -94,6 +110,22 @@ router.get('/tables', requireAuth, getTables);
 router.post('/tables', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createTable);
 router.put('/tables/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateTable);
 router.delete('/tables/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteTable);
+
+// --- Coupons / Promotions Management ---
+router.get('/promotions', requireAuth, getPromotions);
+router.post('/promotions', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createPromotion);
+router.put('/promotions/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updatePromotion);
+router.delete('/promotions/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deletePromotion);
+
+// --- Customer Loyalty & Lookup Routes ---
+router.get('/loyalty/config', requireAuth, getLoyaltyConfig);
+router.put('/loyalty/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateLoyaltyConfig);
+router.get('/customers', requireAuth, getCustomers);
+router.get('/customers/lookup', requireAuth, lookupCustomerByPhone);
+
+// --- Tax Settings Routes ---
+router.get('/tax/config', requireAuth, getTaxConfig);
+router.put('/tax/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateTaxConfig);
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);

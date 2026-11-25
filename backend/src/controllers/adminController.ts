@@ -92,6 +92,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
       },
       select: {
         grandTotal: true,
+        taxAmount: true,
         amountPaidCash: true,
         amountPaidCard: true,
       },
@@ -121,6 +122,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
   ]);
 
   const totalRevenue = todayOrders.reduce((sum, o) => sum + Number(o.grandTotal), 0);
+  const todayTaxCollected = todayOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
   const totalCash = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCash), 0);
   const totalCard = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0);
 
@@ -152,6 +154,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
 
   const summary = {
     totalRevenue,
+    todayTaxCollected: Math.round(todayTaxCollected * 100) / 100,
     totalCash,
     totalCard,
     todayOrdersCount: todayOrders.length,

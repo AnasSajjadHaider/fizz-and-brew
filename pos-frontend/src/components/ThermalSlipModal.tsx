@@ -10,6 +10,7 @@ interface ThermalSlipModalProps {
   initialText?: string;
   receiptData?: any;
   type: 'RECEIPT' | 'KOT';
+  includeKot?: boolean;
   onClose: () => void;
   onPrinted?: () => void;
 }
@@ -20,65 +21,30 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   initialText = '',
   receiptData,
   type,
+  includeKot = false,
   onClose,
   onPrinted,
 }) => {
-  const [width, setWidth] = useState<PaperWidth>(() => {
-    try {
-      const saved = localStorage.getItem('fizz_receipt_paper_width');
-      return saved === '58' ? 58 : 80;
-    } catch {
-      return 80;
-    }
-  });
+  const width: PaperWidth = 80;
+
+  const getReceiptSection = (data: any): string => formatReceiptText(data, width);
+  const getKotSection = (data: any): string =>
+    formatKotText({ ...data, tokenNumber: data.tokenNumber ?? data.dailyTokenNumber }, width);
+
   const [slipText, setSlipText] = useState<string>(() => {
     if (receiptData) {
-      const saved = (() => {
-        try {
-          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
-        } catch {
-          return 80;
-        }
-      })();
-      return type === 'KOT'
-        ? formatKotText(receiptData, saved as PaperWidth)
-        : formatReceiptText(receiptData, saved as PaperWidth);
+      return type === 'KOT' ? getKotSection(receiptData) : getReceiptSection(receiptData);
     }
     return initialText;
   });
+  const [kotText, setKotText] = useState<string>(() => {
+    if (receiptData && type === 'RECEIPT' && includeKot) {
+      return getKotSection(receiptData);
+    }
+    return '';
+  });
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printedSuccess, setPrintedSuccess] = useState<boolean>(false);
-
-  const handleWidthChange = (newWidth: PaperWidth) => {
-    setWidth(newWidth);
-    try {
-      localStorage.setItem('fizz_receipt_paper_width', String(newWidth));
-    } catch (e) {
-      // ignore
-    }
-
-    // Zero-flicker instant synchronous formatting
-    if (receiptData) {
-      const updated =
-        type === 'KOT'
-          ? formatKotText(receiptData, newWidth)
-          : formatReceiptText(receiptData, newWidth);
-      setSlipText(updated);
-    } else if (orderId) {
-      const fetchSlip = async () => {
-        try {
-          const res =
-            type === 'KOT'
-              ? await api.getOrderKOTPrint(orderId, newWidth)
-              : await api.getOrderReceiptPrint(orderId, newWidth);
-          setSlipText(res.text);
-        } catch (err) {
-          console.error('Failed to load slip text:', err);
-        }
-      };
-      fetchSlip();
-    }
-  };
 
   // Keep slipText in sync when modal opens or receiptData changes
   useEffect(() => {
@@ -88,16 +54,19 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     }
 
     if (receiptData) {
-      const updated =
-        type === 'KOT'
-          ? formatKotText(receiptData, width)
-          : formatReceiptText(receiptData, width);
-      setSlipText(updated);
+      if (type === 'KOT') {
+        setSlipText(getKotSection(receiptData));
+        setKotText('');
+      } else {
+        setSlipText(getReceiptSection(receiptData));
+        setKotText(includeKot ? getKotSection(receiptData) : '');
+      }
       return;
     }
 
     if (initialText) {
       setSlipText(initialText);
+      setKotText('');
       return;
     }
 
@@ -107,9 +76,16 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           if (type === 'KOT') {
             const res = await api.getOrderKOTPrint(orderId, width);
             setSlipText(res.text);
+            setKotText('');
           } else {
             const res = await api.getOrderReceiptPrint(orderId, width);
             setSlipText(res.text);
+            if (includeKot) {
+              const kotRes = await api.getOrderKOTPrint(orderId, width);
+              setKotText(kotRes.text);
+            } else {
+              setKotText('');
+            }
           }
         } catch (err) {
           console.error('Failed to load slip text:', err);
@@ -117,7 +93,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       };
       fetchSlip();
     }
-  }, [isOpen, orderId, width, type, receiptData, initialText]);
+  }, [isOpen, orderId, type, includeKot, receiptData, initialText]);
 
   // Handle single-click print
   const handlePrint = async () => {
@@ -127,6 +103,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
       if (orderId) {
         if (type === 'KOT') {
           await printService.printKOT(orderId, width);
+        } else if (includeKot) {
+          await printService.printReceiptWithKOT(orderId, width);
         } else {
           await printService.printReceipt(orderId, width);
         }
@@ -176,28 +154,6 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Paper Width Toggle */}
-            <div className="flex items-center rounded border border-cafe-border bg-cafe-bg p-0.5 text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => handleWidthChange(80)}
-                className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
-                  width === 80 ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
-                }`}
-              >
-                80mm
-              </button>
-              <button
-                type="button"
-                onClick={() => handleWidthChange(58)}
-                className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
-                  width === 58 ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
-                }`}
-              >
-                58mm
-              </button>
-            </div>
-
             <button
               onClick={onClose}
               className="w-7 h-7 rounded flex items-center justify-center hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black cursor-pointer"
@@ -207,19 +163,33 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           </div>
         </div>
 
-        {/* Thermal Slip Body - Authentic Paper Style */}
+        {/* Thermal Slip Body - Authentic 80mm Paper Style */}
         <div className="p-4 overflow-y-auto flex-1 flex justify-center bg-zinc-200/60">
-          <div
-            className={`bg-white text-black p-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 transition-all duration-150 ${
-              width === 58 ? 'w-[290px]' : 'w-[380px]'
-            }`}
-          >
+          <div className="bg-white text-black p-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 w-[380px]">
             {/* Dashed paper cut indicator */}
             <div className="border-b border-dashed border-zinc-400 pb-2 mb-2 text-center text-[10px] text-zinc-400">
               - - - - - THERMAL SLIP - - - - -
             </div>
 
+            <img
+              src="/logo.png"
+              alt="Fizz & Brew"
+              className="h-12 w-auto mx-auto mb-1.5 object-contain grayscale contrast-150"
+            />
             {slipText || 'Loading slip layout...'}
+
+            {kotText && (
+              <>
+                <div className="border-t border-dashed border-zinc-400 my-3 pt-3">
+                  <img
+                    src="/logo.png"
+                    alt="Fizz & Brew"
+                    className="h-11 w-auto mx-auto mb-1.5 object-contain grayscale contrast-150"
+                  />
+                  {kotText}
+                </div>
+              </>
+            )}
 
             <div className="border-t border-dashed border-zinc-400 pt-2 mt-2 text-center text-[10px] text-zinc-400">
               - - - - - - - END - - - - - - -
@@ -240,8 +210,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           <button
             type="button"
             onClick={handlePrint}
-            disabled={isPrinting}
-            className={`flex-1 h-10 px-4 rounded text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            disabled={isPrinting || !orderId}
+            className={`flex-1 h-10 px-4 rounded text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
               printedSuccess
                 ? 'bg-green-600 text-white'
                 : 'bg-cafe-black text-cafe-bg hover:opacity-90 active:scale-[0.99]'

@@ -65,9 +65,44 @@ export const printService = {
   },
 
   /**
+   * Print Customer Receipt AND Barista KOT together in one action
+   */
+  async printReceiptWithKOT(orderId: string, width: PaperWidth = 80): Promise<{ success: boolean; message: string }> {
+    try {
+      const [receiptData, kotData] = await Promise.all([
+        api.getOrderReceiptPrint(orderId, width),
+        api.getOrderKOTPrint(orderId, width),
+      ]);
+
+      if (window.electronAPI) {
+        const resReceipt = await window.electronAPI.printSilent({ data: receiptData.escposBase64 });
+        const resKot = await window.electronAPI.printSilent({ data: kotData.escposBase64 });
+        if (resReceipt.success && resKot.success) {
+          return {
+            success: true,
+            message: `Receipt ${receiptData.printData.invoiceNumber} & KOT #${kotData.printData.dailyTokenNumber} printed.`,
+          };
+        }
+      }
+
+      const combinedSections = [receiptData.text, kotData.text];
+      this.printViaIframe(combinedSections, width);
+      return {
+        success: true,
+        message: `Receipt ${receiptData.printData.invoiceNumber} & KOT #${kotData.printData.dailyTokenNumber} sent to printer.`,
+      };
+    } catch (err: any) {
+      console.error('Combined Print Error:', err);
+      return { success: false, message: err.message || 'Combined print failed' };
+    }
+  },
+
+  /**
    * Helper to print pure monospace thermal receipt text inside a hidden sandbox iframe
    */
-  printViaIframe(text: string, width: PaperWidth) {
+  printViaIframe(textOrSections: string | string[], width: PaperWidth = 80) {
+    const sections = Array.isArray(textOrSections) ? textOrSections : [textOrSections];
+    const logoUrl = `${window.location.origin}/logo.png`;
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -115,6 +150,17 @@ export const printService = {
               padding: 1mm 1.5mm;
               margin: 0 auto;
             }
+            .slip-logo {
+              display: block;
+              height: 44px;
+              width: auto;
+              margin: 0 auto 4px;
+              filter: grayscale(1) contrast(1.4);
+            }
+            .slip-divider {
+              border-top: 1px dashed #666;
+              margin: 8px 0;
+            }
             pre {
               margin: 0;
               white-space: pre;
@@ -148,7 +194,18 @@ export const printService = {
                 max-width: ${printableMm} !important;
                 padding: 0.5mm 1mm !important;
               }
-              pre {
+              .slip-logo {
+              display: block;
+              height: 44px;
+              width: auto;
+              margin: 0 auto 4px;
+              filter: grayscale(1) contrast(1.4);
+            }
+            .slip-divider {
+              border-top: 1px dashed #666;
+              margin: 8px 0;
+            }
+            pre {
                 overflow: visible !important;
                 width: 100% !important;
                 white-space: pre !important;
@@ -157,7 +214,12 @@ export const printService = {
           </style>
         </head>
         <body>
-          <pre>${escapeHtml(text)}</pre>
+          ${sections
+            .map(
+              (sec, idx) =>
+                `${idx > 0 ? '<div class="slip-divider"></div>' : ''}<img src="${logoUrl}" class="slip-logo" alt="Fizz & Brew" /><pre>${escapeHtml(sec)}</pre>`
+            )
+            .join('')}
           <script>
             window.onload = function() {
               window.focus();

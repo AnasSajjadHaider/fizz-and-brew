@@ -60,6 +60,7 @@ export function formatActiveShift(shift: any) {
     digitalSales,
     totalSales,
     ordersCount: orders.length,
+    nextTokenNumber: (shift.tokenCounter ?? 0) + 1,
     cashIn,
     cashOut,
     expectedCash,
@@ -142,7 +143,16 @@ export async function getActiveShift(req: Request, res: Response) {
     return res.json({ activeShift: null });
   }
 
-  const formatted = formatActiveShift(shift);
+  const counter = await prisma.systemCounter.findUnique({
+    where: { id: 'ORDER_INVOICE' },
+    select: { value: true },
+  });
+  const nextSeq = counter ? counter.value + 1 : 1000 + (await prisma.order.count()) + 1;
+
+  const formatted = {
+    ...formatActiveShift(shift),
+    nextInvoiceNumber: `FB-${nextSeq}`,
+  };
   return res.json({ activeShift: formatted });
 }
 

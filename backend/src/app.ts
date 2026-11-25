@@ -3,13 +3,15 @@ import cors from 'cors';
 import path from 'path';
 import apiRouter from './routes/api.js';
 
+const uploadsDir = path.resolve(__dirname, '../uploads');
+
 export const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// Serve uploaded static assets from backend/uploads
-app.use('/uploads', express.static(path.resolve(process.cwd(), 'backend/uploads')));
+// Serve uploaded static assets from backend/uploads regardless of cwd
+app.use('/uploads', express.static(uploadsDir));
 
 // Root endpoint
 app.get('/', (req, res) => {

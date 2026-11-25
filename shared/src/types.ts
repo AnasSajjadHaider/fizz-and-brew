@@ -119,6 +119,8 @@ export interface OrderDTO {
   status: OrderStatus;
   subtotal: number;
   discountAmount: number;
+  taxRate?: number;
+  taxAmount?: number;
   grandTotal: number;
   paymentMethod?: PaymentMethod | null;
   amountPaidCash: number;
@@ -153,6 +155,8 @@ export interface PrintOrderData {
   items: PrintOrderItem[];
   subtotal: number;
   discountAmount: number;
+  taxRate?: number;
+  taxAmount?: number;
   grandTotal: number;
   paymentMethod?: string | null;
   amountPaidCash?: number | null;
@@ -161,6 +165,42 @@ export interface PrintOrderData {
   cashTendered?: number | null;
   changeDue?: number | null;
   createdAt?: string;
+}
+
+export interface PromotionDTO {
+  id: string;
+  name: string;
+  code?: string | null;
+  type: DiscountType;
+  value: number;
+  minOrderAmount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface LoyaltyConfigDTO {
+  id: string;
+  targetOrders: number;
+  prizeName: string;
+  isEnabled: boolean;
+}
+
+export interface CustomerLoyaltyDTO {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  totalVisits: number;
+  loyaltyPoints: number;
+  rewardsRedeemed: number;
+  invoiceNumbers: string[];
+}
+
+export interface TaxConfigDTO {
+  id: string;
+  isEnabled: boolean;
+  cashRate: number;
+  cardRate: number;
+  taxLabel: string;
 }
 
 

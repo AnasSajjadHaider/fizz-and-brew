@@ -6,15 +6,18 @@ import { StaffTab } from '../components/admin/StaffTab';
 import { InventoryTab } from '../components/admin/InventoryTab';
 import { MenuTab } from '../components/admin/MenuTab';
 import { ShiftsTab } from '../components/admin/ShiftsTab';
+import { CouponsTab } from '../components/admin/CouponsTab';
+import { CustomersTab } from '../components/admin/CustomersTab';
 import { api } from '../services/api';
 import {
   LayoutDashboard,
   ReceiptText,
   Users,
+  UserCheck,
   Layers,
   ShoppingBag,
   Clock,
-  ArrowLeft,
+  Tag,
   ShieldAlert,
 } from 'lucide-react';
 
@@ -29,7 +32,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'menu' | 'shifts';
+type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'menu' | 'shifts' | 'coupons' | 'customers';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
@@ -40,7 +43,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getInitialTab = (): TabType => {
     const hash = window.location.hash;
     const match = hash.match(/tab=([a-z]+)/);
-    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'menu', 'shifts'];
+    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'menu', 'shifts', 'coupons', 'customers'];
     if (match && validTabs.includes(match[1] as TabType)) {
       return match[1] as TabType;
     }
@@ -105,6 +108,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         selectTab('menu');
       } else if (e.key === '6') {
         selectTab('shifts');
+      } else if (e.key === '7') {
+        selectTab('coupons');
+      } else if (e.key === '8') {
+        selectTab('customers');
       }
     };
 
@@ -142,6 +149,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'inventory', label: 'Live Stock', icon: <Layers size={15} />, shortcut: '4' },
     { id: 'menu', label: 'Catalog & Out of Stock', icon: <ShoppingBag size={15} />, shortcut: '5' },
     { id: 'shifts', label: 'Shift Accounting', icon: <Clock size={15} />, shortcut: '6' },
+    { id: 'coupons', label: 'Coupons', icon: <Tag size={15} />, shortcut: '7' },
+    { id: 'customers', label: 'Customers', icon: <UserCheck size={15} />, shortcut: '8' },
   ];
 
   return (
@@ -187,15 +196,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           ))}
         </div>
-
-        {/* Back to POS Button */}
-        <button
-          onClick={onBackToPOS}
-          className="h-8 px-3 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ml-2"
-        >
-          <ArrowLeft size={13} />
-          <span>Exit to POS (F10)</span>
-        </button>
       </div>
 
       {/* Main Tab Content Area */}
@@ -206,6 +206,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'inventory' && <InventoryTab />}
         {activeTab === 'menu' && <MenuTab />}
         {activeTab === 'shifts' && <ShiftsTab />}
+        {activeTab === 'coupons' && <CouponsTab />}
+        {activeTab === 'customers' && <CustomersTab />}
       </main>
     </div>
   );

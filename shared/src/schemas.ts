@@ -51,6 +51,9 @@ export const CreateOrderSchema = z.object({
   tableNumber: z.string().optional(),
   customerName: z.string().optional(),
   customerPhone: z.string().optional(),
+  promotionId: z.string().optional(),
+  manualDiscountType: z.nativeEnum(DiscountType).optional(),
+  manualDiscountValue: z.number().nonnegative().optional(),
   items: z.array(OrderItemInputSchema).min(1, 'Order must contain at least 1 item'),
 });
 export type CreateOrderInput = z.infer<typeof CreateOrderSchema>;
@@ -120,5 +123,40 @@ export const UpdateProductSchema = z.object({
   variants: z.array(VariantInputSchema).optional(),
 });
 export type UpdateProductInput = z.infer<typeof UpdateProductSchema>;
+
+export const CreatePromotionSchema = z.object({
+  name: z.string().min(1, 'Name is required').max(60, 'Name too long'),
+  code: z.string().trim().max(30).optional().nullable(),
+  type: z.nativeEnum(DiscountType).default(DiscountType.PERCENTAGE),
+  value: z.number().positive('Discount value must be greater than zero'),
+  minOrderAmount: z.number().nonnegative().optional().default(0),
+  isActive: z.boolean().optional().default(true),
+});
+export type CreatePromotionInput = z.infer<typeof CreatePromotionSchema>;
+
+export const UpdatePromotionSchema = z.object({
+  name: z.string().min(1).max(60).optional(),
+  code: z.string().trim().max(30).optional().nullable(),
+  type: z.nativeEnum(DiscountType).optional(),
+  value: z.number().positive().optional(),
+  minOrderAmount: z.number().nonnegative().optional(),
+  isActive: z.boolean().optional(),
+});
+export type UpdatePromotionInput = z.infer<typeof UpdatePromotionSchema>;
+
+export const UpdateLoyaltyConfigSchema = z.object({
+  targetOrders: z.number().int().min(1, 'Minimum 1 order').max(100, 'Maximum 100 orders'),
+  prizeName: z.string().trim().min(1, 'Prize name is required').max(80, 'Prize name too long'),
+  isEnabled: z.boolean().optional(),
+});
+export type UpdateLoyaltyConfigInput = z.infer<typeof UpdateLoyaltyConfigSchema>;
+
+export const UpdateTaxConfigSchema = z.object({
+  isEnabled: z.boolean(),
+  cashRate: z.number().min(0, 'Min 0%').max(50, 'Max 50%'),
+  cardRate: z.number().min(0, 'Min 0%').max(50, 'Max 50%'),
+  taxLabel: z.string().trim().min(1).max(30).optional(),
+});
+export type UpdateTaxConfigInput = z.infer<typeof UpdateTaxConfigSchema>;
 
 

@@ -4,6 +4,13 @@ import { Banknote, CreditCard, Split, Delete, Check, X } from 'lucide-react';
 interface TenderModalProps {
   isOpen: boolean;
   grandTotal: number;
+  netTotal?: number;
+  taxConfig?: {
+    isEnabled: boolean;
+    cashRate: number;
+    cardRate: number;
+    taxLabel: string;
+  };
   onClose: () => void;
   onCompletePayment: (
     paymentMethod: 'CASH' | 'CARD' | 'SPLIT',
@@ -16,6 +23,8 @@ interface TenderModalProps {
 export const TenderModal: React.FC<TenderModalProps> = ({
   isOpen,
   grandTotal,
+  netTotal,
+  taxConfig,
   onClose,
   onCompletePayment,
 }) => {
@@ -28,11 +37,32 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const splitInputRef = useRef<HTMLInputElement>(null);
 
+  const baseNet = netTotal !== undefined ? netTotal : grandTotal;
+  const splitCardNum = Number(splitCardStr) || 0;
+  const activeTaxRate = (() => {
+    if (!taxConfig || !taxConfig.isEnabled || baseNet <= 0) return 0;
+    if (method === 'CARD') return taxConfig.cardRate;
+    if (method === 'SPLIT') {
+      const approxCash = Math.max(0, baseNet - splitCardNum);
+      return splitCardNum > approxCash ? taxConfig.cardRate : taxConfig.cashRate;
+    }
+    return taxConfig.cashRate;
+  })();
+  const taxAmount = taxConfig?.isEnabled
+    ? Math.round(((baseNet * activeTaxRate) / 100) * 100) / 100
+    : 0;
+  const payableTotal = taxConfig
+    ? Math.round((baseNet + taxAmount) * 100) / 100
+    : grandTotal;
+
   // Initialize state when opened - by default exact amount filled
   useEffect(() => {
     if (isOpen) {
       setMethod('CASH');
-      setTenderedStr(String(grandTotal));
+      const initRate = taxConfig?.isEnabled ? taxConfig.cashRate : 0;
+      const initTax = Math.round(((baseNet * initRate) / 100) * 100) / 100;
+      const initPayable = taxConfig ? Math.round((baseNet + initTax) * 100) / 100 : grandTotal;
+      setTenderedStr(String(initPayable));
       setIsPristine(true);
       setSplitCardStr('');
       setIsSplitPristine(true);
@@ -41,13 +71,18 @@ export const TenderModal: React.FC<TenderModalProps> = ({
         inputRef.current?.select();
       }, 50);
     }
-  }, [isOpen, grandTotal]);
+  }, [isOpen, grandTotal, baseNet, taxConfig]);
+
+  useEffect(() => {
+    if (isOpen && isPristine && method === 'CASH') {
+      setTenderedStr(String(payableTotal));
+    }
+  }, [isOpen, isPristine, method, payableTotal]);
 
   const tenderedNum = Number(tenderedStr) || 0;
-  const splitCardNum = Number(splitCardStr) || 0;
-  const splitCashPortion = Math.max(0, grandTotal - splitCardNum);
-  const changeDue = method === 'CASH' && tenderedNum > grandTotal ? tenderedNum - grandTotal : 0;
-  const isShort = method === 'CASH' && tenderedNum < grandTotal;
+  const splitCashPortion = Math.max(0, payableTotal - splitCardNum);
+  const changeDue = method === 'CASH' && tenderedNum > payableTotal ? tenderedNum - payableTotal : 0;
+  const isShort = method === 'CASH' && tenderedNum < payableTotal;
 
   // Keypad inputs for Cash / Split
   const handleKeypadPress = useCallback((val: string) => {
@@ -103,13 +138,13 @@ export const TenderModal: React.FC<TenderModalProps> = ({
 
   const handleConfirm = useCallback(() => {
     if (method === 'CASH') {
-      onCompletePayment('CASH', grandTotal, 0, tenderedNum || grandTotal);
+      onCompletePayment('CASH', payableTotal, 0, tenderedNum || payableTotal);
     } else if (method === 'CARD') {
-      onCompletePayment('CARD', 0, grandTotal, 0);
+      onCompletePayment('CARD', 0, payableTotal, 0);
     } else {
       onCompletePayment('SPLIT', splitCashPortion, splitCardNum, splitCashPortion);
     }
-  }, [method, grandTotal, tenderedNum, splitCashPortion, splitCardNum, onCompletePayment]);
+  }, [method, payableTotal, tenderedNum, splitCashPortion, splitCardNum, onCompletePayment]);
 
   // Keyboard shortcut support
   useEffect(() => {
@@ -160,8 +195,13 @@ export const TenderModal: React.FC<TenderModalProps> = ({
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey">Total Payable</div>
             <div className="text-2xl font-black text-cafe-black tracking-tight">
-              Rs. {grandTotal.toLocaleString()}
+              Rs. {payableTotal.toLocaleString()}
             </div>
+            {taxAmount > 0 && (
+              <div className="text-[11px] font-semibold text-cafe-grey">
+                Net Rs. {baseNet.toLocaleString()} + Tax ({activeTaxRate}%) Rs. {taxAmount.toLocaleString()}
+              </div>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -179,7 +219,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
               type="button"
               onClick={() => {
                 setMethod('CASH');
-                setTenderedStr(String(grandTotal));
+                setTenderedStr(String(payableTotal));
                 setIsPristine(true);
                 setTimeout(() => {
                   inputRef.current?.focus();

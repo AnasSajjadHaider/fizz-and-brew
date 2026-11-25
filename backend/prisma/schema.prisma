@@ -78,6 +78,7 @@ model Shift {
   closingExpectedCash Decimal?    @db.Decimal(12, 2)
   variance           Decimal?     @db.Decimal(12, 2)
   status             ShiftStatus  @default(OPEN)
+  tokenCounter       Int          @default(0)
   notes              String?
   createdAt          DateTime     @default(now())
 
@@ -235,14 +236,33 @@ model ProductModifierGroup {
 }
 
 model Customer {
-  id          String   @id @default(uuid())
-  name        String?
-  phone       String?  @unique
-  totalVisits Int      @default(1)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String   @id @default(uuid())
+  name            String?
+  phone           String?  @unique
+  totalVisits     Int      @default(1)
+  loyaltyPoints   Int      @default(0)
+  rewardsRedeemed Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  orders      Order[]
+  orders          Order[]
+}
+
+model LoyaltyConfig {
+  id           String   @id
+  targetOrders Int      @default(5)
+  prizeName    String   @default("Free Coffee")
+  isEnabled    Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+model TaxConfig {
+  id        String   @id
+  isEnabled Boolean  @default(true)
+  cashRate  Decimal  @default(15.0) @db.Decimal(5, 2)
+  cardRate  Decimal  @default(8.0)  @db.Decimal(5, 2)
+  taxLabel  String   @default("SRB Tax")
+  updatedAt DateTime @updatedAt
 }
 
 model Order {
@@ -260,7 +280,10 @@ model Order {
   status             OrderStatus    @default(DRAFT)
   subtotal           Decimal        @db.Decimal(12, 2)
   discountAmount     Decimal        @default(0.0) @db.Decimal(12, 2)
+  taxRate            Decimal        @default(0.0) @db.Decimal(5, 2)
+  taxAmount          Decimal        @default(0.0) @db.Decimal(12, 2)
   grandTotal         Decimal        @db.Decimal(12, 2)
+  promotionId        String?
   paymentMethod      PaymentMethod?
   amountPaidCash     Decimal        @default(0.0) @db.Decimal(12, 2)
   amountPaidCard     Decimal        @default(0.0) @db.Decimal(12, 2)
@@ -274,6 +297,7 @@ model Order {
 
   customer           Customer?      @relation(fields: [customerId], references: [id])
   shift              Shift?         @relation(fields: [shiftId], references: [id])
+  promotion          Promotion?     @relation(fields: [promotionId], references: [id])
   createdByUser      User           @relation("OrderCreator", fields: [createdByUserId], references: [id])
   cashier            User?          @relation("OrderCashier", fields: [cashierId], references: [id])
   items              OrderItem[]
@@ -304,15 +328,23 @@ model OrderItemModifier {
   modifier    Modifier  @relation(fields: [modifierId], references: [id])
 }
 
+model SystemCounter {
+  id        String   @id
+  value     Int      @default(1000)
+  updatedAt DateTime @updatedAt
+}
+
 model Promotion {
-  id            String       @id @default(uuid())
-  name          String
-  code          String?      @unique
-  type          DiscountType @default(PERCENTAGE)
-  value         Decimal      @db.Decimal(12, 2)
-  minOrderAmount Decimal     @default(0.0) @db.Decimal(12, 2)
-  isActive      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
+  id             String       @id @default(uuid())
+  name           String
+  code           String?      @unique
+  type           DiscountType @default(PERCENTAGE)
+  value          Decimal      @db.Decimal(12, 2)
+  minOrderAmount Decimal      @default(0.0) @db.Decimal(12, 2)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  orders         Order[]
 }
 
 model OrderAuditLog {

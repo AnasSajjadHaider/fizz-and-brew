@@ -240,7 +240,6 @@ export class EscPosGenerator {
     out += 'FIZZ & BREW\n';
     out += this.BOLD_OFF;
     out += 'THE SPOT FOR CHILL\n';
-    out += 'Specialty Coffee, Fizz & Eatery\n';
     out += 'Shop 1, SB 9, Block 2\n';
     out += 'Gulshan-e-Iqbal, Karachi\n';
     out += this.divider('=', width);
@@ -340,6 +339,10 @@ export class EscPosGenerator {
     if (order.discountAmount > 0) {
       out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
+    if ((order.taxAmount || 0) > 0) {
+      const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
+      out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
+    }
     out += this.BOLD_ON;
     out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
     out += this.BOLD_OFF;
@@ -387,7 +390,6 @@ export class EscPosGenerator {
 
     out += center('FIZZ & BREW');
     out += center('THE SPOT FOR CHILL');
-    out += center('Specialty Coffee, Fizz & Eatery');
     out += center('Shop 1, SB 9, Block 2');
     out += center('Gulshan-e-Iqbal, Karachi');
     out += this.divider('=', width);
@@ -481,6 +483,10 @@ export class EscPosGenerator {
     out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
     if (order.discountAmount > 0) {
       out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
+    }
+    if ((order.taxAmount || 0) > 0) {
+      const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
+      out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
     }
     out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
     out += this.divider('-', width);

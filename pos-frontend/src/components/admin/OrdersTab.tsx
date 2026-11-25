@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, RefreshCw, Printer, ChevronDown, ChevronRight, User } from 'lucide-react';
+import { Search, RefreshCw, Printer, ChevronDown, ChevronRight, User, ArrowUp, ArrowDown, ArrowUpDown, XCircle, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { ThermalSlipModal } from '../ThermalSlipModal';
 
@@ -49,11 +49,41 @@ export const OrdersTab: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<'today' | 'all'>('today');
+  const [orderTypeFilter, setOrderTypeFilter] = useState<string>('ALL');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<string>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [slipOrder, setSlipOrder] = useState<OrderRecord | null>(null);
+  const [cancelOrderTarget, setCancelOrderTarget] = useState<OrderRecord | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelPassword, setCancelPassword] = useState('');
+  const [cancelError, setCancelError] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelOrderTarget || !cancelReason.trim() || !cancelPassword) return;
+    try {
+      setCancelling(true);
+      setCancelError('');
+      await api.cancelOrder(cancelOrderTarget.id, {
+        reason: cancelReason.trim(),
+        adminPassword: cancelPassword,
+      });
+      setCancelOrderTarget(null);
+      setCancelReason('');
+      setCancelPassword('');
+      await fetchOrders(page);
+    } catch (err: any) {
+      setCancelError(err.message || 'Cancel failed');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const fetchOrders = useCallback(async (targetPage = page) => {
     setLoading(true);
@@ -65,6 +95,10 @@ export const OrdersTab: React.FC = () => {
         search: search.trim() || undefined,
         status: statusFilter,
         date: dateFilter,
+        orderType: orderTypeFilter,
+        paymentMethod: paymentMethodFilter,
+        sortBy,
+        sortOrder,
       });
       setOrders(res.orders || []);
       setTotalPages(res.pagination?.totalPages || 1);
@@ -74,7 +108,7 @@ export const OrdersTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, dateFilter]);
+  }, [page, search, statusFilter, dateFilter, orderTypeFilter, paymentMethodFilter, sortBy, sortOrder]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -93,11 +127,38 @@ export const OrdersTab: React.FC = () => {
     setPage(1);
   };
 
+  const handleSort = (column: string) => {
+    if (sortBy === column) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(column);
+      setSortOrder('desc');
+    }
+    setPage(1);
+  };
+
+  const renderSortArrow = (column: string) => {
+    if (sortBy !== column) {
+      return <ArrowUpDown size={11} className="inline ml-1 opacity-40" />;
+    }
+    return sortOrder === 'asc' ? (
+      <ArrowUp size={11} className="inline ml-1 text-cafe-black" />
+    ) : (
+      <ArrowDown size={11} className="inline ml-1 text-cafe-black" />
+    );
+  };
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  };
+
   const formatTime = (iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleString('en-PK', {
-      day: '2-digit',
-      month: 'short',
+    return d.toLocaleTimeString('en-PK', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
@@ -202,6 +263,37 @@ export const OrdersTab: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {/* Order Type Filter */}
+          <select
+            value={orderTypeFilter}
+            onChange={(e) => {
+              setOrderTypeFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 px-2.5 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
+          >
+            <option value="ALL">Type: All</option>
+            <option value="DINE_IN">Dine-In</option>
+            <option value="TAKEAWAY">Takeaway</option>
+            <option value="ONLINE">Online</option>
+          </select>
+
+          {/* Payment Method Filter */}
+          <select
+            value={paymentMethodFilter}
+            onChange={(e) => {
+              setPaymentMethodFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 px-2.5 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
+          >
+            <option value="ALL">Pay: All</option>
+            <option value="CASH">Cash</option>
+            <option value="CARD">Card</option>
+            <option value="DIGITAL">Digital</option>
+            <option value="SPLIT">Split</option>
+          </select>
         </div>
 
         <div className="flex items-center gap-2">
@@ -233,19 +325,45 @@ export const OrdersTab: React.FC = () => {
             <thead>
               <tr className="border-b border-cafe-border bg-cafe-bg/60 text-cafe-grey font-bold uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4 w-8"></th>
-                <th className="py-3 px-3">Bill & Token</th>
-                <th className="py-3 px-3">Date & Time</th>
-                <th className="py-3 px-3">Customer</th>
+                <th
+                  onClick={() => handleSort('invoiceNumber')}
+                  className="py-3 px-3 cursor-pointer select-none hover:text-cafe-black"
+                >
+                  Bill & Token{renderSortArrow('invoiceNumber')}
+                </th>
+                <th
+                  onClick={() => handleSort('createdAt')}
+                  className="py-3 px-3 cursor-pointer select-none hover:text-cafe-black"
+                >
+                  Date{renderSortArrow('createdAt')}
+                </th>
+                <th className="py-3 px-3">Time</th>
+                <th
+                  onClick={() => handleSort('customerName')}
+                  className="py-3 px-3 cursor-pointer select-none hover:text-cafe-black"
+                >
+                  Customer{renderSortArrow('customerName')}
+                </th>
                 <th className="py-3 px-3">Items</th>
-                <th className="py-3 px-3 text-right">Total</th>
-                <th className="py-3 px-3 text-center">Status</th>
+                <th
+                  onClick={() => handleSort('grandTotal')}
+                  className="py-3 px-3 text-right cursor-pointer select-none hover:text-cafe-black"
+                >
+                  Total{renderSortArrow('grandTotal')}
+                </th>
+                <th
+                  onClick={() => handleSort('status')}
+                  className="py-3 px-3 text-center cursor-pointer select-none hover:text-cafe-black"
+                >
+                  Status{renderSortArrow('status')}
+                </th>
                 <th className="py-3 px-4 text-right">Slip</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cafe-border">
               {orders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-cafe-grey font-medium">
+                  <td colSpan={9} className="py-12 text-center text-cafe-grey font-medium">
                     {loading ? 'Loading orders...' : 'No orders found.'}
                   </td>
                 </tr>
@@ -271,6 +389,9 @@ export const OrdersTab: React.FC = () => {
                               #{order.dailyTokenNumber}
                             </span>
                           </div>
+                        </td>
+                        <td className="py-3 px-3 text-cafe-grey font-mono whitespace-nowrap">
+                          {formatDate(order.createdAt)}
                         </td>
                         <td className="py-3 px-3 text-cafe-grey whitespace-nowrap">
                           {formatTime(order.createdAt)}
@@ -324,25 +445,44 @@ export const OrdersTab: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSlipOrder(order);
-                            }}
-                            title="View & Re-print Receipt"
-                            className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-black hover:text-cafe-bg text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          >
-                            <Printer size={12} />
-                            <span>Receipt</span>
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSlipOrder(order);
+                              }}
+                              title="View & Re-print Receipt"
+                              className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-black hover:text-cafe-bg text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <Printer size={12} />
+                              <span>Receipt</span>
+                            </button>
+                            {order.status !== 'CANCELLED' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCancelOrderTarget(order);
+                                  setCancelReason('');
+                                  setCancelPassword('');
+                                  setCancelError('');
+                                }}
+                                title="Cancel Order"
+                                className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-bg hover:bg-red-600 hover:text-white hover:border-red-600 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                <XCircle size={12} />
+                                <span>Cancel</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
 
                       {/* Expanded Order Details Row */}
                       {isExpanded && (
                         <tr className="bg-cafe-bg/70">
-                          <td colSpan={8} className="px-6 py-3 border-t border-dashed border-cafe-border">
+                          <td colSpan={9} className="px-6 py-3 border-t border-dashed border-cafe-border">
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                               <div className="space-y-1.5 flex-1">
                                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-cafe-grey">
@@ -436,6 +576,76 @@ export const OrdersTab: React.FC = () => {
           receiptData={mapOrderToReceiptData(slipOrder)}
           onClose={() => setSlipOrder(null)}
         />
+      )}
+
+      {cancelOrderTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmCancel}
+            className="w-full max-w-sm rounded-xl border border-cafe-border bg-cafe-surface p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-cafe-black">
+                Cancel {cancelOrderTarget.invoiceNumber}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="p-1 text-cafe-grey hover:text-cafe-black cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {cancelError && (
+              <div className="px-3 py-2 rounded border border-red-300 bg-red-50 text-xs font-semibold text-red-700">
+                {cancelError}
+              </div>
+            )}
+
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <label className="block font-bold text-cafe-grey mb-1">Reason</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Customer changed mind"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-cafe-grey mb-1">Admin Password</label>
+                <input
+                  type="password"
+                  required
+                  placeholder="••••••"
+                  value={cancelPassword}
+                  onChange={(e) => setCancelPassword(e.target.value)}
+                  className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="h-9 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold cursor-pointer"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling}
+                className="h-9 rounded bg-red-600 text-white text-xs font-bold hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+              >
+                {cancelling ? 'Cancelling...' : 'Confirm'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

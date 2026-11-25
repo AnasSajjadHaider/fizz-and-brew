@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 
-const uploadDir = path.resolve(process.cwd(), 'backend/uploads/products');
+const uploadDir = path.resolve(__dirname, '../../uploads/products');
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });

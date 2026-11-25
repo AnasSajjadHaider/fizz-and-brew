@@ -101,9 +101,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="px-2.5 py-1 rounded bg-cafe-black text-cafe-bg font-semibold">
             SUPER ADMIN CONSOLE
           </span>
-          <span className="px-2 py-1 rounded bg-cafe-surface border border-cafe-border font-mono">
-            F10 POS Counter
-          </span>
         </div>
       )}
 

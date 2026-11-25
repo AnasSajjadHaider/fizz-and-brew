@@ -20,6 +20,8 @@ export interface ReceiptFormatInput {
   }[];
   subtotal: number;
   discountAmount: number;
+  taxRate?: number;
+  taxAmount?: number;
   grandTotal: number;
   paymentMethod?: string | null;
   amountPaidCash?: number | null;
@@ -111,7 +113,6 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   let out = '';
   out += center('FIZZ & BREW');
   out += center('THE SPOT FOR CHILL');
-  out += center('Specialty Coffee, Fizz & Eatery');
   out += center('Shop 1, SB 9, Block 2');
   out += center('Gulshan-e-Iqbal, Karachi');
   out += divider('=');
@@ -226,6 +227,10 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   out += padRow('Subtotal:', `Rs. ${formatPrice(data.subtotal)}`, lineWidth) + '\n';
   if (data.discountAmount > 0) {
     out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
+  }
+  if ((data.taxAmount || 0) > 0) {
+    const rateLabel = data.taxRate ? ` (${data.taxRate}%)` : '';
+    out += padRow(`GST${rateLabel}:`, `Rs. ${formatPrice(data.taxAmount!)}`, lineWidth) + '\n';
   }
   out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(data.grandTotal)}`, lineWidth) + '\n';
   out += divider('-');

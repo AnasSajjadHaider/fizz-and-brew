@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Search, FileText, LogOut, Shield, AlertTriangle, Clock } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
-import { OrderReceiptPanel } from '../components/pos/OrderReceiptPanel';
+import { OrderReceiptPanel, ActiveCouponOption, CartDiscountMode } from '../components/pos/OrderReceiptPanel';
 import { TenderModal } from '../components/TenderModal';
 import { CustomerModal } from '../components/CustomerModal';
 import { ShiftModal } from '../components/ShiftModal';
@@ -65,6 +65,34 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [activeShift, setActiveShift] = useState<any>(null);
   const shiftTimer = useShiftTimerDetails(activeShift?.startTime);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+  const [activeCoupons, setActiveCoupons] = useState<ActiveCouponOption[]>([]);
+  const [discountMode, setDiscountMode] = useState<CartDiscountMode>('NONE');
+  const [selectedCouponId, setSelectedCouponId] = useState<string>('');
+  const [manualDiscountValue, setManualDiscountValue] = useState<string>('');
+  const [loyaltyInfo, setLoyaltyInfo] = useState<{
+    loyaltyPoints: number;
+    targetOrders: number;
+    isRewardOrder: boolean;
+    prizeName: string;
+  } | null>(null);
+  const [loyaltyRewardModal, setLoyaltyRewardModal] = useState<{
+    isOpen: boolean;
+    customerName: string;
+    phone: string;
+    prizeName: string;
+    targetOrders: number;
+  }>({ isOpen: false, customerName: '', phone: '', prizeName: '', targetOrders: 5 });
+  const [customerSuggestions, setCustomerSuggestions] = useState<
+    Array<{ id: string; name: string | null; phone: string | null; loyaltyPoints: number }>
+  >([]);
+  const [loyaltyTarget, setLoyaltyTarget] = useState<number>(5);
+  const skipNextSearchRef = React.useRef(false);
+  const [taxConfig, setTaxConfig] = useState<{
+    isEnabled: boolean;
+    cashRate: number;
+    cardRate: number;
+    taxLabel: string;
+  }>({ isEnabled: true, cashRate: 15, cardRate: 8, taxLabel: 'SRB Tax' });
 
   // Sync draft cart to sessionStorage so accidental page refreshes do not lose pending items
   useEffect(() => {
@@ -121,6 +149,22 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       } catch (tableErr) {
         console.warn('Failed to load dining tables:', tableErr);
       }
+
+      try {
+        const promoRes = await api.getActivePromotions();
+        setActiveCoupons(promoRes.promotions || []);
+      } catch (promoErr) {
+        console.warn('Failed to load active coupons:', promoErr);
+      }
+
+      try {
+        const taxRes = await api.getTaxConfig();
+        if (taxRes.config) {
+          setTaxConfig(taxRes.config);
+        }
+      } catch (taxErr) {
+        console.warn('Failed to load tax config:', taxErr);
+      }
     } catch (err) {
       console.error('Failed to load initial POS data:', err);
     }
@@ -138,10 +182,133 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     loadInitialData();
   }, []);
 
+  // Debounced live customer search by name or phone (for auto-populate dropdown)
+  useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false;
+      return;
+    }
+    const q = (customerPhone.trim() || customerName.trim());
+    if (q.length < 2) {
+      setCustomerSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.searchCustomers(q);
+        setLoyaltyTarget(res.targetOrders || 5);
+        const exactPhone = customerPhone.replace(/[\s-]+/g, '').trim();
+        const matches = (res.customers || []).filter(
+          (c) => !(exactPhone && c.phone === exactPhone && customerName.trim() === (c.name || ''))
+        );
+        setCustomerSuggestions(matches.slice(0, 6));
+      } catch {
+        setCustomerSuggestions([]);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [customerPhone, customerName]);
+
+  const handleSelectCustomerSuggestion = (cust: {
+    id: string;
+    name: string | null;
+    phone: string | null;
+    loyaltyPoints: number;
+  }) => {
+    skipNextSearchRef.current = true;
+    setCustomerSuggestions([]);
+    setCustomerPhone(cust.phone || '');
+    setCustomerName(cust.name || '');
+  };
+
+  // Debounced live loyalty lookup by customer phone
+  useEffect(() => {
+    const clean = customerPhone.replace(/[\s-]+/g, '').trim();
+    if (clean.length < 7) {
+      setLoyaltyInfo(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.lookupCustomerByPhone(clean);
+        if (res.customer) {
+          if (res.customer.name) {
+            skipNextSearchRef.current = true;
+            setCustomerName(res.customer.name);
+          }
+          setCustomerSuggestions([]);
+          setLoyaltyInfo({
+            loyaltyPoints: res.customer.loyaltyPoints,
+            targetOrders: res.config.targetOrders,
+            isRewardOrder: res.isRewardOrder,
+            prizeName: res.config.prizeName,
+          });
+          if (res.isRewardOrder) {
+            setLoyaltyRewardModal({
+              isOpen: true,
+              customerName: res.customer.name || clean,
+              phone: clean,
+              prizeName: res.config.prizeName,
+              targetOrders: res.config.targetOrders,
+            });
+          }
+        } else {
+          setLoyaltyInfo({
+            loyaltyPoints: 0,
+            targetOrders: res.config.targetOrders,
+            isRewardOrder: false,
+            prizeName: res.config.prizeName,
+          });
+        }
+      } catch {
+        // Ignore transient lookup errors
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [customerPhone]);
+
   // Sync to Customer Display whenever cart changes
   const subtotal = cartItems.reduce((sum, item) => sum + item.subtotal, 0);
-  const discount = 0;
-  const grandTotal = subtotal - discount;
+  const discount = (() => {
+    if (subtotal <= 0 || discountMode === 'NONE') return 0;
+    if (discountMode === 'COUPON') {
+      const coupon = activeCoupons.find((c) => c.id === selectedCouponId);
+      if (!coupon || (coupon.minOrderAmount > 0 && subtotal < coupon.minOrderAmount)) return 0;
+      const raw = coupon.type === 'PERCENTAGE' ? (subtotal * coupon.value) / 100 : coupon.value;
+      return Math.min(subtotal, Math.round(raw * 100) / 100);
+    }
+    const val = Number(manualDiscountValue);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    const raw = discountMode === 'PERCENTAGE' ? (subtotal * Math.min(val, 100)) / 100 : val;
+    return Math.min(subtotal, Math.round(raw * 100) / 100);
+  })();
+  const netTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+  const cartTaxRate = taxConfig.isEnabled && netTotal > 0 ? taxConfig.cashRate : 0;
+  const cartTaxAmount = Math.round(((netTotal * cartTaxRate) / 100) * 100) / 100;
+  const grandTotal = Math.round((netTotal + cartTaxAmount) * 100) / 100;
+
+  const clearDiscountState = () => {
+    setDiscountMode('NONE');
+    setSelectedCouponId('');
+    setManualDiscountValue('');
+  };
+
+  const buildOrderDiscountPayload = () => {
+    if (discount <= 0) return {};
+    if (discountMode === 'COUPON' && selectedCouponId) {
+      return { promotionId: selectedCouponId };
+    }
+    if (discountMode === 'PERCENTAGE' || discountMode === 'FIXED_AMOUNT') {
+      const val = Number(manualDiscountValue);
+      if (Number.isFinite(val) && val > 0) {
+        return {
+          manualDiscountType: discountMode,
+          manualDiscountValue: discountMode === 'PERCENTAGE' ? Math.min(val, 100) : val,
+        };
+      }
+    }
+    return {};
+  };
 
   useEffect(() => {
     if (cartItems.length === 0) {
@@ -231,6 +398,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
         customerName: customerName || undefined,
         customerPhone: customerPhone || undefined,
+        ...buildOrderDiscountPayload(),
         items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
@@ -241,15 +409,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       await api.punchOrder(res.order.id);
 
       setCartItems([]);
+      clearDiscountState();
       sessionStorage.removeItem('fb_active_cart');
 
-      const savedWidth = (() => {
-        try {
-          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
-        } catch {
-          return 80;
-        }
-      })() as PaperWidth;
+      const savedWidth: PaperWidth = 80;
 
       const kotData = {
         tokenNumber: res.order.dailyTokenNumber,
@@ -296,14 +459,82 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentCart = [...cartItems];
     if (currentCart.length === 0) return;
 
+    const currentSubtotal = subtotal;
+    const currentDiscount = discount;
+    const currentNetTotal = Math.max(0, Math.round((currentSubtotal - currentDiscount) * 100) / 100);
+    const appliedTaxRate = !taxConfig.isEnabled || currentNetTotal <= 0
+      ? 0
+      : paymentMethod === 'CARD'
+        ? taxConfig.cardRate
+        : paymentMethod === 'SPLIT' && cardAmount > cashAmount
+          ? taxConfig.cardRate
+          : taxConfig.cashRate;
+    const appliedTaxAmount = Math.round(((currentNetTotal * appliedTaxRate) / 100) * 100) / 100;
+    const currentGrandTotal = Math.round((currentNetTotal + appliedTaxAmount) * 100) / 100;
+    const currentOrderType = orderType;
+    const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
+    const currentCustomerName = customerName || undefined;
+    const currentCustomerPhone = customerPhone || undefined;
+    const discountPayload = buildOrderDiscountPayload();
+
+    const savedWidth: PaperWidth = 80;
+
+    const mappedItems = currentCart.map((i) => ({
+      name: i.productName,
+      variantName: i.variantName,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      subtotal: i.subtotal,
+      modifiers: i.modifiers.map((m) => m.name),
+      notes: i.notes,
+    }));
+
+    // Open Print Layout IMMEDIATELY (< 10ms) with single-source-of-truth shift token & invoice
+    const optimisticToken = activeShift?.nextTokenNumber || 1;
+    const optimisticReceiptInput = {
+      invoiceNumber: activeShift?.nextInvoiceNumber || 'FB-1001',
+      dailyTokenNumber: optimisticToken,
+      orderType: currentOrderType,
+      tableNumber: currentTableNumber,
+      customerName: currentCustomerName,
+      customerPhone: currentCustomerPhone,
+      cashierName: activeShift?.cashierName || 'Cashier',
+      items: mappedItems,
+      subtotal: currentSubtotal,
+      discountAmount: currentDiscount,
+      taxRate: appliedTaxRate,
+      taxAmount: appliedTaxAmount,
+      grandTotal: currentGrandTotal,
+      paymentMethod,
+      amountPaidCash: cashAmount,
+      amountPaidCard: cardAmount,
+      cashTendered: tendered,
+      changeDue,
+    };
+
     setIsTenderOpen(false);
+    setSlipModal({
+      isOpen: true,
+      type: 'RECEIPT',
+      initialText: formatReceiptText(optimisticReceiptInput, savedWidth),
+      receiptData: optimisticReceiptInput,
+    });
+
+    // Clear active cart immediately for next customer
+    setCartItems([]);
+    clearDiscountState();
+    setCustomerPhone('');
+    setCustomerName('');
+    setLoyaltyInfo(null);
+    sessionStorage.removeItem('fb_active_cart');
 
     try {
       const res = await api.createOrder({
-        orderType,
-        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName: customerName || undefined,
-        customerPhone: customerPhone || undefined,
+        orderType: currentOrderType,
+        tableNumber: currentTableNumber,
+        customerName: currentCustomerName,
+        customerPhone: currentCustomerPhone,
+        ...discountPayload,
         items: currentCart.map((i) => ({
           productVariantId: i.productVariantId,
           quantity: i.quantity,
@@ -319,65 +550,34 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
-      // Clear active cart once paid
-      setCartItems([]);
-      sessionStorage.removeItem('fb_active_cart');
-
-      const savedWidth = (() => {
-        try {
-          return localStorage.getItem('fizz_receipt_paper_width') === '58' ? 58 : 80;
-        } catch {
-          return 80;
-        }
-      })() as PaperWidth;
-
-      const receiptInput = {
+      const finalReceiptInput = {
+        ...optimisticReceiptInput,
         invoiceNumber: paidRes.order.invoiceNumber,
         dailyTokenNumber: paidRes.order.dailyTokenNumber,
-        orderType,
-        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName: customerName || undefined,
-        customerPhone: customerPhone || undefined,
-        cashierName: activeShift?.cashierName || 'Cashier',
-        items: currentCart.map((i) => ({
-          name: i.productName,
-          variantName: i.variantName,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          subtotal: i.subtotal,
-          modifiers: i.modifiers.map((m) => m.name),
-          notes: i.notes,
-        })),
-        subtotal,
-        discountAmount: discount,
-        grandTotal,
-        paymentMethod,
-        amountPaidCash: cashAmount,
-        amountPaidCard: cardAmount,
-        cashTendered: tendered,
-        changeDue,
       };
 
-      const officialReceipt = formatReceiptText(receiptInput, savedWidth);
-
-      setSlipModal({
-        isOpen: true,
-        type: 'RECEIPT',
-        orderId: res.order.id,
-        initialText: officialReceipt,
-        receiptData: receiptInput,
-      });
+      setSlipModal((prev) =>
+        prev.isOpen
+          ? {
+              ...prev,
+              orderId: res.order.id,
+              initialText: formatReceiptText(finalReceiptInput, savedWidth),
+              receiptData: finalReceiptInput,
+            }
+          : prev
+      );
 
       displaySync.send({
         type: 'ORDER_PAID',
         tokenNumber: paidRes.order.dailyTokenNumber,
         changeDue: Number(paidRes.order.changeDue || 0),
-        total: grandTotal,
+        total: currentGrandTotal,
       });
 
       const updatedShift = await api.getActiveShift();
       setActiveShift(updatedShift.activeShift);
     } catch (err: any) {
+      setSlipModal({ isOpen: false, type: 'RECEIPT' });
       console.error('Payment collection error:', err);
       alert('Order Error: ' + (err.message || 'Please check if shift register is open before placing orders.'));
     }
@@ -647,7 +847,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       {/* Desktop Persistent Sidebar */}
       <div className="hidden lg:block h-full shrink-0 relative z-10">
         <OrderReceiptPanel
-          receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
+          receiptNumber={activeShift?.nextTokenNumber || '1'}
           orderType={orderType}
           onToggleOrderType={setOrderType}
           tableNumber={tableNumber}
@@ -655,12 +855,31 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           availableTables={tables}
           customerName={customerName}
           onChangeCustomerName={setCustomerName}
+          customerPhone={customerPhone}
+          onChangeCustomerPhone={setCustomerPhone}
+          loyaltyInfo={loyaltyInfo}
+          customerSuggestions={customerSuggestions}
+          loyaltyTarget={loyaltyTarget}
+          onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
           items={cartItems}
           onUpdateQuantity={handleUpdateQuantity}
           onRemoveItem={handleRemoveItem}
           subtotal={subtotal}
           discount={discount}
+          taxRate={cartTaxRate}
+          taxAmount={cartTaxAmount}
           grandTotal={grandTotal}
+          activeCoupons={activeCoupons}
+          discountMode={discountMode}
+          selectedCouponId={selectedCouponId}
+          manualDiscountValue={manualDiscountValue}
+          onChangeDiscountMode={(mode) => {
+            setDiscountMode(mode);
+            if (mode === 'NONE') clearDiscountState();
+          }}
+          onSelectCoupon={setSelectedCouponId}
+          onChangeManualDiscount={setManualDiscountValue}
+          onClearDiscount={clearDiscountState}
           onOpenPay={() => {
             if (cartItems.length > 0) setIsTenderOpen(true);
           }}
@@ -673,7 +892,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         <div className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-150">
           <div className="w-full max-w-sm h-full p-3 animate-in slide-in-from-right duration-200">
             <OrderReceiptPanel
-              receiptNumber={activeShift?.ordersCount ? activeShift.ordersCount + 1 : '1'}
+              receiptNumber={activeShift?.nextTokenNumber || '1'}
               orderType={orderType}
               onToggleOrderType={setOrderType}
               tableNumber={tableNumber}
@@ -681,12 +900,29 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               availableTables={tables}
               customerName={customerName}
               onChangeCustomerName={setCustomerName}
+              customerPhone={customerPhone}
+              onChangeCustomerPhone={setCustomerPhone}
+              loyaltyInfo={loyaltyInfo}
+              customerSuggestions={customerSuggestions}
+              loyaltyTarget={loyaltyTarget}
+              onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
               items={cartItems}
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
               subtotal={subtotal}
               discount={discount}
               grandTotal={grandTotal}
+              activeCoupons={activeCoupons}
+              discountMode={discountMode}
+              selectedCouponId={selectedCouponId}
+              manualDiscountValue={manualDiscountValue}
+              onChangeDiscountMode={(mode) => {
+                setDiscountMode(mode);
+                if (mode === 'NONE') clearDiscountState();
+              }}
+              onSelectCoupon={setSelectedCouponId}
+              onChangeManualDiscount={setManualDiscountValue}
+              onClearDiscount={clearDiscountState}
               onOpenPay={() => {
                 setIsMobileCartOpen(false);
                 if (cartItems.length > 0) setIsTenderOpen(true);
@@ -704,6 +940,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       <TenderModal
         isOpen={isTenderOpen}
         grandTotal={grandTotal}
+        netTotal={netTotal}
+        taxConfig={taxConfig}
         onClose={() => setIsTenderOpen(false)}
         onCompletePayment={handleCompletePayment}
       />
@@ -740,6 +978,29 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           return res.summary;
         }}
       />
+
+      {/* Loyalty Completed Congratulations Modal */}
+      {loyaltyRewardModal.isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-6 shadow-2xl text-center space-y-4">
+            <div className="text-xs font-black uppercase tracking-wider text-cafe-grey">
+              Loyalty Completed ({loyaltyRewardModal.targetOrders}/{loyaltyRewardModal.targetOrders})
+            </div>
+            <h3 className="text-xl font-black text-cafe-black">Congratulations!</h3>
+            <div className="p-3 rounded-xl border border-cafe-border bg-cafe-bg space-y-1">
+              <div className="text-xs font-bold text-cafe-grey">{loyaltyRewardModal.customerName}</div>
+              <div className="text-base font-black text-cafe-black">{loyaltyRewardModal.prizeName}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoyaltyRewardModal((prev) => ({ ...prev, isOpen: false }))}
+              className="w-full h-10 rounded-full bg-cafe-black text-cafe-bg text-xs font-bold hover:opacity-90 cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Logout Warning Dialog if Shift is Open */}
       {isLogoutConfirmOpen && (
@@ -816,6 +1077,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         isOpen={slipModal.isOpen}
         orderId={slipModal.orderId}
         type={slipModal.type}
+        includeKot={slipModal.type === 'RECEIPT'}
         initialText={slipModal.initialText}
         receiptData={slipModal.receiptData}
         onClose={() => setSlipModal({ isOpen: false, type: 'RECEIPT' })}

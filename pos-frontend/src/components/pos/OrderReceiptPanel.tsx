@@ -3,6 +3,17 @@ import { Minus, Plus, Trash2, FileText, ChevronLeft, X } from 'lucide-react';
 import { CartItem } from '../CartSidebar';
 import { getProductImage } from '../../services/beveragePlaceholders';
 
+export interface ActiveCouponOption {
+  id: string;
+  name: string;
+  code?: string | null;
+  type: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  value: number;
+  minOrderAmount: number;
+}
+
+export type CartDiscountMode = 'NONE' | 'COUPON' | 'PERCENTAGE' | 'FIXED_AMOUNT';
+
 interface OrderReceiptPanelProps {
   receiptNumber?: string | number;
   orderType: 'DINE_IN' | 'TAKEAWAY' | 'ONLINE';
@@ -12,12 +23,43 @@ interface OrderReceiptPanelProps {
   availableTables?: Array<{ id: string; name: string; label: string }>;
   customerName?: string;
   onChangeCustomerName: (name: string) => void;
+  customerPhone?: string;
+  onChangeCustomerPhone?: (phone: string) => void;
+  loyaltyInfo?: {
+    loyaltyPoints: number;
+    targetOrders: number;
+    isRewardOrder: boolean;
+    prizeName: string;
+  } | null;
+  customerSuggestions?: Array<{
+    id: string;
+    name: string | null;
+    phone: string | null;
+    loyaltyPoints: number;
+  }>;
+  loyaltyTarget?: number;
+  onSelectCustomerSuggestion?: (cust: {
+    id: string;
+    name: string | null;
+    phone: string | null;
+    loyaltyPoints: number;
+  }) => void;
   items: CartItem[];
   onUpdateQuantity: (index: number, delta: number) => void;
   onRemoveItem: (index: number) => void;
   subtotal: number;
   discount: number;
+  taxRate?: number;
+  taxAmount?: number;
   grandTotal: number;
+  activeCoupons?: ActiveCouponOption[];
+  discountMode?: CartDiscountMode;
+  selectedCouponId?: string;
+  manualDiscountValue?: string;
+  onChangeDiscountMode?: (mode: CartDiscountMode) => void;
+  onSelectCoupon?: (couponId: string) => void;
+  onChangeManualDiscount?: (val: string) => void;
+  onClearDiscount?: () => void;
   onOpenPay: () => void;
   onVoidCart: () => void;
   isCollapsed?: boolean;
@@ -33,12 +75,28 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   availableTables,
   customerName = '',
   onChangeCustomerName,
+  customerPhone = '',
+  onChangeCustomerPhone,
+  loyaltyInfo,
+  customerSuggestions = [],
+  loyaltyTarget = 5,
+  onSelectCustomerSuggestion,
   items,
   onUpdateQuantity,
   onRemoveItem,
   subtotal,
   discount,
+  taxRate = 0,
+  taxAmount = 0,
   grandTotal,
+  activeCoupons = [],
+  discountMode = 'NONE',
+  selectedCouponId = '',
+  manualDiscountValue = '',
+  onChangeDiscountMode,
+  onSelectCoupon,
+  onChangeManualDiscount,
+  onClearDiscount,
   onOpenPay,
   onVoidCart,
   onToggleCollapse,
@@ -114,20 +172,64 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           </button>
         </div>
 
-        {/* 3. Customer Name & Table Input Pills */}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-full border border-cafe-border bg-white px-3 py-1 flex items-center">
-            <input
-              type="text"
-              placeholder="Customer name"
-              value={customerName}
-              onChange={(e) => onChangeCustomerName(e.target.value)}
-              className="w-full text-xs font-medium text-cafe-black bg-transparent focus:outline-hidden placeholder:text-zinc-400"
-            />
+        {/* 3. Customer Phone, Name & Table Input Pills */}
+        <div className="mt-3 space-y-2 relative">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-full border border-cafe-border bg-white px-3 py-1 flex items-center gap-1">
+              <input
+                type="tel"
+                placeholder="Phone #"
+                value={customerPhone}
+                onChange={(e) => onChangeCustomerPhone?.(e.target.value)}
+                className="w-full text-xs font-mono font-medium text-cafe-black bg-transparent focus:outline-hidden placeholder:text-zinc-400"
+              />
+              {loyaltyInfo && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                    loyaltyInfo.isRewardOrder
+                      ? 'bg-cafe-black text-white'
+                      : 'bg-cafe-bg text-cafe-black border border-cafe-border'
+                  }`}
+                >
+                  {loyaltyInfo.isRewardOrder
+                    ? 'Reward!'
+                    : `${loyaltyInfo.loyaltyPoints}/${loyaltyInfo.targetOrders}`}
+                </span>
+              )}
+            </div>
+            <div className="rounded-full border border-cafe-border bg-white px-3 py-1 flex items-center">
+              <input
+                type="text"
+                placeholder="Customer name"
+                value={customerName}
+                onChange={(e) => onChangeCustomerName(e.target.value)}
+                className="w-full text-xs font-medium text-cafe-black bg-transparent focus:outline-hidden placeholder:text-zinc-400"
+              />
+            </div>
           </div>
 
-          <div className="rounded-full border border-cafe-border bg-white px-3 py-1 flex items-center">
-            {orderType === 'DINE_IN' ? (
+          {customerSuggestions.length > 0 && onSelectCustomerSuggestion && (
+            <div className="absolute left-0 right-0 top-9 z-30 rounded-xl border border-cafe-border bg-white shadow-lg overflow-hidden max-h-40 overflow-y-auto divide-y divide-zinc-100">
+              {customerSuggestions.map((cust) => (
+                <button
+                  key={cust.id}
+                  type="button"
+                  onClick={() => onSelectCustomerSuggestion(cust)}
+                  className="w-full px-3 py-2 text-left hover:bg-cafe-bg flex items-center justify-between gap-2 text-xs cursor-pointer"
+                >
+                  <span className="font-bold text-cafe-black truncate">
+                    {cust.name || 'Customer'}
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-500 shrink-0">
+                    {cust.phone} • {cust.loyaltyPoints}/{loyaltyTarget}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {orderType === 'DINE_IN' && (
+            <div className="rounded-full border border-cafe-border bg-white px-3 py-1 flex items-center">
               <select
                 value={tableNumber}
                 onChange={(e) => onChangeTableNumber(e.target.value)}
@@ -149,10 +251,8 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className="text-xs text-zinc-400 font-medium">Counter Pickup</span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -251,6 +351,90 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
 
       {/* 5. Payment Details Summary */}
       <div className="pt-3 border-t border-zinc-100 space-y-1.5">
+        {items.length > 0 && onChangeDiscountMode && (
+          <div className="pb-2 space-y-1.5">
+            <div className="flex items-center gap-1">
+              <div className="flex-1 grid grid-cols-3 gap-1 p-0.5 rounded-full border border-cafe-border bg-cafe-bg text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => onChangeDiscountMode(discountMode === 'COUPON' ? 'NONE' : 'COUPON')}
+                  className={`py-1 rounded-full cursor-pointer transition-colors ${
+                    discountMode === 'COUPON' ? 'bg-cafe-black text-white' : 'text-zinc-600 hover:text-cafe-black'
+                  }`}
+                >
+                  Coupon
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeDiscountMode(discountMode === 'PERCENTAGE' ? 'NONE' : 'PERCENTAGE')}
+                  className={`py-1 rounded-full cursor-pointer transition-colors ${
+                    discountMode === 'PERCENTAGE' ? 'bg-cafe-black text-white' : 'text-zinc-600 hover:text-cafe-black'
+                  }`}
+                >
+                  % Off
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeDiscountMode(discountMode === 'FIXED_AMOUNT' ? 'NONE' : 'FIXED_AMOUNT')}
+                  className={`py-1 rounded-full cursor-pointer transition-colors ${
+                    discountMode === 'FIXED_AMOUNT' ? 'bg-cafe-black text-white' : 'text-zinc-600 hover:text-cafe-black'
+                  }`}
+                >
+                  Flat Rs
+                </button>
+              </div>
+              {discountMode !== 'NONE' && onClearDiscount && (
+                <button
+                  type="button"
+                  onClick={onClearDiscount}
+                  title="Clear"
+                  className="w-7 h-7 rounded-full border border-cafe-border bg-white hover:bg-zinc-100 flex items-center justify-center text-zinc-500 cursor-pointer shrink-0"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {discountMode === 'COUPON' && (
+              <select
+                value={selectedCouponId}
+                onChange={(e) => onSelectCoupon?.(e.target.value)}
+                className="w-full h-8 px-3 rounded-full border border-cafe-border bg-white text-xs font-semibold text-cafe-black focus:outline-hidden cursor-pointer"
+              >
+                <option value="">Select Coupon</option>
+                {activeCoupons.map((c) => {
+                  const disabled = c.minOrderAmount > 0 && subtotal < c.minOrderAmount;
+                  const label =
+                    c.type === 'PERCENTAGE' ? `${c.name} (${c.value}%)` : `${c.name} (Rs. ${c.value})`;
+                  return (
+                    <option key={c.id} value={c.id} disabled={disabled}>
+                      {disabled ? `${label} — Min ${c.minOrderAmount}` : label}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+
+            {(discountMode === 'PERCENTAGE' || discountMode === 'FIXED_AMOUNT') && (
+              <div className="flex items-center gap-1.5 rounded-full border border-cafe-border bg-white px-3 h-8">
+                <span className="text-xs font-bold text-zinc-400">
+                  {discountMode === 'PERCENTAGE' ? '%' : 'Rs.'}
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  max={discountMode === 'PERCENTAGE' ? '100' : undefined}
+                  placeholder={discountMode === 'PERCENTAGE' ? '10' : '100'}
+                  value={manualDiscountValue}
+                  onChange={(e) => onChangeManualDiscount?.(e.target.value)}
+                  className="w-full text-xs font-bold text-cafe-black bg-transparent focus:outline-hidden"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between text-xs text-zinc-500 font-medium">
           <span>Subtotal</span>
           <span className="font-semibold text-cafe-black">Rs. {subtotal}</span>
@@ -259,6 +443,12 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           <div className="flex items-center justify-between text-xs text-red-600 font-medium">
             <span>Discount</span>
             <span>- Rs. {discount}</span>
+          </div>
+        )}
+        {taxAmount > 0 && (
+          <div className="flex items-center justify-between text-xs text-zinc-500 font-medium">
+            <span>Tax ({taxRate}%)</span>
+            <span className="font-semibold text-cafe-black">Rs. {taxAmount}</span>
           </div>
         )}
         <div className="flex items-center justify-between text-sm font-extrabold text-cafe-black pt-1 border-t border-dashed border-zinc-200">

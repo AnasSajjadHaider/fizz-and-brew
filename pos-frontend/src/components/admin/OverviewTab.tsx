@@ -121,18 +121,49 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [taxEnabled, setTaxEnabled] = useState(true);
+  const [cashRate, setCashRate] = useState('15');
+  const [cardRate, setCardRate] = useState('8');
+  const [taxSaving, setTaxSaving] = useState(false);
+  const [taxSaved, setTaxSaved] = useState(false);
 
   const fetchSummary = async (isManual = false) => {
     if (isManual) setLoading(true);
     setError('');
     try {
-      const summary = await adminApi.getAnalyticsSummary();
+      const [summary, taxRes] = await Promise.all([
+        adminApi.getAnalyticsSummary(),
+        adminApi.getTaxConfig().catch(() => null),
+      ]);
       setData(summary);
+      if (taxRes?.config) {
+        setTaxEnabled(taxRes.config.isEnabled);
+        setCashRate(String(taxRes.config.cashRate));
+        setCardRate(String(taxRes.config.cardRate));
+      }
       sessionStorage.setItem('fb_cache_analytics', JSON.stringify(summary));
     } catch (err: any) {
       setError(err.message || 'Failed to fetch analytics summary');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveTax = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setTaxSaving(true);
+      await adminApi.updateTaxConfig({
+        isEnabled: taxEnabled,
+        cashRate: Math.max(0, Math.min(50, Number(cashRate) || 0)),
+        cardRate: Math.max(0, Math.min(50, Number(cardRate) || 0)),
+      });
+      setTaxSaved(true);
+      setTimeout(() => setTaxSaved(false), 1800);
+    } catch (err: any) {
+      setError(err.message || 'Failed to save tax settings');
+    } finally {
+      setTaxSaving(false);
     }
   };
 
@@ -167,6 +198,61 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
       {/* Dedicated Active Shift Live Telemetry Monitor */}
       <ActiveShiftLiveCard activeShift={data?.activeShift} onSelectTab={onSelectTab} />
 
+      {/* Compact SRB Tax Settings Bar */}
+      <form
+        onSubmit={handleSaveTax}
+        className="p-3 rounded-xl border border-cafe-border bg-cafe-surface flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <span className="font-black text-cafe-black">SRB Tax</span>
+          <button
+            type="button"
+            onClick={() => setTaxEnabled((v) => !v)}
+            className={`h-6 px-2.5 rounded-full text-[11px] font-bold cursor-pointer ${
+              taxEnabled
+                ? 'bg-cafe-black text-cafe-bg'
+                : 'bg-cafe-bg border border-cafe-border text-cafe-grey'
+            }`}
+          >
+            {taxEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1 font-bold text-cafe-grey">
+            <span>Cash %</span>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              step="0.5"
+              value={cashRate}
+              onChange={(e) => setCashRate(e.target.value)}
+              className="w-16 h-8 px-2 rounded border border-cafe-border bg-cafe-bg font-bold text-center text-cafe-black"
+            />
+          </label>
+          <label className="flex items-center gap-1 font-bold text-cafe-grey">
+            <span>Card %</span>
+            <input
+              type="number"
+              min="0"
+              max="50"
+              step="0.5"
+              value={cardRate}
+              onChange={(e) => setCardRate(e.target.value)}
+              className="w-16 h-8 px-2 rounded border border-cafe-border bg-cafe-bg font-bold text-center text-cafe-black"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={taxSaving}
+            className="h-8 px-3 rounded bg-cafe-black text-cafe-bg font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            {taxSaved ? 'Saved' : taxSaving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </form>
+
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Today Revenue */}
@@ -178,10 +264,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
           <div className="text-2xl font-black tracking-tight">
             Rs. {data ? data.totalRevenue.toLocaleString() : '---'}
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-cafe-grey">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-cafe-grey">
             <span>Cash: Rs. {data ? data.totalCash.toLocaleString() : 0}</span>
             <span>•</span>
             <span>Card: Rs. {data ? data.totalCard.toLocaleString() : 0}</span>
+            <span>•</span>
+            <span className="font-bold text-cafe-black">
+              Tax: Rs. {data?.todayTaxCollected ? data.todayTaxCollected.toLocaleString() : 0}
+            </span>
           </div>
         </div>
 

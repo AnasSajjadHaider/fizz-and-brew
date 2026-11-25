@@ -63,6 +63,7 @@ export interface ShiftHistoryItem {
 
 export interface AnalyticsSummary {
   totalRevenue: number;
+  todayTaxCollected?: number;
   totalCash: number;
   totalCard: number;
   todayOrdersCount: number;
@@ -86,6 +87,37 @@ export interface StockAdjustmentPayload {
   quantityChange: number;
   type: 'PURCHASE_INTAKE' | 'WASTAGE_SPOILAGE' | 'CORRECTION';
   reason?: string;
+}
+
+export interface PromotionItem {
+  id: string;
+  name: string;
+  code?: string | null;
+  type: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  value: number;
+  minOrderAmount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface LoyaltyConfigItem {
+  id: string;
+  targetOrders: number;
+  prizeName: string;
+  isEnabled: boolean;
+}
+
+export interface CustomerLoyaltyItem {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  totalVisits: number;
+  loyaltyPoints: number;
+  rewardsRedeemed: number;
+  totalSpent?: number;
+  createdAt?: string;
+  lastOrderAt?: string | null;
+  invoiceNumbers: string[];
 }
 
 export const adminApi = {
@@ -228,6 +260,75 @@ export const adminApi = {
   deleteTable: (id: string) =>
     adminRequest<{ success: boolean; message: string }>(`/tables/${id}`, {
       method: 'DELETE',
+    }),
+
+  getPromotions: () =>
+    adminRequest<{ promotions: PromotionItem[] }>('/promotions'),
+
+  createPromotion: (payload: {
+    name: string;
+    code?: string | null;
+    type: 'PERCENTAGE' | 'FIXED_AMOUNT';
+    value: number;
+    minOrderAmount?: number;
+    isActive?: boolean;
+  }) =>
+    adminRequest<{ promotion: PromotionItem }>('/promotions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updatePromotion: (
+    id: string,
+    payload: {
+      name?: string;
+      code?: string | null;
+      type?: 'PERCENTAGE' | 'FIXED_AMOUNT';
+      value?: number;
+      minOrderAmount?: number;
+      isActive?: boolean;
+    }
+  ) =>
+    adminRequest<{ promotion: PromotionItem }>(`/promotions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deletePromotion: (id: string) =>
+    adminRequest<{ success: boolean }>(`/promotions/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getLoyaltyConfig: () =>
+    adminRequest<{ config: LoyaltyConfigItem }>('/loyalty/config'),
+
+  updateLoyaltyConfig: (payload: { targetOrders: number; prizeName: string; isEnabled?: boolean }) =>
+    adminRequest<{ config: LoyaltyConfigItem }>('/loyalty/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getCustomers: (search?: string) => {
+    const qs = search && search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+    return adminRequest<{
+      totalCustomers: number;
+      targetOrders: number;
+      prizeName: string;
+      customers: CustomerLoyaltyItem[];
+    }>(`/customers${qs}`);
+  },
+
+  getTaxConfig: () =>
+    adminRequest<{
+      config: { id: string; isEnabled: boolean; cashRate: number; cardRate: number; taxLabel: string };
+    }>('/tax/config'),
+
+  updateTaxConfig: (payload: { isEnabled: boolean; cashRate: number; cardRate: number; taxLabel?: string }) =>
+    adminRequest<{
+      config: { id: string; isEnabled: boolean; cashRate: number; cardRate: number; taxLabel: string };
+    }>('/tax/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     }),
 };
 

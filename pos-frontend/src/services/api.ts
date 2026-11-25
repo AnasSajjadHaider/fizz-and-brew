@@ -79,6 +79,60 @@ export const api = {
   // Menu & Inventory
   getMenu: () => request<{ categories: any[] }>('/menu'),
   getTables: () => request<{ success: boolean; tables: Array<{ id: string; name: string; label: string; capacity: number; sortOrder: number }> }>('/tables'),
+  getTaxConfig: () =>
+    request<{
+      config: {
+        id: string;
+        isEnabled: boolean;
+        cashRate: number;
+        cardRate: number;
+        taxLabel: string;
+      };
+    }>('/tax/config'),
+  lookupCustomerByPhone: (phone: string) =>
+    request<{
+      customer: {
+        id: string;
+        name: string | null;
+        phone: string | null;
+        totalVisits: number;
+        loyaltyPoints: number;
+        rewardsRedeemed: number;
+      } | null;
+      config: {
+        id: string;
+        targetOrders: number;
+        prizeName: string;
+        isEnabled: boolean;
+      };
+      isRewardOrder: boolean;
+    }>(`/customers/lookup?phone=${encodeURIComponent(phone)}`),
+  searchCustomers: (query: string) =>
+    request<{
+      totalCustomers: number;
+      targetOrders: number;
+      prizeName: string;
+      customers: Array<{
+        id: string;
+        name: string | null;
+        phone: string | null;
+        totalVisits: number;
+        loyaltyPoints: number;
+        rewardsRedeemed: number;
+      }>;
+    }>(`/customers?search=${encodeURIComponent(query)}`),
+  getActivePromotions: () =>
+    request<{
+      promotions: Array<{
+        id: string;
+        name: string;
+        code?: string | null;
+        type: 'PERCENTAGE' | 'FIXED_AMOUNT';
+        value: number;
+        minOrderAmount: number;
+        isActive: boolean;
+      }>;
+    }>('/promotions?activeOnly=true'),
 
   toggleAvailability: (payload: { targetType: 'PRODUCT' | 'VARIANT'; targetId: string; isAvailable: boolean }) =>
     request<{ success: boolean }>('/menu/availability', {
@@ -114,13 +168,27 @@ export const api = {
 
   getActiveOrders: () => request<{ orders: any[] }>('/orders/active'),
 
-  getOrders: (params?: { page?: number; limit?: number; search?: string; status?: string; date?: string }) => {
+  getOrders: (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    date?: string;
+    orderType?: string;
+    paymentMethod?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
     if (params?.search) qs.set('search', params.search);
     if (params?.status) qs.set('status', params.status);
     if (params?.date) qs.set('date', params.date);
+    if (params?.orderType && params.orderType !== 'ALL') qs.set('orderType', params.orderType);
+    if (params?.paymentMethod && params.paymentMethod !== 'ALL') qs.set('paymentMethod', params.paymentMethod);
+    if (params?.sortBy) qs.set('sortBy', params.sortBy);
+    if (params?.sortOrder) qs.set('sortOrder', params.sortOrder);
     const query = qs.toString();
     return request<{
       orders: any[];
