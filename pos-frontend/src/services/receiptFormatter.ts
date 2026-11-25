@@ -29,6 +29,9 @@ export interface ReceiptFormatInput {
   amountPaidDigital?: number | null;
   cashTendered?: number | null;
   changeDue?: number | null;
+  loyaltyPoints?: number;
+  loyaltyTarget?: number;
+  loyaltyRewardCompleted?: boolean;
   createdAt?: string;
 }
 
@@ -251,6 +254,19 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   }
 
   out += divider('=');
+  if (data.loyaltyTarget && data.loyaltyTarget > 0 && data.loyaltyPoints !== undefined) {
+    if (data.loyaltyRewardCompleted) {
+      out += center(`Loyalty: ${data.loyaltyTarget}/${data.loyaltyTarget} REWARD!`);
+    } else {
+      out += center(`Loyalty Points: ${data.loyaltyPoints} / ${data.loyaltyTarget}`);
+    }
+    const loyaltyHint =
+      width === 58
+        ? `1 pt/order = Free at ${data.loyaltyTarget}!`
+        : `Earn 1 pt/order - Free treat at ${data.loyaltyTarget}!`;
+    out += center(loyaltyHint.slice(0, lineWidth));
+    out += divider('-');
+  }
   out += center('Thank you for chilling with us!');
   out += center('Follow @COFFEEWITHFIZZ');
   out += divider('-');

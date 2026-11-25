@@ -76,9 +76,8 @@ export async function updateLoyaltyConfig(req: Request, res: Response) {
 
 export async function getCustomers(req: Request, res: Response) {
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const isLite = req.query.lite === '1';
   const normalizedSearch = normalizePhone(search);
-  const config = await getOrCreateLoyaltyConfig();
-  const totalCustomers = await prisma.customer.count();
 
   const where: Prisma.CustomerWhereInput | undefined = search
     ? {
@@ -89,17 +88,47 @@ export async function getCustomers(req: Request, res: Response) {
       }
     : undefined;
 
-  const customers = await prisma.customer.findMany({
-    where,
-    orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
-    take: 200,
-    include: {
-      orders: {
-        orderBy: { createdAt: 'desc' },
-        select: { invoiceNumber: true, grandTotal: true, status: true, createdAt: true },
+  if (isLite) {
+    const [config, customers] = await Promise.all([
+      getOrCreateLoyaltyConfig(),
+      prisma.customer.findMany({
+        where,
+        orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
+        take: search ? 12 : 100,
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          totalVisits: true,
+          loyaltyPoints: true,
+          rewardsRedeemed: true,
+        },
+      }),
+    ]);
+
+    return res.json({
+      totalCustomers: customers.length,
+      targetOrders: config.targetOrders,
+      prizeName: config.prizeName,
+      customers,
+    });
+  }
+
+  const [config, totalCustomers, customers] = await Promise.all([
+    getOrCreateLoyaltyConfig(),
+    prisma.customer.count(),
+    prisma.customer.findMany({
+      where,
+      orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
+      take: 200,
+      include: {
+        orders: {
+          orderBy: { createdAt: 'desc' },
+          select: { invoiceNumber: true, grandTotal: true, status: true, createdAt: true },
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   return res.json({
     totalCustomers,
@@ -127,9 +156,9 @@ export async function getCustomers(req: Request, res: Response) {
 export async function lookupCustomerByPhone(req: Request, res: Response) {
   const rawPhone = typeof req.query.phone === 'string' ? req.query.phone : '';
   const phone = normalizePhone(rawPhone);
-  const config = await getOrCreateLoyaltyConfig();
 
   if (!phone) {
+    const config = await getOrCreateLoyaltyConfig();
     return res.json({
       customer: null,
       config: {
@@ -142,16 +171,20 @@ export async function lookupCustomerByPhone(req: Request, res: Response) {
     });
   }
 
-  const customer = await prisma.customer.findUnique({
-    where: { phone },
-    include: {
-      orders: {
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-        select: { invoiceNumber: true },
+  const [config, customer] = await Promise.all([
+    getOrCreateLoyaltyConfig(),
+    prisma.customer.findUnique({
+      where: { phone },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        totalVisits: true,
+        loyaltyPoints: true,
+        rewardsRedeemed: true,
       },
-    },
-  });
+    }),
+  ]);
 
   const isRewardOrder = Boolean(
     customer &&
@@ -160,17 +193,7 @@ export async function lookupCustomerByPhone(req: Request, res: Response) {
   );
 
   return res.json({
-    customer: customer
-      ? {
-          id: customer.id,
-          name: customer.name,
-          phone: customer.phone,
-          totalVisits: customer.totalVisits,
-          loyaltyPoints: customer.loyaltyPoints,
-          rewardsRedeemed: customer.rewardsRedeemed,
-          invoiceNumbers: customer.orders.map((o) => o.invoiceNumber),
-        }
-      : null,
+    customer: customer || null,
     config: {
       id: config.id,
       targetOrders: config.targetOrders,

@@ -38,10 +38,10 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-      <div className="w-full max-w-xs rounded border border-cafe-border bg-cafe-bg p-4 shadow-xl space-y-3">
-        <h3 className="font-bold text-sm">{title}</h3>
-        <p className="text-xs text-cafe-grey">Enter Admin Password to approve this action.</p>
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-xs rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-3">
+        <h3 className="font-black text-sm tracking-tight text-cafe-black">{title}</h3>
+        <p className="text-xs text-cafe-grey">Admin password required.</p>
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
@@ -50,23 +50,23 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full h-10 px-3 rounded border border-cafe-border bg-cafe-surface text-sm focus:outline-none"
+            className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-semibold focus:outline-hidden focus:border-cafe-black"
           />
 
-          {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
+          {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 
-          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-cafe-border">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-cafe-border/80">
             <button
               type="button"
               onClick={onClose}
-              className="h-9 rounded border border-cafe-border bg-cafe-surface text-xs font-bold hover:bg-cafe-hover"
+              className="h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 text-xs font-bold hover:bg-cafe-hover cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || !password}
-              className="h-9 rounded bg-cafe-black text-cafe-bg text-xs font-bold disabled:opacity-40"
+              className="h-9 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold hover:bg-cafe-mocha disabled:opacity-40 cursor-pointer transition-colors"
             >
               Approve
             </button>

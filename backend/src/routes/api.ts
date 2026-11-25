@@ -11,6 +11,12 @@ import {
   updateStaffUser,
   toggleUserStatus,
   adjustInventory,
+  createIngredient,
+  getIngredientLogs,
+  getSuppliers,
+  createSupplier,
+  getVariantRecipe,
+  upsertVariantRecipe,
 } from '../controllers/adminController.js';
 import {
   openShift,
@@ -83,6 +89,12 @@ router.get('/admin/analytics/summary', requireAuth, requireRole([UserRole.SUPER_
 router.put('/admin/users/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateStaffUser);
 router.post('/admin/users/:id/toggle', requireAuth, requireRole([UserRole.SUPER_ADMIN]), toggleUserStatus);
 router.post('/admin/inventory/adjust', requireAuth, requireRole([UserRole.SUPER_ADMIN]), adjustInventory);
+router.post('/admin/inventory/ingredients', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createIngredient);
+router.get('/admin/inventory/:ingredientId/logs', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getIngredientLogs);
+router.get('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getSuppliers);
+router.post('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createSupplier);
+router.get('/admin/recipes/:variantId', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getVariantRecipe);
+router.put('/admin/recipes/:variantId', requireAuth, requireRole([UserRole.SUPER_ADMIN]), upsertVariantRecipe);
 
 // --- Shift & Petty Cash Routes ---
 router.post('/shifts/open', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), openShift);

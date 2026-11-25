@@ -1,6 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { adminApi, StockAdjustmentPayload } from '../../services/adminApi';
+import { api } from '../../services/api';
 import { X, Layers, AlertCircle } from 'lucide-react';
+
+interface StockLogEntry {
+  id: string;
+  type: 'RESTOCK' | 'ADJUSTMENT' | 'WASTAGE';
+  quantityDelta: number;
+  unitCost: number | null;
+  reason: string | null;
+  supplierName: string | null;
+  userName: string;
+  createdAt: string;
+}
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -11,7 +23,10 @@ interface StockAdjustmentModalProps {
     sku: string;
     unit: string;
     currentStock: number;
+    supplierId?: string | null;
+    costPerUnit?: number;
   } | null;
+  suppliers?: Array<{ id: string; name: string }>;
   onAdjustmentComplete: () => void;
 }
 
@@ -19,29 +34,63 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   isOpen,
   onClose,
   ingredient,
+  suppliers = [],
   onAdjustmentComplete,
 }) => {
-  const [type, setType] = useState<'PURCHASE_INTAKE' | 'WASTAGE_SPOILAGE'>('PURCHASE_INTAKE');
+  const [type, setType] = useState<'RESTOCK_PURCHASE' | 'WASTAGE_SPOILAGE'>('RESTOCK_PURCHASE');
   const [amount, setAmount] = useState('');
+  const [useBulkUnit, setUseBulkUnit] = useState(false);
+  const [supplierId, setSupplierId] = useState('');
+  const [unitCost, setUnitCost] = useState('');
   const [reason, setReason] = useState('');
+  const [logs, setLogs] = useState<StockLogEntry[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (isOpen && ingredient) {
+      setType('RESTOCK_PURCHASE');
+      setAmount('');
+      setUseBulkUnit(false);
+      setSupplierId(ingredient.supplierId || '');
+      setUnitCost(ingredient.costPerUnit ? String(ingredient.costPerUnit) : '');
+      setReason('');
+      setError('');
+      api
+        .getIngredientLogs(ingredient.id)
+        .then((res) => setLogs(res.logs || []))
+        .catch(() => setLogs([]));
+    }
+  }, [isOpen, ingredient]);
+
   if (!isOpen || !ingredient) return null;
+
+  const canBulkConvert = ingredient.unit === 'g' || ingredient.unit === 'ml';
+  const bulkLabel = ingredient.unit === 'g' ? 'kg (×1000g)' : 'L (×1000ml)';
+  const multiplier = canBulkConvert && useBulkUnit ? 1000 : 1;
+
+  const rawQty = parseFloat(amount);
+  const baseQty = Number.isFinite(rawQty) && rawQty > 0 ? Math.round(rawQty * multiplier * 10000) / 10000 : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const qty = parseFloat(amount);
-    if (isNaN(qty) || qty <= 0) {
+    if (!baseQty || baseQty <= 0) {
       setError('Please enter a positive numeric quantity.');
       return;
     }
 
-    // Review Focus 3: Spoilage / Wastage requires mandatory reason
     if (type === 'WASTAGE_SPOILAGE' && !reason.trim()) {
-      setError('A mandatory reason is required for wastage/spoilage logging (e.g. curdled milk, spilled beans).');
+      setError('A mandatory reason is required for wastage/spoilage logging.');
       return;
     }
+
+    const parsedCost = unitCost.trim() !== '' ? Number(unitCost) : null;
+    if (parsedCost !== null && (!Number.isFinite(parsedCost) || parsedCost < 0)) {
+      setError('Unit cost must be a valid non-negative number.');
+      return;
+    }
+    const baseUnitCost =
+      parsedCost !== null ? Math.round((parsedCost / multiplier) * 10000) / 10000 : null;
 
     setLoading(true);
     setError('');
@@ -49,17 +98,16 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     try {
       const payload: StockAdjustmentPayload = {
         ingredientId: ingredient.id,
-        quantityChange: qty,
+        quantityChange: baseQty,
         type,
-        reason: reason.trim() || (type === 'PURCHASE_INTAKE' ? 'Inward stock delivery' : undefined),
+        supplierId: type === 'RESTOCK_PURCHASE' && supplierId ? supplierId : null,
+        unitCost: type === 'RESTOCK_PURCHASE' ? baseUnitCost : null,
+        reason: reason.trim() || (type === 'RESTOCK_PURCHASE' ? 'Vendor restock' : undefined),
       };
 
       await adminApi.adjustStock(payload);
       onAdjustmentComplete();
       onClose();
-      setAmount('');
-      setReason('');
-      setType('PURCHASE_INTAKE');
     } catch (err: any) {
       setError(err.message || 'Failed to adjust stock');
     } finally {
@@ -68,75 +116,97 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-xs select-none">
-      <div className="w-full max-w-md rounded-xl border border-cafe-border bg-cafe-surface p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4 backdrop-blur-xs select-none">
+      <div className="w-full max-w-md rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-cafe-border">
+        <div className="flex items-center justify-between pb-3 border-b border-cafe-border/80">
           <div className="flex items-center gap-2">
-            <Layers size={18} className="text-cafe-black" />
-            <h3 className="font-extrabold text-base tracking-tight">Adjust Stock Level</h3>
+            <Layers size={16} className="text-cafe-black" />
+            <h3 className="font-black text-sm tracking-tight text-cafe-black">Adjust Stock</h3>
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover flex items-center justify-center text-cafe-grey hover:text-cafe-black cursor-pointer"
+            aria-label="Close"
+            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover flex items-center justify-center text-cafe-grey hover:text-cafe-black cursor-pointer transition-colors"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Current Ingredient Summary */}
-        <div className="p-3 rounded-lg border border-cafe-border bg-cafe-bg/60 space-y-1">
-          <div className="font-bold text-sm">{ingredient.name}</div>
+        <div className="p-3 rounded-xl border border-cafe-border/80 bg-cafe-bg/50 space-y-1">
+          <div className="font-bold text-sm text-cafe-black">{ingredient.name}</div>
           <div className="flex items-center justify-between text-xs text-cafe-grey">
-            <span>SKU: {ingredient.sku}</span>
-            <span className="font-mono font-bold text-cafe-black">
-              Current: {ingredient.currentStock.toLocaleString()} {ingredient.unit}
+            <span className="font-mono">{ingredient.sku}</span>
+            <span className="font-mono tabular-nums font-bold text-cafe-black">
+              {ingredient.currentStock.toLocaleString()} {ingredient.unit}
+              {ingredient.unit === 'g'
+                ? ` (${(Math.round((ingredient.currentStock / 1000) * 100) / 100).toLocaleString()} kg)`
+                : ingredient.unit === 'ml'
+                  ? ` (${(Math.round((ingredient.currentStock / 1000) * 100) / 100).toLocaleString()} L)`
+                  : ''}
             </span>
           </div>
         </div>
 
         {error && (
-          <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle size={15} className="shrink-0 text-red-600" />
+          <div className="p-2.5 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle size={14} className="shrink-0 text-red-600" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Adjustment Type
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setType('PURCHASE_INTAKE')}
-                className={`h-9 rounded border text-xs font-bold transition-all cursor-pointer ${
-                  type === 'PURCHASE_INTAKE'
-                    ? 'bg-green-700 text-white border-green-700'
-                    : 'border-cafe-border bg-cafe-bg hover:bg-cafe-hover'
+        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setType('RESTOCK_PURCHASE')}
+              className={`h-9 rounded-xl border font-bold transition-all cursor-pointer ${type === 'RESTOCK_PURCHASE'
+                  ? 'bg-green-700 text-white border-green-700'
+                  : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
                 }`}
-              >
-                + Inward Delivery
-              </button>
-              <button
-                type="button"
-                onClick={() => setType('WASTAGE_SPOILAGE')}
-                className={`h-9 rounded border text-xs font-bold transition-all cursor-pointer ${
-                  type === 'WASTAGE_SPOILAGE'
-                    ? 'bg-red-700 text-white border-red-700'
-                    : 'border-cafe-border bg-cafe-bg hover:bg-cafe-hover'
+            >
+              + Restock
+            </button>
+            <button
+              type="button"
+              onClick={() => setType('WASTAGE_SPOILAGE')}
+              className={`h-9 rounded-xl border font-bold transition-all cursor-pointer ${type === 'WASTAGE_SPOILAGE'
+                  ? 'bg-red-700 text-white border-red-700'
+                  : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
                 }`}
-              >
-                - Spoilage / Wastage
-              </button>
-            </div>
+            >
+              - Wastage
+            </button>
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Quantity ({ingredient.unit})
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey">
+                Qty ({useBulkUnit && canBulkConvert ? (ingredient.unit === 'g' ? 'kg' : 'L') : ingredient.unit})
+              </label>
+              {canBulkConvert && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextBulk = !useBulkUnit;
+                    setUseBulkUnit(nextBulk);
+                    if (unitCost.trim() !== '' && Number.isFinite(Number(unitCost))) {
+                      const converted = nextBulk
+                        ? Math.round(Number(unitCost) * 1000 * 10000) / 10000
+                        : Math.round((Number(unitCost) / 1000) * 10000) / 10000;
+                      setUnitCost(String(converted));
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer ${useBulkUnit
+                      ? 'bg-cafe-black text-cafe-bg border-cafe-black'
+                      : 'bg-cafe-bg text-cafe-grey border-cafe-border hover:text-cafe-black'
+                    }`}
+                >
+                  {bulkLabel}
+                </button>
+              )}
+            </div>
             <input
               type="number"
               step="any"
@@ -144,47 +214,117 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
               autoFocus
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder={`Enter amount in ${ingredient.unit}`}
-              className="w-full h-10 px-3 rounded border border-cafe-border bg-cafe-bg text-sm font-medium focus:border-cafe-black focus:outline-hidden"
+              placeholder={`Amount (${useBulkUnit && canBulkConvert ? (ingredient.unit === 'g' ? 'kg' : 'L') : ingredient.unit})`}
+              className="w-full h-10 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-bold text-sm focus:border-cafe-black focus:outline-hidden"
             />
+            {useBulkUnit && baseQty > 0 && (
+              <div className="text-[11px] text-cafe-grey font-mono tabular-nums mt-1">
+                = <strong className="text-cafe-black">{baseQty.toLocaleString()} {ingredient.unit}</strong>
+              </div>
+            )}
           </div>
 
+          {type === 'RESTOCK_PURCHASE' && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+                  Supplier
+                </label>
+                <select
+                  value={supplierId}
+                  onChange={(e) => setSupplierId(e.target.value)}
+                  className="w-full h-9 px-2 rounded-xl border border-cafe-border bg-cafe-bg/60 font-semibold focus:border-cafe-black focus:outline-hidden"
+                >
+                  <option value="">Optional</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+                  Cost / {useBulkUnit && canBulkConvert ? (ingredient.unit === 'g' ? 'kg' : 'L') : ingredient.unit}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Optional"
+                  value={unitCost}
+                  onChange={(e) => setUnitCost(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-bold focus:border-cafe-black focus:outline-hidden"
+                />
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Reason {type === 'WASTAGE_SPOILAGE' ? '(Mandatory)' : '(Optional)'}
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+              Reason {type === 'WASTAGE_SPOILAGE' ? '*' : ''}
             </label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={
-                type === 'WASTAGE_SPOILAGE'
-                  ? 'e.g. Expired milk, dropped cup, test espresso extraction'
-                  : 'e.g. Weekly stock purchase order'
-              }
-              className="w-full h-10 px-3 rounded border border-cafe-border bg-cafe-bg text-sm font-medium focus:border-cafe-black focus:outline-hidden"
+              placeholder={type === 'WASTAGE_SPOILAGE' ? 'Expired, spilled...' : 'Delivery note...'}
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-medium focus:border-cafe-black focus:outline-hidden"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-cafe-border">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-cafe-border/80">
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold cursor-pointer"
+              className="h-9 px-4 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover font-bold cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="h-9 px-5 rounded bg-cafe-black hover:bg-zinc-800 text-cafe-bg text-xs font-bold transition-colors cursor-pointer"
+              className="h-9 px-5 rounded-xl bg-cafe-black hover:bg-cafe-mocha text-cafe-bg font-bold transition-colors cursor-pointer"
             >
-              {loading ? 'Saving...' : 'Apply Adjustment'}
+              {loading ? '...' : 'Save'}
             </button>
           </div>
         </form>
+
+        {/* Recent Stock Audit Trail */}
+        {logs.length > 0 && (
+          <div className="pt-2 border-t border-cafe-border/80 space-y-1.5">
+            <div className="text-[10px] font-extrabold uppercase tracking-widest text-cafe-grey">
+              History
+            </div>
+            <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+              {logs.map((l) => (
+                <div
+                  key={l.id}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/45 text-[11px]"
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="font-semibold text-cafe-black truncate">
+                      {l.supplierName ? `${l.supplierName} · ` : ''}
+                      {l.reason || l.type}
+                    </div>
+                    <div className="text-[10px] text-cafe-grey tabular-nums">
+                      {l.userName} · {new Date(l.createdAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono tabular-nums font-bold shrink-0 ${l.quantityDelta >= 0 ? 'text-green-700' : 'text-red-600'
+                      }`}
+                  >
+                    {l.quantityDelta >= 0 ? '+' : ''}
+                    {l.quantityDelta.toLocaleString()} {ingredient.unit}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 };
-

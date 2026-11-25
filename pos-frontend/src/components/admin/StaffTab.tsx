@@ -74,15 +74,15 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
   return (
     <div className="space-y-4">
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1 max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, username, or role..."
-            className="w-full h-9 pl-9 pr-3 rounded border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
+            placeholder="Search staff..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
           />
         </div>
 
@@ -90,7 +90,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
           <button
             onClick={() => fetchUsers()}
             disabled={loading}
-            className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -98,7 +98,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="h-9 px-4 rounded bg-cafe-black text-cafe-bg hover:bg-zinc-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <UserPlus size={14} />
             <span>Add Staff</span>
@@ -107,41 +107,41 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
+        <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
           {error}
         </div>
       )}
 
       {/* Staff Table */}
-      <div className="rounded-xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-cafe-border bg-cafe-bg/60 text-cafe-grey font-bold uppercase tracking-wider">
+              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey font-bold uppercase tracking-widest text-[10px]">
                 <th className="py-3 px-4">Employee</th>
                 <th className="py-3 px-4">Username</th>
                 <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Created Date</th>
+                <th className="py-3 px-4">Joined</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-cafe-border">
+            <tbody className="divide-y divide-cafe-border/80">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-cafe-grey font-medium">
-                    {loading ? 'Loading staff roster...' : 'No staff members found.'}
+                  <td colSpan={6} className="py-10 text-center text-cafe-grey font-medium">
+                    {loading ? 'Loading...' : 'No staff.'}
                   </td>
                 </tr>
               ) : (
                 filteredUsers.map((u) => {
                   const isCurrent = u.id === currentUserId;
                   return (
-                    <tr key={u.id} className="hover:bg-cafe-bg/40 transition-colors">
-                      <td className="py-3 px-4 font-bold flex items-center gap-2">
+                    <tr key={u.id} className="hover:bg-cafe-bg/45 transition-colors">
+                      <td className="py-3 px-4 font-bold text-cafe-black flex items-center gap-2">
                         <span>{u.name}</span>
                         {isCurrent && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-zinc-200 text-zinc-800">
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-cafe-bg border border-cafe-border text-cafe-mocha">
                             You
                           </span>
                         )}
@@ -149,7 +149,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
                       <td className="py-3 px-4 font-mono text-cafe-grey">@{u.username}</td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
                             u.role === 'SUPER_ADMIN'
                               ? 'bg-purple-100 text-purple-900'
                               : u.role === 'COUNTER'
@@ -161,7 +161,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
                           {u.role === 'SUPER_ADMIN' ? 'Super Admin' : u.role === 'COUNTER' ? 'Cashier' : 'Waiter'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-cafe-grey">
+                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
                         {new Date(u.createdAt).toLocaleDateString()}
                       </td>
                       <td className="py-3 px-4">
@@ -181,17 +181,18 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => handleOpenEdit(u)}
-                            className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Edit"
+                            aria-label="Edit Staff"
+                            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
                           >
-                            <Edit2 size={11} />
-                            <span>Edit</span>
+                            <Edit2 size={13} />
                           </button>
 
                           <button
                             onClick={() => handleToggleStatus(u)}
                             disabled={isCurrent}
-                            title={isCurrent ? 'Cannot deactivate your own account' : undefined}
-                            className={`h-7 px-2.5 rounded border text-[11px] font-bold transition-all cursor-pointer ${
+                            title={isCurrent ? 'Cannot deactivate self' : undefined}
+                            className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
                               isCurrent
                                 ? 'opacity-40 cursor-not-allowed border-cafe-border bg-cafe-bg'
                                 : u.isActive

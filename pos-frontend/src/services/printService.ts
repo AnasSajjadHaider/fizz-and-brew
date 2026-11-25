@@ -142,24 +142,24 @@ export const printService = {
             }
             body {
               font-family: 'Consolas', 'Courier New', Courier, monospace;
-              font-size: ${width === 58 ? '8.5px' : '9.5px'};
-              line-height: 1.22;
-              letter-spacing: -0.3px;
+              font-size: ${width === 58 ? '9px' : '10.6px'};
+              line-height: 1.16;
+              letter-spacing: 0px;
               width: ${printableMm};
               max-width: ${printableMm};
-              padding: 1mm 1.5mm;
+              padding: 1mm 1mm;
               margin: 0 auto;
             }
             .slip-logo {
               display: block;
-              height: 44px;
+              height: 36px;
               width: auto;
-              margin: 0 auto 4px;
+              margin: 0 auto 3px;
               filter: grayscale(1) contrast(1.4);
             }
             .slip-divider {
               border-top: 1px dashed #666;
-              margin: 8px 0;
+              margin: 5px 0;
             }
             pre {
               margin: 0;
@@ -177,7 +177,7 @@ export const printService = {
                 size: ${paperMm} auto;
                 margin: 0mm !important;
               }
-              html, body {
+              html {
                 width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
@@ -187,23 +187,24 @@ export const printService = {
               }
               body {
                 font-family: 'Consolas', 'Courier New', Courier, monospace !important;
-                font-size: ${width === 58 ? '8.5px' : '9.5px'} !important;
-                line-height: 1.22 !important;
-                letter-spacing: -0.3px !important;
+                font-size: ${width === 58 ? '9px' : '10.6px'} !important;
+                line-height: 1.16 !important;
+                letter-spacing: 0px !important;
                 width: ${printableMm} !important;
                 max-width: ${printableMm} !important;
                 padding: 0.5mm 1mm !important;
+                margin: 0 auto !important;
               }
               .slip-logo {
               display: block;
-              height: 44px;
+              height: 36px;
               width: auto;
-              margin: 0 auto 4px;
+              margin: 0 auto 3px;
               filter: grayscale(1) contrast(1.4);
             }
             .slip-divider {
               border-top: 1px dashed #666;
-              margin: 8px 0;
+              margin: 5px 0;
             }
             pre {
                 overflow: visible !important;

@@ -65,7 +65,7 @@ export const api = {
   getActiveShift: () => request<{ activeShift: any }>('/shifts/active'),
 
   recordCashMovement: (payload: { type: 'CASH_IN' | 'CASH_OUT'; amount: number; reason: string }) =>
-    request<{ movement: any }>('/shifts/cash-movement', {
+    request<{ movement: any; activeShift?: any }>('/shifts/cash-movement', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -120,7 +120,7 @@ export const api = {
         loyaltyPoints: number;
         rewardsRedeemed: number;
       }>;
-    }>(`/customers?search=${encodeURIComponent(query)}`),
+    }>(`/customers?search=${encodeURIComponent(query)}&lite=1`),
   getActivePromotions: () =>
     request<{
       promotions: Array<{
@@ -140,7 +140,102 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getInventory: () => request<{ ingredients: any[] }>('/inventory'),
+  getInventory: () =>
+    request<{
+      ingredients: any[];
+      units?: Array<{ id: string; name: string; symbol: string }>;
+      suppliers?: Array<{ id: string; name: string; phone?: string | null }>;
+    }>('/inventory'),
+  createIngredient: (payload: {
+    name: string;
+    sku: string;
+    type: 'RAW_MATERIAL' | 'PACKAGING' | 'READY_GOOD';
+    baseUnitId: string;
+    supplierId?: string | null;
+    currentStock: number;
+    lowStockThreshold: number;
+    costPerBaseUnit: number;
+  }) =>
+    request<{ success: boolean; ingredient: any }>('/admin/inventory/ingredients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getIngredientLogs: (ingredientId: string) =>
+    request<{
+      logs: Array<{
+        id: string;
+        type: 'RESTOCK' | 'ADJUSTMENT' | 'WASTAGE';
+        quantityDelta: number;
+        unitCost: number | null;
+        reason: string | null;
+        supplierName: string | null;
+        userName: string;
+        createdAt: string;
+      }>;
+    }>(`/admin/inventory/${ingredientId}/logs`),
+  getSuppliers: () =>
+    request<{
+      suppliers: Array<{
+        id: string;
+        name: string;
+        phone?: string | null;
+        email?: string | null;
+        address?: string | null;
+        createdAt?: string;
+        linkedItems?: Array<{
+          id: string;
+          name: string;
+          sku: string;
+          unit: string;
+          currentStock: number;
+        }>;
+        purchasesCount?: number;
+        totalSpent?: number;
+        lastPurchaseAt?: string | null;
+        purchases?: Array<{
+          id: string;
+          type: string;
+          ingredientName: string;
+          unit: string;
+          quantityDelta: number;
+          unitCost: number | null;
+          totalCost: number | null;
+          reason: string | null;
+          userName: string;
+          createdAt: string;
+        }>;
+        _count?: { ingredients: number };
+      }>;
+    }>('/admin/suppliers'),
+  createSupplier: (payload: { name: string; phone?: string; email?: string; address?: string }) =>
+    request<{ success: boolean; supplier: any }>('/admin/suppliers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getVariantRecipe: (variantId: string) =>
+    request<{
+      recipe: {
+        id: string;
+        productVariantId: string;
+        items: Array<{
+          id: string;
+          ingredientId: string;
+          quantityRequired: number;
+          ingredientName: string;
+          ingredientType: string;
+          unit: string;
+          costPerUnit: number;
+        }>;
+      } | null;
+    }>(`/admin/recipes/${variantId}`),
+  upsertVariantRecipe: (
+    variantId: string,
+    items: Array<{ ingredientId: string; quantityRequired: number }>
+  ) =>
+    request<{ success: boolean; recipeId: string; itemsCount: number }>(`/admin/recipes/${variantId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ items }),
+    }),
 
   // Orders
   createOrder: (payload: any) =>
@@ -155,7 +250,12 @@ export const api = {
     }),
 
   collectPayment: (id: string, payload: any) =>
-    request<{ success: boolean; order: any }>(`/orders/${id}/pay`, {
+    request<{
+      success: boolean;
+      order: any;
+      loyalty?: { loyaltyPoints: number; targetOrders: number; completed: boolean } | null;
+      deductions?: Record<string, number>;
+    }>(`/orders/${id}/pay`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

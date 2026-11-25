@@ -365,6 +365,19 @@ export class EscPosGenerator {
 
     out += this.divider('=', width);
     out += this.ALIGN_CENTER;
+    if (order.loyaltyTarget && order.loyaltyTarget > 0 && order.loyaltyPoints !== undefined) {
+      if (order.loyaltyRewardCompleted) {
+        out += `Loyalty: ${order.loyaltyTarget}/${order.loyaltyTarget} REWARD!\n`;
+      } else {
+        out += `Loyalty Points: ${order.loyaltyPoints} / ${order.loyaltyTarget}\n`;
+      }
+      const loyaltyHint =
+        width === 58
+          ? `1 pt/order = Free at ${order.loyaltyTarget}!`
+          : `Earn 1 pt/order - Free treat at ${order.loyaltyTarget}!`;
+      out += `${loyaltyHint.slice(0, lineWidth)}\n`;
+      out += this.divider('-', width);
+    }
     out += 'Thank you for chilling with us!\n';
     out += 'Follow @COFFEEWITHFIZZ\n';
     out += this.divider('-', width);
@@ -507,6 +520,19 @@ export class EscPosGenerator {
     }
 
     out += this.divider('=', width);
+    if (order.loyaltyTarget && order.loyaltyTarget > 0 && order.loyaltyPoints !== undefined) {
+      if (order.loyaltyRewardCompleted) {
+        out += center(`Loyalty: ${order.loyaltyTarget}/${order.loyaltyTarget} REWARD!`);
+      } else {
+        out += center(`Loyalty Points: ${order.loyaltyPoints} / ${order.loyaltyTarget}`);
+      }
+      const loyaltyHint =
+        width === 58
+          ? `1 pt/order = Free at ${order.loyaltyTarget}!`
+          : `Earn 1 pt/order - Free treat at ${order.loyaltyTarget}!`;
+      out += center(loyaltyHint.slice(0, lineWidth));
+      out += this.divider('-', width);
+    }
     out += center('Thank you for chilling with us!');
     out += center('Follow @COFFEEWITHFIZZ');
     out += this.divider('-', width);

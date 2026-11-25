@@ -58,15 +58,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div
-      className={`rounded-3xl bg-white border border-cafe-border p-3.5 flex flex-col justify-between transition-all select-none relative group ${
+      className={`rounded-2xl bg-cafe-surface border border-cafe-border p-3.5 flex flex-col justify-between transition-all select-none relative group ${
         !isAvailable
-          ? 'opacity-55 bg-zinc-50'
-          : 'hover:shadow-md hover:border-zinc-400'
+          ? 'opacity-55 bg-cafe-bg/40'
+          : 'hover:shadow-md hover:border-cafe-black/45'
       }`}
     >
       {/* Out of Stock Overlay Badge */}
       {!isAvailable && (
-        <span className="absolute top-3 left-3 z-10 text-[9px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-cafe-black text-white tracking-wider shadow-xs">
+        <span className="absolute top-3 left-3 z-10 text-[9px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-cafe-black text-cafe-bg tracking-wider">
           Sold Out
         </span>
       )}
@@ -76,7 +76,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <img
           src={imageSrc}
           alt={product.name}
-          className="max-h-full max-w-full object-contain transition-transform group-hover:scale-105"
+          className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-105"
           loading="lazy"
           onError={(e) => {
             (e.target as HTMLImageElement).src = getProductImage(product.name, categoryName, null);
@@ -85,19 +85,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Title & Price Header */}
-      <div className="mt-2 pt-2 border-t border-zinc-100">
+      <div className="mt-2 pt-2.5 border-t border-cafe-border/60">
         <div className="flex items-start justify-between gap-1.5">
-          <h4 className="font-extrabold text-xs sm:text-sm text-cafe-black leading-tight truncate flex-1">
+          <h4 className="font-extrabold text-xs sm:text-sm tracking-tight text-cafe-black leading-tight truncate flex-1">
             {product.name}
           </h4>
-          <span className="font-black text-xs sm:text-sm text-cafe-black shrink-0">
+          <span className="font-mono tabular-nums font-black text-xs sm:text-sm text-cafe-black shrink-0">
             Rs. {activePrice}
           </span>
         </div>
 
         {/* Centered Large Size Pill Buttons (Regular & Large) */}
         {sortedVariants.length > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-3 w-full">
+          <div className="flex items-center justify-center gap-1.5 mt-2.5 w-full">
             {sortedVariants.map((v) => {
               const isSelected = v.id === selectedVariantId;
               return (
@@ -109,10 +109,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     e.stopPropagation();
                     setSelectedVariantId(v.id);
                   }}
-                  className={`flex-1 py-1.5 px-3 rounded-full text-xs font-black transition-all cursor-pointer text-center ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-black transition-all cursor-pointer text-center ${
                     isSelected
-                      ? 'bg-cafe-black text-white shadow-xs scale-[1.02]'
-                      : 'bg-white border border-zinc-200 text-zinc-700 hover:border-black'
+                      ? 'bg-cafe-black text-cafe-bg shadow-2xs'
+                      : 'bg-cafe-bg/60 border border-cafe-border text-cafe-grey hover:text-cafe-black hover:border-cafe-black/50'
                   } ${!v.isAvailable ? 'opacity-35 cursor-not-allowed line-through' : ''}`}
                 >
                   {v.name}
@@ -124,15 +124,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Bottom Action Section: Full-Width Add to Cart Button */}
-      <div className="mt-3.5 pt-1">
+      <div className="mt-3 pt-1">
         <button
           type="button"
           disabled={!isAvailable || (activeVariant && !activeVariant.isAvailable)}
           onClick={handleAdd}
-          className="w-full h-9 rounded-full bg-cafe-black text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-2xs hover:bg-black transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full h-9 rounded-xl bg-cafe-black text-cafe-bg font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-cafe-mocha transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus size={14} strokeWidth={2.5} />
-          <span>Add to Cart</span>
+          <span>Add</span>
         </button>
       </div>
     </div>

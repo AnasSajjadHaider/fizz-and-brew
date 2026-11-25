@@ -85,7 +85,9 @@ export interface AnalyticsSummary {
 export interface StockAdjustmentPayload {
   ingredientId: string;
   quantityChange: number;
-  type: 'PURCHASE_INTAKE' | 'WASTAGE_SPOILAGE' | 'CORRECTION';
+  type: 'RESTOCK_PURCHASE' | 'WASTAGE_SPOILAGE' | 'MANUAL_AUDIT';
+  supplierId?: string | null;
+  unitCost?: number | null;
   reason?: string;
 }
 

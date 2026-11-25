@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi, AnalyticsSummary } from '../../services/adminApi';
-import { DollarSign, ShoppingBag, AlertTriangle, Users, Layers, RefreshCw, Clock } from 'lucide-react';
+import { DollarSign, ShoppingBag, AlertTriangle, Users, RefreshCw, Clock } from 'lucide-react';
 import { useShiftTimer } from '../../hooks/useShiftTimer';
 
 interface OverviewTabProps {
@@ -15,21 +15,21 @@ const ActiveShiftLiveCard: React.FC<{ activeShift?: any; onSelectTab: any }> = (
 
   if (!activeShift) {
     return (
-      <div className="p-4 rounded-xl border border-cafe-border bg-cafe-surface flex items-center justify-between text-xs shadow-xs">
+      <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface flex items-center justify-between text-xs shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center text-cafe-grey">
-            <Clock size={16} />
+          <div className="w-8 h-8 rounded-xl bg-cafe-bg/80 border border-cafe-border/70 flex items-center justify-center text-cafe-grey">
+            <Clock size={15} />
           </div>
           <div>
-            <span className="font-bold text-sm block">No Register Currently Open</span>
-            <span className="text-cafe-grey">Shifts can be started by cashiers from the POS Counter.</span>
+            <span className="font-bold text-sm tracking-tight block text-cafe-black">Register Closed</span>
+            <span className="text-[11px] text-cafe-grey">Open from POS.</span>
           </div>
         </div>
         <button
           onClick={() => onSelectTab('shifts')}
-          className="h-8 px-3 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover font-bold text-xs cursor-pointer"
+          className="h-8 px-3.5 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover font-bold text-xs transition-colors cursor-pointer"
         >
-          View Past Shifts
+          Past Shifts
         </button>
       </div>
     );
@@ -41,65 +41,65 @@ const ActiveShiftLiveCard: React.FC<{ activeShift?: any; onSelectTab: any }> = (
   });
 
   return (
-    <div className="p-4 rounded-xl border border-cafe-black bg-cafe-surface shadow-xs space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-cafe-border">
+    <div className="p-4 sm:p-5 rounded-2xl border border-cafe-black/80 bg-cafe-surface shadow-sm space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-cafe-border/80">
         <div className="flex items-center gap-2.5">
-          <span className="w-3 h-3 rounded-full bg-green-500 animate-pulse shrink-0"></span>
+          <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse shrink-0"></span>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-black text-base">{activeShift.cashierName}</span>
-              <span className="font-mono text-xs text-cafe-grey">@{activeShift.cashierUsername}</span>
+              <span className="font-black text-base tracking-tight text-cafe-black">{activeShift.cashierName}</span>
+              <span className="font-mono text-[11px] text-cafe-grey">@{activeShift.cashierUsername}</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-green-100 text-green-900 border border-green-300">
-                ACTIVE ON TILL
+                ACTIVE
               </span>
             </div>
-            <span className="text-xs text-cafe-grey">
-              Started Today At: <span className="font-bold text-cafe-black">{startedTimeStr}</span>
+            <span className="text-[11px] text-cafe-grey">
+              Started <span className="font-bold text-cafe-black tabular-nums">{startedTimeStr}</span>
             </span>
           </div>
         </div>
 
         {/* Live Elapsed Duration Box */}
-        <div className="flex items-center gap-2 bg-green-50 border border-green-200 px-3.5 py-1.5 rounded-lg text-green-900 shrink-0">
-          <Clock size={16} className="text-green-700" />
+        <div className="flex items-center gap-2 bg-green-50/80 border border-green-200 px-3 py-1.5 rounded-xl text-green-900 shrink-0">
+          <Clock size={14} className="text-green-700" />
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-green-800 leading-tight">
-              Live Duration
+            <span className="text-[9px] font-bold uppercase tracking-widest block text-green-800 leading-tight">
+              Elapsed
             </span>
-            <span className="font-mono font-black text-sm tracking-wide">{elapsed}</span>
+            <span className="font-mono tabular-nums font-black text-sm tracking-tight">{elapsed}</span>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
-        <div>
-          <span className="text-cafe-grey font-bold uppercase tracking-wider text-[10px] block">
-            Opening Float
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="p-2.5 rounded-xl bg-cafe-bg/40 border border-cafe-border/60">
+          <span className="text-cafe-grey font-bold uppercase tracking-widest text-[9px] block mb-0.5">
+            Float
           </span>
-          <span className="font-mono font-bold text-sm">
+          <span className="font-mono tabular-nums font-bold text-sm text-cafe-black">
             Rs. {Number(activeShift.openingFloat || 0).toLocaleString()}
           </span>
         </div>
-        <div>
-          <span className="text-cafe-grey font-bold uppercase tracking-wider text-[10px] block">
-            Shift Gross Sales
+        <div className="p-2.5 rounded-xl bg-cafe-bg/40 border border-cafe-border/60">
+          <span className="text-cafe-grey font-bold uppercase tracking-widest text-[9px] block mb-0.5">
+            Sales
           </span>
-          <span className="font-mono font-extrabold text-sm text-green-700">
+          <span className="font-mono tabular-nums font-extrabold text-sm text-green-700">
             Rs. {Number(activeShift.totalSales || 0).toLocaleString()}
           </span>
         </div>
-        <div>
-          <span className="text-cafe-grey font-bold uppercase tracking-wider text-[10px] block">
-            Billed Orders
+        <div className="p-2.5 rounded-xl bg-cafe-bg/40 border border-cafe-border/60">
+          <span className="text-cafe-grey font-bold uppercase tracking-widest text-[9px] block mb-0.5">
+            Orders
           </span>
-          <span className="font-mono font-extrabold text-sm">
-            {activeShift.ordersCount || 0} Orders
+          <span className="font-mono tabular-nums font-extrabold text-sm text-cafe-black">
+            {activeShift.ordersCount || 0}
           </span>
         </div>
         <div className="flex justify-end items-center">
           <button
             onClick={() => onSelectTab('shifts')}
-            className="h-8 px-3 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-black hover:text-cafe-bg font-bold text-xs transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black font-bold text-xs transition-all cursor-pointer"
           >
             Audit Shift
           </button>
@@ -172,17 +172,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header with Refresh button */}
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight">Executive Overview</h2>
-          <p className="text-xs text-cafe-grey">Real-time daily operations and cloud telemetry</p>
-        </div>
+        <h2 className="text-lg font-black tracking-tight text-cafe-black">Overview</h2>
         <button
           onClick={() => fetchSummary(true)}
           disabled={loading}
-          className="h-8 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-8 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           <span>Refresh</span>
@@ -190,7 +187,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
+        <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
           {error}
         </div>
       )}
@@ -201,14 +198,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
       {/* Compact SRB Tax Settings Bar */}
       <form
         onSubmit={handleSaveTax}
-        className="p-3 rounded-xl border border-cafe-border bg-cafe-surface flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs"
+        className="px-4 py-2.5 rounded-2xl border border-cafe-border bg-cafe-surface flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs"
       >
-        <div className="flex items-center gap-2">
-          <span className="font-black text-cafe-black">SRB Tax</span>
+        <div className="flex items-center gap-2.5">
+          <span className="font-black text-cafe-black tracking-tight">SRB Tax</span>
           <button
             type="button"
             onClick={() => setTaxEnabled((v) => !v)}
-            className={`h-6 px-2.5 rounded-full text-[11px] font-bold cursor-pointer ${
+            className={`h-6 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
               taxEnabled
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'bg-cafe-bg border border-cafe-border text-cafe-grey'
@@ -218,8 +215,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1 font-bold text-cafe-grey">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-1.5 font-bold text-cafe-grey text-[11px]">
             <span>Cash %</span>
             <input
               type="number"
@@ -228,10 +225,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
               step="0.5"
               value={cashRate}
               onChange={(e) => setCashRate(e.target.value)}
-              className="w-16 h-8 px-2 rounded border border-cafe-border bg-cafe-bg font-bold text-center text-cafe-black"
+              className="w-16 h-8 px-2 rounded-lg border border-cafe-border bg-cafe-bg/70 font-mono tabular-nums font-bold text-center text-cafe-black focus:border-cafe-black focus:outline-hidden"
             />
           </label>
-          <label className="flex items-center gap-1 font-bold text-cafe-grey">
+          <label className="flex items-center gap-1.5 font-bold text-cafe-grey text-[11px]">
             <span>Card %</span>
             <input
               type="number"
@@ -240,151 +237,93 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
               step="0.5"
               value={cardRate}
               onChange={(e) => setCardRate(e.target.value)}
-              className="w-16 h-8 px-2 rounded border border-cafe-border bg-cafe-bg font-bold text-center text-cafe-black"
+              className="w-16 h-8 px-2 rounded-lg border border-cafe-border bg-cafe-bg/70 font-mono tabular-nums font-bold text-center text-cafe-black focus:border-cafe-black focus:outline-hidden"
             />
           </label>
           <button
             type="submit"
             disabled={taxSaving}
-            className="h-8 px-3 rounded bg-cafe-black text-cafe-bg font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="h-8 px-3.5 rounded-xl bg-cafe-black text-cafe-bg font-bold hover:bg-cafe-mocha disabled:opacity-50 transition-colors cursor-pointer"
           >
-            {taxSaved ? 'Saved' : taxSaving ? 'Saving...' : 'Save'}
+            {taxSaved ? 'Saved' : taxSaving ? '...' : 'Save'}
           </button>
         </div>
       </form>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1: Today Revenue */}
-        <div className="p-4 rounded-xl border border-cafe-border bg-cafe-surface space-y-2 shadow-xs">
+        <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface space-y-2 shadow-xs">
           <div className="flex items-center justify-between text-cafe-grey">
-            <span className="text-xs font-bold uppercase tracking-wider">Gross Sales (Today)</span>
-            <DollarSign size={16} className="text-cafe-black" />
+            <span className="text-[10px] font-bold uppercase tracking-widest">Today Sales</span>
+            <DollarSign size={15} className="text-cafe-black/70" />
           </div>
-          <div className="text-2xl font-black tracking-tight">
+          <div className="text-2xl font-black tracking-tight tabular-nums text-cafe-black">
             Rs. {data ? data.totalRevenue.toLocaleString() : '---'}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-cafe-grey">
-            <span>Cash: Rs. {data ? data.totalCash.toLocaleString() : 0}</span>
-            <span>•</span>
-            <span>Card: Rs. {data ? data.totalCard.toLocaleString() : 0}</span>
-            <span>•</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-cafe-grey tabular-nums">
+            <span>Cash {data ? data.totalCash.toLocaleString() : 0}</span>
+            <span>·</span>
+            <span>Card {data ? data.totalCard.toLocaleString() : 0}</span>
+            <span>·</span>
             <span className="font-bold text-cafe-black">
-              Tax: Rs. {data?.todayTaxCollected ? data.todayTaxCollected.toLocaleString() : 0}
+              Tax {data?.todayTaxCollected ? data.todayTaxCollected.toLocaleString() : 0}
             </span>
           </div>
         </div>
 
         {/* Card 2: Today Orders */}
-        <div className="p-4 rounded-xl border border-cafe-border bg-cafe-surface space-y-2 shadow-xs">
+        <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface space-y-2 shadow-xs">
           <div className="flex items-center justify-between text-cafe-grey">
-            <span className="text-xs font-bold uppercase tracking-wider">Paid Orders</span>
-            <ShoppingBag size={16} className="text-cafe-black" />
+            <span className="text-[10px] font-bold uppercase tracking-widest">Paid Orders</span>
+            <ShoppingBag size={15} className="text-cafe-black/70" />
           </div>
-          <div className="text-2xl font-black tracking-tight">
+          <div className="text-2xl font-black tracking-tight tabular-nums text-cafe-black">
             {data ? data.todayOrdersCount : '---'}
           </div>
-          <p className="text-[11px] text-cafe-grey">Settled transactions today</p>
+          <p className="text-[11px] text-cafe-grey">Today</p>
         </div>
 
         {/* Card 3: Low Stock Alerts */}
         <div
           onClick={() => onSelectTab('inventory')}
-          className={`p-4 rounded-xl border cursor-pointer transition-all shadow-xs space-y-2 ${
+          className={`p-4 rounded-2xl border cursor-pointer transition-all shadow-xs space-y-2 ${
             data && data.lowStockCount > 0
-              ? 'border-amber-400 bg-amber-50/60 hover:bg-amber-50'
-              : 'border-cafe-border bg-cafe-surface hover:bg-cafe-hover'
+              ? 'border-amber-400 bg-amber-50/70 hover:bg-amber-50'
+              : 'border-cafe-border bg-cafe-surface hover:border-cafe-black/50'
           }`}
         >
           <div className="flex items-center justify-between text-cafe-grey">
-            <span className="text-xs font-bold uppercase tracking-wider">Stock Alerts</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest">Stock Alerts</span>
             <AlertTriangle
-              size={16}
-              className={data && data.lowStockCount > 0 ? 'text-amber-600' : 'text-cafe-black'}
+              size={15}
+              className={data && data.lowStockCount > 0 ? 'text-amber-600' : 'text-cafe-black/70'}
             />
           </div>
-          <div className="text-2xl font-black tracking-tight flex items-baseline gap-2">
+          <div className="text-2xl font-black tracking-tight tabular-nums flex items-baseline gap-2 text-cafe-black">
             <span>{data ? data.lowStockCount : '---'}</span>
             {data && data.negativeStockCount > 0 && (
               <span className="text-xs font-bold text-red-600">
-                ({data.negativeStockCount} Negative)
+                ({data.negativeStockCount} Neg)
               </span>
             )}
           </div>
-          <p className="text-[11px] text-cafe-grey">Click to view inventory levels</p>
+          <p className="text-[11px] text-cafe-grey">Low / negative</p>
         </div>
 
         {/* Card 4: Active Open Shifts */}
         <div
           onClick={() => onSelectTab('shifts')}
-          className="p-4 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover cursor-pointer transition-all shadow-xs space-y-2"
+          className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface hover:border-cafe-black/50 cursor-pointer transition-all shadow-xs space-y-2"
         >
           <div className="flex items-center justify-between text-cafe-grey">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Tills</span>
-            <Users size={16} className="text-cafe-black" />
+            <span className="text-[10px] font-bold uppercase tracking-widest">Active Tills</span>
+            <Users size={15} className="text-cafe-black/70" />
           </div>
-          <div className="text-2xl font-black tracking-tight">
+          <div className="text-2xl font-black tracking-tight tabular-nums text-cafe-black">
             {data ? data.activeCashiersCount : '---'}
           </div>
-          <p className="text-[11px] text-cafe-grey">Counter shifts currently open</p>
-        </div>
-      </div>
-
-      {/* Quick Action Navigation Tiles */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-cafe-grey">Management Portals</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <button
-            onClick={() => onSelectTab('staff')}
-            className="p-4 rounded-xl border border-cafe-border bg-cafe-surface hover:border-cafe-black text-left transition-all group cursor-pointer"
-          >
-            <div className="flex items-center gap-2 mb-1.5 font-bold text-sm group-hover:text-cafe-black">
-              <Users size={16} />
-              <span>Staff Management</span>
-            </div>
-            <p className="text-xs text-cafe-grey leading-relaxed">
-              Add cashiers, manage user roles, and toggle access permissions.
-            </p>
-          </button>
-
-          <button
-            onClick={() => onSelectTab('inventory')}
-            className="p-4 rounded-xl border border-cafe-border bg-cafe-surface hover:border-cafe-black text-left transition-all group cursor-pointer"
-          >
-            <div className="flex items-center gap-2 mb-1.5 font-bold text-sm group-hover:text-cafe-black">
-              <Layers size={16} />
-              <span>Live Inventory & Stock</span>
-            </div>
-            <p className="text-xs text-cafe-grey leading-relaxed">
-              Monitor raw materials, record supplier deliveries, and log wastage.
-            </p>
-          </button>
-
-          <button
-            onClick={() => onSelectTab('menu')}
-            className="p-4 rounded-xl border border-cafe-border bg-cafe-surface hover:border-cafe-black text-left transition-all group cursor-pointer"
-          >
-            <div className="flex items-center gap-2 mb-1.5 font-bold text-sm group-hover:text-cafe-black">
-              <ShoppingBag size={16} />
-              <span>Menu Availability</span>
-            </div>
-            <p className="text-xs text-cafe-grey leading-relaxed">
-              1-Click instant toggle to mark products or variants out of stock.
-            </p>
-          </button>
-
-          <button
-            onClick={() => onSelectTab('shifts')}
-            className="p-4 rounded-xl border border-cafe-border bg-cafe-surface hover:border-cafe-black text-left transition-all group cursor-pointer"
-          >
-            <div className="flex items-center gap-2 mb-1.5 font-bold text-sm group-hover:text-cafe-black">
-              <DollarSign size={16} />
-              <span>Shift Audit & Variance</span>
-            </div>
-            <p className="text-xs text-cafe-grey leading-relaxed">
-              Audit cash reconciliation, over/short variances, and shift reports.
-            </p>
-          </button>
+          <p className="text-[11px] text-cafe-grey">Open now</p>
         </div>
       </div>
     </div>

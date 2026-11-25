@@ -8,18 +8,10 @@ import { MenuTab } from '../components/admin/MenuTab';
 import { ShiftsTab } from '../components/admin/ShiftsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
+import { VendorsTab } from '../components/admin/VendorsTab';
 import { api } from '../services/api';
-import {
-  LayoutDashboard,
-  ReceiptText,
-  Users,
-  UserCheck,
-  Layers,
-  ShoppingBag,
-  Clock,
-  Tag,
-  ShieldAlert,
-} from 'lucide-react';
+import { adminApi, ShiftHistoryItem } from '../services/adminApi';
+import { Search, ShieldAlert, X } from 'lucide-react';
 
 interface AdminDashboardProps {
   currentUser: {
@@ -32,7 +24,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'menu' | 'shifts' | 'coupons' | 'customers';
+type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'vendors' | 'menu' | 'shifts' | 'coupons' | 'customers';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
@@ -43,7 +35,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const getInitialTab = (): TabType => {
     const hash = window.location.hash;
     const match = hash.match(/tab=([a-z]+)/);
-    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'menu', 'shifts', 'coupons', 'customers'];
+    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'vendors', 'menu', 'shifts', 'coupons', 'customers'];
     if (match && validTabs.includes(match[1] as TabType)) {
       return match[1] as TabType;
     }
@@ -55,6 +47,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const [activeTab, setActiveTabState] = useState<TabType>(getInitialTab);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [cachedShifts, setCachedShifts] = useState<ShiftHistoryItem[]>(() => {
+    try {
+      const cached = sessionStorage.getItem('fb_cache_shifts');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
   const [activeShift, setActiveShift] = useState<any>(() => {
     try {
       const cached = sessionStorage.getItem('fb_cache_active_shift');
@@ -81,6 +83,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const selectTab = (tab: TabType) => {
     setActiveTabState(tab);
+    setIsMobileSidebarOpen(false);
     localStorage.setItem('fb_admin_tab', tab);
     window.location.hash = `#/admin?tab=${tab}`;
   };
@@ -123,92 +126,280 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   if (!currentUser || currentUser.role !== 'SUPER_ADMIN') {
     return (
       <div className="h-screen w-screen bg-cafe-bg flex items-center justify-center p-4 select-none">
-        <div className="max-w-md w-full p-6 rounded-xl border border-red-300 bg-red-50 text-center space-y-4">
-          <div className="w-12 h-12 mx-auto rounded-full bg-red-100 flex items-center justify-center text-red-600">
-            <ShieldAlert size={26} />
+        <div className="max-w-sm w-full p-6 rounded-2xl border border-red-200 bg-cafe-surface text-center space-y-4 shadow-lg">
+          <div className="w-11 h-11 mx-auto rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-red-600">
+            <ShieldAlert size={22} />
           </div>
-          <h2 className="text-lg font-black text-red-950">Access Denied</h2>
-          <p className="text-xs text-red-800 leading-relaxed">
-            The Super Admin management portal requires administrative privileges. You are currently logged in as a non-administrative account.
-          </p>
+          <div className="space-y-1">
+            <h2 className="text-base font-black tracking-tight text-cafe-black">Access Denied</h2>
+            <p className="text-xs text-cafe-grey">Admin privileges required.</p>
+          </div>
           <button
             onClick={onBackToPOS}
-            className="h-9 px-5 rounded bg-cafe-black text-cafe-bg hover:bg-zinc-800 text-xs font-bold transition-colors cursor-pointer"
+            className="h-9 px-5 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold transition-colors cursor-pointer"
           >
-            Return to POS Counter
+            Back to POS
           </button>
         </div>
       </div>
     );
   }
 
-  const tabs: { id: TabType; label: string; icon: React.ReactNode; shortcut: string }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={15} />, shortcut: '1' },
-    { id: 'orders', label: 'Orders', icon: <ReceiptText size={15} />, shortcut: '2' },
-    { id: 'staff', label: 'Staff Roster', icon: <Users size={15} />, shortcut: '3' },
-    { id: 'inventory', label: 'Live Stock', icon: <Layers size={15} />, shortcut: '4' },
-    { id: 'menu', label: 'Catalog & Out of Stock', icon: <ShoppingBag size={15} />, shortcut: '5' },
-    { id: 'shifts', label: 'Shift Accounting', icon: <Clock size={15} />, shortcut: '6' },
-    { id: 'coupons', label: 'Coupons', icon: <Tag size={15} />, shortcut: '7' },
-    { id: 'customers', label: 'Customers', icon: <UserCheck size={15} />, shortcut: '8' },
+  const tabs: { id: TabType; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'orders', label: 'Orders' },
+    { id: 'staff', label: 'Staff' },
+    { id: 'inventory', label: 'Inventory' },
+    { id: 'vendors', label: 'Vendors' },
+    { id: 'menu', label: 'Menu' },
+    { id: 'shifts', label: 'Shifts' },
+    { id: 'coupons', label: 'Coupons' },
+    { id: 'customers', label: 'Customers' },
   ];
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-cafe-bg text-cafe-black select-none overflow-hidden font-sans">
-      {/* Top Navigation */}
-      <Navbar
-        cashierName={activeShift ? activeShift.cashier : currentUser.name}
-        cashierUsername={activeShift?.cashierUsername}
-        shiftStatus={activeShift ? 'OPEN' : 'CLOSED'}
-        shiftStartTime={activeShift?.startTime}
-        shiftTotalSales={activeShift?.totalSales || 0}
-        shiftOrdersCount={activeShift?.ordersCount || 0}
-        expectedCash={activeShift?.expectedCash || 0}
-        userRole={currentUser.role}
-        currentView="ADMIN"
-        onToggleView={onBackToPOS}
-        onLogout={onLogout}
-      />
-
-      {/* Subheader / Tabs Header */}
-      <div className="border-b border-cafe-border bg-cafe-surface px-4 py-2 flex items-center justify-between shrink-0">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => selectTab(tab.id)}
-              className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'bg-cafe-black text-cafe-bg shadow-xs'
-                  : 'text-cafe-grey hover:bg-cafe-hover hover:text-cafe-black'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] px-1 py-0.2 rounded font-mono ${
-                  activeTab === tab.id ? 'bg-zinc-800 text-zinc-300' : 'bg-cafe-bg text-cafe-grey'
-                }`}
-              >
-                {tab.shortcut}
-              </span>
-            </button>
-          ))}
-        </div>
+    <div className="h-screen w-screen flex flex-col bg-cafe-bg text-cafe-black select-none overflow-hidden font-sans relative">
+      {/* Background Watermark Logo */}
+      <div className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
+        <img
+          src="/logo.png"
+          alt="Fizz & Brew Watermark"
+          className="w-[450px] sm:w-[600px] md:w-[750px] lg:w-[850px] max-w-[85vw] max-h-[85vh] object-contain opacity-45 select-none mix-blend-multiply transition-opacity"
+        />
       </div>
 
-      {/* Main Tab Content Area */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-7xl w-full mx-auto">
-        {activeTab === 'overview' && <OverviewTab onSelectTab={selectTab} />}
-        {activeTab === 'orders' && <OrdersTab />}
-        {activeTab === 'staff' && <StaffTab currentUserId={currentUser.userId} />}
-        {activeTab === 'inventory' && <InventoryTab />}
-        {activeTab === 'menu' && <MenuTab />}
-        {activeTab === 'shifts' && <ShiftsTab />}
-        {activeTab === 'coupons' && <CouponsTab />}
-        {activeTab === 'customers' && <CustomersTab />}
-      </main>
+      {/* Top Navigation */}
+      <div className="relative z-10">
+        <Navbar
+          cashierName={activeShift ? activeShift.cashier : currentUser.name}
+          cashierUsername={activeShift?.cashierUsername}
+          shiftStatus={activeShift ? 'OPEN' : 'CLOSED'}
+          shiftStartTime={activeShift?.startTime}
+          shiftTotalSales={activeShift?.totalSales || 0}
+          shiftOrdersCount={activeShift?.ordersCount || 0}
+          expectedCash={activeShift?.expectedCash || 0}
+          userRole={currentUser.role}
+          currentView="ADMIN"
+          onToggleView={onBackToPOS}
+          onToggleAdminSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
+          onLogout={onLogout}
+        />
+      </div>
+
+      {/* Responsive Body: Persistent Left Sidebar (md+) + Slide-over Drawer (<md) + Main Content */}
+      <div className="relative z-10 flex-1 min-h-0 flex overflow-hidden">
+        {/* Desktop Left Sidebar */}
+        <aside
+          aria-label="Admin Sidebar"
+          className="hidden md:flex md:w-52 lg:w-56 shrink-0 border-r border-cafe-border/80 bg-cafe-surface/95 backdrop-blur-md p-3 flex-col gap-1 overflow-y-auto"
+        >
+          <div className="flex-1 flex flex-col gap-0.5">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => selectTab(tab.id)}
+                  className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center transition-all duration-150 cursor-pointer text-left ${
+                    isActive
+                      ? 'bg-cafe-black text-cafe-bg shadow-sm'
+                      : 'text-cafe-grey hover:bg-cafe-bg/70 hover:text-cafe-black'
+                  }`}
+                >
+                  <span className="truncate tracking-tight">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Logged-in Admin Info Footer */}
+          <div className="mt-auto pt-3 border-t border-cafe-border/70">
+            <div className="px-2.5 py-2 rounded-xl bg-cafe-bg/55 border border-cafe-border/80 flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-cafe-black text-cafe-bg flex items-center justify-center text-[11px] font-black shrink-0">
+                {(currentUser.name || 'A').charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 leading-tight">
+                <div className="text-xs font-bold text-cafe-black truncate">{currentUser.name}</div>
+                <div className="text-[10px] font-mono text-cafe-grey truncate">@{currentUser.username}</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Over Sidebar Drawer (< md) */}
+        {isMobileSidebarOpen && (
+          <div className="md:hidden fixed inset-0 z-50 flex">
+            <div
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+              onClick={() => setIsMobileSidebarOpen(false)}
+            />
+            <aside
+              aria-label="Mobile Admin Sidebar"
+              className="relative z-10 w-60 max-w-[80vw] h-full bg-cafe-surface border-r border-cafe-border p-3.5 flex flex-col gap-1 shadow-2xl overflow-y-auto"
+            >
+              <div className="flex items-center justify-between pb-2.5 mb-1 border-b border-cafe-border/80">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-cafe-grey">
+                  Menu
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSidebarOpen(false)}
+                  aria-label="Close admin menu"
+                  className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover flex items-center justify-center text-cafe-black cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div className="flex-1 flex flex-col gap-0.5">
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => selectTab(tab.id)}
+                      className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition-all cursor-pointer text-left ${
+                        isActive
+                          ? 'bg-cafe-black text-cafe-bg shadow-sm'
+                          : 'text-cafe-grey hover:bg-cafe-bg/70 hover:text-cafe-black'
+                      }`}
+                    >
+                      <span className="truncate tracking-tight">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Logged-in Admin Info Footer */}
+              <div className="mt-auto pt-3 border-t border-cafe-border/70">
+                <div className="px-2.5 py-2 rounded-xl bg-cafe-bg/55 border border-cafe-border/80 flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-cafe-black text-cafe-bg flex items-center justify-center text-[11px] font-black shrink-0">
+                    {(currentUser.name || 'A').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-xs font-bold text-cafe-black truncate">{currentUser.name}</div>
+                    <div className="text-[10px] font-mono text-cafe-grey truncate">@{currentUser.username}</div>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* Main Tab Content Area */}
+        <main className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6">
+          <div className="max-w-7xl w-full mx-auto space-y-5">
+            {/* Global Admin Search Bar */}
+            <div className="relative">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-cafe-grey" />
+              <input
+                type="text"
+                value={globalSearch}
+                onFocus={async () => {
+                  if (cachedShifts.length === 0) {
+                    try {
+                      const data = await adminApi.getShiftHistory();
+                      setCachedShifts(data.shifts);
+                      sessionStorage.setItem('fb_cache_shifts', JSON.stringify(data.shifts));
+                    } catch {
+                      // ignore background fetch error
+                    }
+                  }
+                }}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Search sections or shifts..."
+                className="w-full h-10 pl-9 pr-9 rounded-xl border border-cafe-border bg-cafe-surface/95 text-xs font-medium text-cafe-black placeholder:text-cafe-grey/70 focus:border-cafe-black focus:outline-hidden shadow-xs transition-colors"
+              />
+              {globalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setGlobalSearch('')}
+                  aria-label="Clear global search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-cafe-grey hover:text-cafe-black cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              )}
+
+              {globalSearch.trim().length > 0 && (() => {
+                const q = globalSearch.trim().toLowerCase();
+                const matchedTabs = tabs.filter((t) => t.label.toLowerCase().includes(q));
+                const matchedShifts = cachedShifts
+                  .filter(
+                    (s) =>
+                      s.cashierName.toLowerCase().includes(q) ||
+                      s.cashierUsername.toLowerCase().includes(q) ||
+                      new Date(s.startTime).toLocaleDateString().toLowerCase().includes(q) ||
+                      (s.variance !== null && String(Math.abs(s.variance)).includes(q))
+                  )
+                  .slice(0, 5);
+
+                return (
+                  <div className="absolute left-0 right-0 top-11 z-30 rounded-xl border border-cafe-border bg-cafe-surface shadow-xl p-1.5 space-y-0.5 max-h-72 overflow-y-auto">
+                    {matchedTabs.length === 0 && matchedShifts.length === 0 ? (
+                      <div className="px-3 py-2.5 text-xs text-cafe-grey">No matches.</div>
+                    ) : (
+                      <>
+                        {matchedTabs.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              selectTab(t.id);
+                              setGlobalSearch('');
+                            }}
+                            className="w-full px-3 py-2 rounded-lg hover:bg-cafe-bg/70 text-left text-xs font-bold text-cafe-black flex items-center justify-between cursor-pointer transition-colors"
+                          >
+                            <span>{t.label}</span>
+                            <span className="text-[10px] font-semibold text-cafe-grey uppercase tracking-wider">Tab</span>
+                          </button>
+                        ))}
+                        {matchedShifts.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => {
+                              selectTab('shifts');
+                              setGlobalSearch('');
+                            }}
+                            className="w-full px-3 py-2 rounded-lg hover:bg-cafe-bg/70 text-left text-xs flex items-center justify-between cursor-pointer transition-colors"
+                          >
+                            <div>
+                              <span className="font-bold text-cafe-black">{s.cashierName}</span>
+                              <span className="text-cafe-grey ml-2 text-[11px] tabular-nums">
+                                {new Date(s.startTime).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <span className="font-mono tabular-nums text-[11px] font-bold text-cafe-black">
+                              {s.variance !== null
+                                ? s.variance < 0
+                                  ? `-Rs. ${Math.abs(s.variance).toLocaleString()}`
+                                  : s.variance > 0
+                                  ? `+Rs. ${s.variance.toLocaleString()}`
+                                  : 'Rs. 0'
+                                : 'Active'}
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {activeTab === 'overview' && <OverviewTab onSelectTab={selectTab} />}
+            {activeTab === 'orders' && <OrdersTab />}
+            {activeTab === 'staff' && <StaffTab currentUserId={currentUser.userId} />}
+            {activeTab === 'inventory' && <InventoryTab />}
+            {activeTab === 'vendors' && <VendorsTab />}
+            {activeTab === 'menu' && <MenuTab />}
+            {activeTab === 'shifts' && <ShiftsTab />}
+            {activeTab === 'coupons' && <CouponsTab />}
+            {activeTab === 'customers' && <CustomersTab />}
+          </div>
+        </main>
+      </div>
     </div>
   );
 };

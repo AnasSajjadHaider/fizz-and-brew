@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma.js';
 import { generateToken } from '../middleware/auth.js';
-import { formatActiveShift } from './shiftController.js';
+import { formatActiveShift, getNextInvoicePreview } from './shiftController.js';
 import { LoginSchema, VerifyAdminPasswordSchema, UserRole } from '@fizz-and-brew/shared';
 
 export async function login(req: Request, res: Response) {
@@ -53,7 +53,11 @@ export async function login(req: Request, res: Response) {
       orderBy: { createdAt: 'desc' },
     });
     if (openShift) {
-      activeShift = formatActiveShift(openShift);
+      const nextInvoiceNumber = await getNextInvoicePreview();
+      activeShift = {
+        ...formatActiveShift(openShift),
+        nextInvoiceNumber,
+      };
     }
   }
 

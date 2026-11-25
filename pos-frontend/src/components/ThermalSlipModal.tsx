@@ -71,6 +71,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     }
 
     if (orderId) {
+      setSlipText('');
+      setKotText('');
       const fetchSlip = async () => {
         try {
           if (type === 'KOT') {
@@ -97,7 +99,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
 
   // Handle single-click print
   const handlePrint = async () => {
-    if (!orderId && !slipText) return;
+    if (isPrinting || (!orderId && !slipText)) return;
     setIsPrinting(true);
     try {
       if (orderId) {
@@ -164,8 +166,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
         </div>
 
         {/* Thermal Slip Body - Authentic 80mm Paper Style */}
-        <div className="p-4 overflow-y-auto flex-1 flex justify-center bg-zinc-200/60">
-          <div className="bg-white text-black p-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 w-[380px]">
+        <div className="p-4 overflow-y-auto flex-1 flex justify-center items-start bg-zinc-200/60">
+          <div className="bg-white text-black px-5 py-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 w-fit max-w-full">
             {/* Dashed paper cut indicator */}
             <div className="border-b border-dashed border-zinc-400 pb-2 mb-2 text-center text-[10px] text-zinc-400">
               - - - - - THERMAL SLIP - - - - -
@@ -210,7 +212,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           <button
             type="button"
             onClick={handlePrint}
-            disabled={isPrinting || !orderId}
+            disabled={isPrinting || (!orderId && !slipText)}
             className={`flex-1 h-10 px-4 rounded text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
               printedSuccess
                 ? 'bg-green-600 text-white'

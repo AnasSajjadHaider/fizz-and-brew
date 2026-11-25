@@ -1,18 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid } from 'lucide-react';
+import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid, ClipboardList } from 'lucide-react';
 import { EditProductImageModal } from './EditProductImageModal';
 import { AddCategoryModal } from './AddCategoryModal';
 import { AddProductModal } from './AddProductModal';
 import { EditProductModal } from './EditProductModal';
 import { ManageTablesModal } from './ManageTablesModal';
+import { RecipeModal, RecipeVariantTarget, CopyableVariantOption } from './RecipeModal';
 
 interface MenuVariant {
   id: string;
   name: string;
   price: number;
   isAvailable: boolean;
+  recipes?: Array<{ id: string; _count?: { items: number } }>;
 }
 
 interface MenuProduct {
@@ -50,6 +52,18 @@ export const MenuTab: React.FC = () => {
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [isManageTablesOpen, setIsManageTablesOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [recipeVariant, setRecipeVariant] = useState<RecipeVariantTarget | null>(null);
+
+  const copyOptions: CopyableVariantOption[] = categories.flatMap((cat) =>
+    cat.products.flatMap((prod) =>
+      (prod.variants || [])
+        .filter((v) => (v.recipes?.[0]?._count?.items || 0) > 0)
+        .map((v) => ({
+          id: v.id,
+          label: `${prod.name} (${v.name})`,
+        }))
+    )
+  );
 
   const fetchMenu = async (isManual = false) => {
     if (isManual) setLoading(true);
@@ -138,15 +152,15 @@ export const MenuTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Search & Category Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1 max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search menu item or category..."
-            className="w-full h-9 pl-9 pr-3 rounded border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
+            placeholder="Search menu..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
           />
         </div>
 
@@ -154,7 +168,7 @@ export const MenuTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsManageTablesOpen(true)}
-            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <LayoutGrid size={14} />
             <span>Tables</span>
@@ -163,7 +177,7 @@ export const MenuTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsAddCategoryOpen(true)}
-            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Layers size={14} />
             <span>+ Category</span>
@@ -172,17 +186,17 @@ export const MenuTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsAddProductOpen(true)}
-            className="h-9 px-3 rounded-xl bg-cafe-black text-white hover:opacity-95 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+            className="h-9 px-3.5 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Plus size={14} />
-            <span>+ Add Product</span>
+            <span>Add Product</span>
           </button>
 
           <button
             onClick={() => fetchMenu(true)}
             disabled={loading}
-            className="h-9 w-9 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer shadow-2xs transition-colors"
-            title="Refresh menu"
+            className="h-9 w-9 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer transition-colors"
+            title="Refresh"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -193,19 +207,19 @@ export const MenuTab: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
         <button
           onClick={() => setActiveCategoryId('ALL')}
-          className={`h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer ${
             activeCategoryId === 'ALL'
               ? 'bg-cafe-black text-cafe-bg'
               : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
           }`}
         >
-          All Items ({allProducts.length})
+          All ({allProducts.length})
         </button>
         {categories.map((cat) => (
           <button
             key={cat.id}
             onClick={() => setActiveCategoryId(cat.id)}
-            className={`h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer ${
               activeCategoryId === cat.id
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
@@ -217,7 +231,7 @@ export const MenuTab: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
+        <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
           {error}
         </div>
       )}
@@ -225,28 +239,28 @@ export const MenuTab: React.FC = () => {
       {/* Products & Variants Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {filteredProducts.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-cafe-grey font-medium border border-cafe-border rounded-xl bg-cafe-surface">
-            {loading ? 'Loading catalog items...' : 'No menu items match criteria.'}
+          <div className="col-span-full py-12 text-center text-xs text-cafe-grey font-medium border border-cafe-border rounded-2xl bg-cafe-surface">
+            {loading ? 'Loading...' : 'No items.'}
           </div>
         ) : (
           filteredProducts.map((p) => (
             <div
               key={p.id}
-              className={`p-4 rounded-xl border transition-all shadow-xs space-y-3 ${
+              className={`p-4 rounded-2xl border transition-all shadow-xs space-y-3 ${
                 p.isAvailable
                   ? 'border-cafe-border bg-cafe-surface'
-                  : 'border-red-200 bg-red-50/40 opacity-75'
+                  : 'border-red-200 bg-red-50/40 opacity-80'
               }`}
             >
               {/* Product Header & Main Toggle */}
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start gap-3 min-w-0">
                   {/* Picture Thumbnail / Upload trigger */}
                   <button
                     type="button"
                     onClick={() => setEditingImageProduct(p)}
-                    title="Click to add or change picture"
-                    className="w-12 h-12 rounded-xl border border-cafe-border bg-cafe-bg overflow-hidden shrink-0 flex items-center justify-center group relative cursor-pointer hover:border-cafe-black transition-all shadow-2xs"
+                    title="Photo"
+                    className="w-11 h-11 rounded-xl border border-cafe-border bg-cafe-bg overflow-hidden shrink-0 flex items-center justify-center group relative cursor-pointer hover:border-cafe-black transition-all"
                   >
                     {p.imageUrl ? (
                       <img
@@ -256,22 +270,21 @@ export const MenuTab: React.FC = () => {
                       />
                     ) : (
                       <div className="flex flex-col items-center text-cafe-grey group-hover:text-cafe-black">
-                        <Camera size={16} />
-                        <span className="text-[8px] font-bold mt-0.5">Photo</span>
+                        <Camera size={15} />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
-                      <Camera size={14} />
+                      <Camera size={13} />
                     </div>
                   </button>
 
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block truncate">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block truncate">
                       {p.categoryName}
                     </span>
-                    <h4 className="font-extrabold text-sm text-cafe-black leading-tight truncate">{p.name}</h4>
+                    <h4 className="font-extrabold text-sm tracking-tight text-cafe-black leading-tight truncate">{p.name}</h4>
                     {p.description && (
-                      <p className="text-xs text-cafe-grey line-clamp-1 mt-0.5">{p.description}</p>
+                      <p className="text-[11px] text-cafe-grey line-clamp-1 mt-0.5">{p.description}</p>
                     )}
                   </div>
                 </div>
@@ -281,8 +294,8 @@ export const MenuTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingProduct(p)}
-                    title="Edit product, sizes & prices"
-                    className="w-7 h-7 rounded-full border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
+                    title="Edit"
+                    className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black text-cafe-grey flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <Edit3 size={13} />
                   </button>
@@ -290,8 +303,8 @@ export const MenuTab: React.FC = () => {
                   {/* 1-Click Product Level Toggle */}
                   <button
                     onClick={() => handleToggleProduct(p)}
-                    title={p.isAvailable ? 'Click to mark Out of Stock' : 'Click to make Available'}
-                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                    title={p.isAvailable ? 'Out' : 'In'}
+                    className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
                       p.isAvailable
                         ? 'bg-green-100 text-green-900 border border-green-300 hover:bg-green-200'
                         : 'bg-red-600 text-white hover:bg-red-700'
@@ -299,13 +312,13 @@ export const MenuTab: React.FC = () => {
                   >
                     {p.isAvailable ? (
                       <>
-                        <Check size={12} />
-                        <span>Available</span>
+                        <Check size={11} />
+                        <span>In</span>
                       </>
                     ) : (
                       <>
-                        <X size={12} />
-                        <span>Out of Stock</span>
+                        <X size={11} />
+                        <span>Out</span>
                       </>
                     )}
                   </button>
@@ -314,36 +327,63 @@ export const MenuTab: React.FC = () => {
 
               {/* Variants Sub-grid */}
               {p.variants && p.variants.length > 0 && (
-                <div className="pt-2 border-t border-cafe-border/60 space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
-                    Sizes & Variants
+                <div className="pt-2.5 border-t border-cafe-border/60 space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">
+                    Variants
                   </span>
                   <div className="space-y-1">
                     {p.variants.map((v) => (
                       <div
                         key={v.id}
-                        className="flex items-center justify-between p-1.5 rounded bg-cafe-bg text-xs"
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-cafe-bg/60 border border-cafe-border/50 text-xs"
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold">{v.name}</span>
-                          <span className="font-mono text-cafe-grey">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-cafe-black truncate">{v.name}</span>
+                          <span className="font-mono tabular-nums text-cafe-grey text-[11px]">
                             Rs. {Number(v.price).toLocaleString()}
                           </span>
                         </div>
 
-                        <button
-                          onClick={() => handleToggleVariant(v, p.id)}
-                          disabled={!p.isAvailable}
-                          className={`h-6 px-2 rounded text-[10px] font-bold transition-all cursor-pointer ${
-                            !p.isAvailable
-                              ? 'opacity-40 cursor-not-allowed bg-zinc-200 text-zinc-600'
-                              : v.isAvailable
-                              ? 'bg-green-700 text-white'
-                              : 'bg-red-600 text-white'
-                          }`}
-                        >
-                          {v.isAvailable ? 'Available' : 'Unavailable'}
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecipeVariant({
+                                id: v.id,
+                                name: v.name,
+                                productName: p.name,
+                                price: Number(v.price),
+                              })
+                            }
+                            title="Recipe"
+                            className={`h-6 px-2 rounded-lg border text-[10px] font-bold tabular-nums inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                              (v.recipes?.[0]?._count?.items || 0) > 0
+                                ? 'border-cafe-black bg-cafe-surface text-cafe-black hover:bg-cafe-black hover:text-cafe-bg'
+                                : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                            }`}
+                          >
+                            <ClipboardList size={10} />
+                            <span>
+                              {(v.recipes?.[0]?._count?.items || 0) > 0
+                                ? `${v.recipes![0]._count!.items}`
+                                : 'Recipe'}
+                            </span>
+                          </button>
+
+                          <button
+                            onClick={() => handleToggleVariant(v, p.id)}
+                            disabled={!p.isAvailable}
+                            className={`h-6 px-2 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                              !p.isAvailable
+                                ? 'opacity-40 cursor-not-allowed bg-zinc-200 text-zinc-600'
+                                : v.isAvailable
+                                ? 'bg-green-700 text-white'
+                                : 'bg-red-600 text-white'
+                            }`}
+                          >
+                            {v.isAvailable ? 'In' : 'Out'}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -404,6 +444,15 @@ export const MenuTab: React.FC = () => {
       <ManageTablesModal
         isOpen={isManageTablesOpen}
         onClose={() => setIsManageTablesOpen(false)}
+      />
+
+      {/* Recipe & Stock Deduction Modal */}
+      <RecipeModal
+        isOpen={Boolean(recipeVariant)}
+        variant={recipeVariant}
+        copyOptions={copyOptions}
+        onClose={() => setRecipeVariant(null)}
+        onSaved={() => fetchMenu(true)}
       />
     </div>
   );

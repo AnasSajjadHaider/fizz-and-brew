@@ -72,33 +72,33 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-cafe-surface border border-cafe-border rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <div className="p-4 border-b border-cafe-border flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-cafe-border/80 flex items-center justify-between">
           <div>
-            <h3 className="font-extrabold text-base text-cafe-black">Update Product Picture</h3>
-            <p className="text-xs text-cafe-grey">{product.name} {product.categoryName ? `• ${product.categoryName}` : ''}</p>
+            <h3 className="font-black text-sm tracking-tight text-cafe-black">Product Photo</h3>
+            <p className="text-[11px] text-cafe-grey">{product.name}{product.categoryName ? ` · ${product.categoryName}` : ''}</p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-full text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover flex items-center justify-center cursor-pointer transition-colors"
           >
-            <X size={18} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Modal Body */}
         <div className="p-5 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg border border-red-300 bg-red-50 text-red-800 text-xs font-semibold">
+            <div className="p-2.5 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-semibold">
               {error}
             </div>
           )}
 
           {/* Preview Box */}
           <div className="flex flex-col items-center justify-center">
-            <div className="w-48 h-48 rounded-2xl border-2 border-dashed border-cafe-border bg-cafe-bg flex items-center justify-center overflow-hidden relative group">
+            <div className="w-44 h-44 rounded-2xl border-2 border-dashed border-cafe-border bg-cafe-bg/50 flex items-center justify-center overflow-hidden relative group">
               {previewUrl ? (
                 <img
                   src={previewUrl}
@@ -107,9 +107,8 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-cafe-grey p-4 text-center">
-                  <ImageIcon size={40} className="stroke-1 mb-2 opacity-50" />
-                  <span className="text-xs font-medium">No picture uploaded yet</span>
-                  <span className="text-[10px] text-zinc-400 mt-1">Default placeholder will be displayed</span>
+                  <ImageIcon size={34} className="stroke-1 mb-1.5 opacity-50" />
+                  <span className="text-xs font-medium">No photo</span>
                 </div>
               )}
             </div>
@@ -129,28 +128,28 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-9 px-4 rounded-full border border-cafe-border bg-white text-cafe-black hover:bg-cafe-hover font-semibold text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
+              className="h-9 px-4 rounded-xl border border-cafe-border bg-cafe-bg/70 text-cafe-black hover:bg-cafe-hover font-bold text-xs flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Upload size={14} />
-              <span>{selectedFile ? 'Choose Different Image' : 'Select Image from Computer'}</span>
+              <span>{selectedFile ? 'Change' : 'Choose Photo'}</span>
             </button>
           </div>
 
           {selectedFile && (
-            <p className="text-center text-xs text-zinc-600 truncate">
-              Selected: <span className="font-semibold text-cafe-black">{selectedFile.name}</span> ({(selectedFile.size / 1024).toFixed(0)} KB)
+            <p className="text-center text-[11px] text-cafe-grey truncate tabular-nums">
+              <span className="font-semibold text-cafe-black">{selectedFile.name}</span> ({(selectedFile.size / 1024).toFixed(0)} KB)
             </p>
           )}
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-cafe-border bg-cafe-bg flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-cafe-border/80 bg-cafe-bg/40 flex items-center justify-between gap-2">
           {product.imageUrl ? (
             <button
               type="button"
               disabled={isUploading}
               onClick={handleRemove}
-              className="h-9 px-3 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+              className="h-9 px-3 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <Trash2 size={14} />
               <span>Remove</span>
@@ -164,7 +163,7 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
               type="button"
               disabled={isUploading}
               onClick={onClose}
-              className="h-9 px-4 rounded-lg border border-cafe-border text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+              className="h-9 px-4 rounded-xl border border-cafe-border bg-cafe-surface text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
             >
               Cancel
             </button>
@@ -172,14 +171,14 @@ export const EditProductImageModal: React.FC<EditProductImageModalProps> = ({
               type="button"
               disabled={!selectedFile || isUploading}
               onClick={handleUpload}
-              className="h-9 px-5 rounded-lg bg-cafe-black text-white hover:bg-black text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-colors"
+              className="h-9 px-5 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               {isUploading ? (
-                <span>Saving...</span>
+                <span>...</span>
               ) : (
                 <>
                   <Check size={14} />
-                  <span>Save Picture</span>
+                  <span>Save</span>
                 </>
               )}
             </button>

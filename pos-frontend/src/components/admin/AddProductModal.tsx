@@ -156,38 +156,33 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-lg rounded-2xl border border-cafe-border bg-[#FAF7F4] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="w-full max-w-lg rounded-2xl border border-cafe-border bg-cafe-surface shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-5 py-4 bg-white border-b border-cafe-border flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cafe-bg flex items-center justify-center text-cafe-black">
-              <ShoppingBag size={17} />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-cafe-black">New Menu Product</h3>
-              <p className="text-[11px] text-cafe-grey">Add product with custom photo, sizes and pricing</p>
-            </div>
+        <div className="px-5 py-3.5 border-b border-cafe-border/80 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <ShoppingBag size={15} className="text-cafe-black" />
+            <h3 className="font-black text-sm tracking-tight text-cafe-black">New Product</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-cafe-bg hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 flex-1">
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5 flex-1">
           {error && (
-            <div className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
+            <div className="p-2.5 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
               {error}
             </div>
           )}
 
           {/* Product Image Upload Section */}
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-cafe-border bg-white">
+          <div className="flex items-center gap-3 p-3 rounded-xl border border-cafe-border/80 bg-cafe-bg/40">
             <input
               ref={fileInputRef}
               type="file"
@@ -197,26 +192,25 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             />
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="w-16 h-16 rounded-xl border-2 border-dashed border-cafe-border hover:border-cafe-black bg-cafe-bg overflow-hidden flex flex-col items-center justify-center cursor-pointer transition-colors shrink-0 group relative"
+              className="w-14 h-14 rounded-xl border-2 border-dashed border-cafe-border hover:border-cafe-black bg-cafe-surface overflow-hidden flex flex-col items-center justify-center cursor-pointer transition-colors shrink-0 group relative"
             >
               {previewUrl ? (
                 <>
                   <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
-                    <Camera size={16} />
+                    <Camera size={15} />
                   </div>
                 </>
               ) : (
                 <div className="flex flex-col items-center text-cafe-grey group-hover:text-cafe-black">
-                  <Camera size={18} />
-                  <span className="text-[9px] font-bold mt-0.5">Photo</span>
+                  <Camera size={16} />
                 </div>
               )}
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-cafe-black block">Product Photo</span>
+                <span className="text-xs font-bold text-cafe-black block">Photo</span>
                 {previewUrl && (
                   <button
                     type="button"
@@ -232,31 +226,31 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 )}
               </div>
               <p className="text-[11px] text-cafe-grey mt-0.5 leading-tight truncate">
-                {selectedFile ? selectedFile.name : 'Shows on POS screen and waiter tablet'}
+                {selectedFile ? selectedFile.name : 'Optional'}
               </p>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-1.5 text-xs font-bold text-cafe-mocha hover:underline cursor-pointer inline-flex items-center gap-1"
+                className="mt-1 text-xs font-bold text-cafe-mocha hover:underline cursor-pointer inline-flex items-center gap-1"
               >
                 <Upload size={12} />
-                <span>{previewUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                <span>{previewUrl ? 'Change' : 'Upload'}</span>
               </button>
             </div>
           </div>
 
           {/* Category Dropdown */}
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block mb-1">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
               Category *
             </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-cafe-border bg-white text-xs font-semibold text-cafe-black focus:outline-hidden focus:ring-2 focus:ring-cafe-black"
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-semibold text-cafe-black focus:outline-hidden focus:border-cafe-black"
               required
             >
-              <option value="" disabled>Select category</option>
+              <option value="" disabled>Select</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -267,41 +261,38 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
           {/* Product Name */}
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Product Name *
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+              Name *
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Spanish Latte, Lotus Shake, Double Beef Burger"
-              className="w-full h-10 px-3 rounded-xl border border-cafe-border bg-white text-xs font-semibold text-cafe-black focus:outline-hidden focus:ring-2 focus:ring-cafe-black"
+              placeholder="Product name..."
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-semibold text-cafe-black focus:outline-hidden focus:border-cafe-black"
               required
             />
           </div>
 
           {/* Description */}
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Description (Optional)
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+              Description
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description, taste notes, or ingredients..."
+              placeholder="Optional..."
               rows={2}
-              className="w-full p-2.5 rounded-xl border border-cafe-border bg-white text-xs font-medium text-cafe-black focus:outline-hidden focus:ring-2 focus:ring-cafe-black"
+              className="w-full p-2.5 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black"
             />
           </div>
 
           {/* Kitchen / Barista Token Route Toggle */}
-          <div className="p-3 rounded-xl border border-cafe-border bg-white flex items-center justify-between">
+          <div className="px-3 py-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Coffee size={16} className="text-cafe-mocha" />
-              <div>
-                <span className="text-xs font-bold text-cafe-black block">Barista / Kitchen Token (KOT)</span>
-                <span className="text-[10px] text-cafe-grey">Prints kitchen slip upon placing order</span>
-              </div>
+              <Coffee size={15} className="text-cafe-mocha" />
+              <span className="text-xs font-bold text-cafe-black">Kitchen Token (KOT)</span>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -317,18 +308,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           {/* Sizes / Variants & Prices Builder */}
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
-              <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block">
-                  Sizes & Prices (PKR) *
-                </label>
-                <span className="text-[10px] text-cafe-grey">Add multiple sizes (Regular, Large) or keep single</span>
-              </div>
+              <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">
+                Variants *
+              </label>
               <button
                 type="button"
                 onClick={handleAddVariant}
-                className="h-7 px-2.5 rounded-lg border border-cafe-border bg-white hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-colors"
+                className="h-7 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-colors"
               >
-                <Plus size={13} />
+                <Plus size={12} />
                 <span>Add Size</span>
               </button>
             </div>
@@ -337,15 +325,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               {variants.map((v, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-xl border border-cafe-border bg-white flex items-center gap-2"
+                  className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center gap-2"
                 >
                   <div className="flex-1">
                     <input
                       type="text"
                       value={v.name}
                       onChange={(e) => handleVariantChange(idx, 'name', e.target.value)}
-                      placeholder="Size name (e.g. Regular, Large)"
-                      className="w-full h-8 px-2.5 rounded-lg border border-cafe-border text-xs font-semibold"
+                      placeholder="Size"
+                      className="w-full h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold focus:border-cafe-black focus:outline-hidden"
                       required
                     />
                   </div>
@@ -358,7 +346,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                         handleVariantChange(idx, 'price', e.target.value === '' ? '' : Number(e.target.value))
                       }
                       placeholder="Price"
-                      className="w-full h-8 px-2 rounded-lg border border-cafe-border text-xs font-bold font-mono"
+                      className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-bold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
                       required
                       min={1}
                     />
@@ -367,8 +355,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveVariant(idx)}
-                      className="w-8 h-8 rounded-lg hover:bg-red-50 text-zinc-400 hover:text-red-600 flex items-center justify-center cursor-pointer transition-colors"
-                      title="Remove variant"
+                      className="w-8 h-8 rounded-lg hover:bg-red-50 text-cafe-grey hover:text-red-600 flex items-center justify-center cursor-pointer transition-colors"
+                      title="Remove"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -380,12 +368,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         </form>
 
         {/* Modal Actions Footer */}
-        <div className="p-4 bg-white border-t border-cafe-border grid grid-cols-2 gap-2 shrink-0">
+        <div className="px-5 py-3.5 border-t border-cafe-border/80 bg-cafe-bg/40 grid grid-cols-2 gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="h-10 rounded-xl border border-cafe-border bg-white hover:bg-cafe-hover text-xs font-bold text-cafe-black cursor-pointer transition-colors"
+            className="h-9 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black cursor-pointer transition-colors"
           >
             Cancel
           </button>
@@ -393,14 +381,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={loading}
-            className="h-10 rounded-xl bg-cafe-black text-white hover:opacity-95 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 disabled:opacity-50"
+            className="h-9 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
           >
             {loading ? (
-              <span>Saving Product...</span>
+              <span>...</span>
             ) : (
               <>
-                <Plus size={15} />
-                <span>Save Product</span>
+                <Plus size={14} />
+                <span>Save</span>
               </>
             )}
           </button>

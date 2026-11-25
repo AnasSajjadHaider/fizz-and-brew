@@ -55,85 +55,80 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-[#FAF7F4] shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 bg-white border-b border-cafe-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cafe-bg flex items-center justify-center text-cafe-black">
-              <Layers size={17} />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-cafe-black">New Category</h3>
-              <p className="text-[11px] text-cafe-grey">Organize menu items into sections</p>
-            </div>
+        <div className="px-5 py-3.5 border-b border-cafe-border/80 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Layers size={15} className="text-cafe-black" />
+            <h3 className="font-black text-sm tracking-tight text-cafe-black">New Category</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-cafe-bg hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-cafe-grey hover:text-cafe-black flex items-center justify-center transition-colors cursor-pointer"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
           {error && (
-            <div className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
+            <div className="p-2.5 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
               {error}
             </div>
           )}
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Category Name *
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+              Name *
             </label>
             <input
               ref={inputRef}
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Specialty Fizz, Mocktails, Pastries"
-              className="w-full h-10 px-3 rounded-xl border border-cafe-border bg-white text-sm font-semibold text-cafe-black focus:outline-hidden focus:ring-2 focus:ring-cafe-black"
+              placeholder="Category name..."
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-semibold text-cafe-black focus:outline-hidden focus:border-cafe-black"
               required
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey block mb-1">
-              Display Sort Order (Optional)
+            <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
+              Sort Order
             </label>
             <input
               type="number"
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value === '' ? '' : Number(e.target.value))}
-              placeholder="e.g. 1, 2, 3..."
-              className="w-full h-10 px-3 rounded-xl border border-cafe-border bg-white text-sm font-semibold text-cafe-black focus:outline-hidden focus:ring-2 focus:ring-cafe-black"
+              placeholder="1, 2, 3..."
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-mono tabular-nums font-semibold text-cafe-black focus:outline-hidden focus:border-cafe-black"
             />
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-2 grid grid-cols-2 gap-2">
+          <div className="pt-1 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="h-10 rounded-xl border border-cafe-border bg-white hover:bg-cafe-hover text-xs font-bold text-cafe-black cursor-pointer transition-colors"
+              className="h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-xs font-bold text-cafe-black cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="h-10 rounded-xl bg-cafe-black text-white hover:opacity-95 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 disabled:opacity-50"
+              className="h-9 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
             >
               {loading ? (
-                <span>Creating...</span>
+                <span>...</span>
               ) : (
                 <>
-                  <Plus size={15} />
-                  <span>Create Category</span>
+                  <Plus size={14} />
+                  <span>Create</span>
                 </>
               )}
             </button>

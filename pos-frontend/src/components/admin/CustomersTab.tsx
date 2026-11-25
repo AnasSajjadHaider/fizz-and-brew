@@ -56,77 +56,77 @@ export const CustomersTab: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Users size={18} className="text-cafe-black" />
-          <h2 className="text-lg font-black text-cafe-black">Customers</h2>
-          <span className="px-2.5 py-0.5 rounded-full bg-cafe-surface border border-cafe-border text-xs font-bold text-cafe-grey">
-            {totalCustomers} Total
+          <Users size={17} className="text-cafe-black" />
+          <h2 className="text-lg font-black tracking-tight text-cafe-black">Customers</h2>
+          <span className="px-2.5 py-0.5 rounded-full bg-cafe-surface border border-cafe-border text-xs font-bold tabular-nums text-cafe-grey">
+            {totalCustomers}
           </span>
         </div>
 
-        <div className="relative w-64">
+        <div className="relative w-60">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
-            placeholder="Search phone or name"
+            placeholder="Search..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-9 pl-8 pr-3 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+            className="w-full h-9 pl-8 pr-3 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-medium focus:outline-hidden focus:border-cafe-black"
           />
         </div>
       </div>
 
       {error && (
-        <div className="px-3 py-2 rounded border border-red-300 bg-red-50 text-xs font-semibold text-red-700">
+        <div className="px-3 py-2 rounded-xl border border-red-300 bg-red-50 text-xs font-semibold text-red-700">
           {error}
         </div>
       )}
 
-      <div className="rounded-xl border border-cafe-border bg-cafe-surface overflow-x-auto">
+      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
         {loading ? (
-          <div className="p-8 text-center text-xs text-cafe-grey">Loading...</div>
+          <div className="p-10 text-center text-xs text-cafe-grey">Loading...</div>
         ) : customers.length === 0 ? (
-          <div className="p-8 text-center text-xs text-cafe-grey">No customers</div>
+          <div className="p-10 text-center text-xs text-cafe-grey">No customers.</div>
         ) : (
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-cafe-border bg-cafe-bg text-cafe-grey uppercase text-[11px]">
-                <th className="py-2.5 px-4 font-bold">Phone</th>
-                <th className="py-2.5 px-4 font-bold">Name</th>
-                <th className="py-2.5 px-4 font-bold">Loyalty</th>
-                <th className="py-2.5 px-4 font-bold">Orders</th>
-                <th className="py-2.5 px-4 font-bold">Total Spent</th>
-                <th className="py-2.5 px-4 font-bold">Rewards</th>
-                <th className="py-2.5 px-4 font-bold">Last Order</th>
-                <th className="py-2.5 px-4 font-bold">Joined</th>
+              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey uppercase tracking-widest text-[10px]">
+                <th className="py-3 px-4 font-bold">Phone</th>
+                <th className="py-3 px-4 font-bold">Name</th>
+                <th className="py-3 px-4 font-bold">Loyalty</th>
+                <th className="py-3 px-4 font-bold">Orders</th>
+                <th className="py-3 px-4 font-bold">Spent</th>
+                <th className="py-3 px-4 font-bold">Rewards</th>
+                <th className="py-3 px-4 font-bold">Last</th>
+                <th className="py-3 px-4 font-bold">Joined</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-cafe-border">
+            <tbody className="divide-y divide-cafe-border/80">
               {customers.map((cust) => (
-                <tr key={cust.id} className="hover:bg-cafe-bg/60">
-                  <td className="py-2.5 px-4 font-mono font-bold text-cafe-black">
+                <tr key={cust.id} className="hover:bg-cafe-bg/45 transition-colors">
+                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
                     {cust.phone || '—'}
                   </td>
-                  <td className="py-2.5 px-4 font-semibold text-cafe-black">
+                  <td className="py-3 px-4 font-semibold text-cafe-black">
                     {cust.name || '—'}
                   </td>
-                  <td className="py-2.5 px-4">
-                    <span className="px-2 py-0.5 rounded-full bg-cafe-bg border border-cafe-border font-bold text-cafe-black">
+                  <td className="py-3 px-4">
+                    <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-bold text-cafe-black">
                       {cust.loyaltyPoints} / {targetOrders}
                     </span>
                   </td>
-                  <td className="py-2.5 px-4 font-bold text-cafe-black">
+                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
                     {cust.totalVisits}
                   </td>
-                  <td className="py-2.5 px-4 font-bold text-cafe-black">
+                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
                     Rs. {(cust.totalSpent ?? 0).toLocaleString()}
                   </td>
-                  <td className="py-2.5 px-4 font-semibold text-cafe-grey">
+                  <td className="py-3 px-4 font-mono tabular-nums font-semibold text-cafe-grey">
                     {cust.rewardsRedeemed}x
                   </td>
-                  <td className="py-2.5 px-4 text-cafe-grey">
+                  <td className="py-3 px-4 text-cafe-grey tabular-nums">
                     {formatDate(cust.lastOrderAt)}
                   </td>
-                  <td className="py-2.5 px-4 text-cafe-grey">
+                  <td className="py-3 px-4 text-cafe-grey tabular-nums">
                     {formatDate(cust.createdAt)}
                   </td>
                 </tr>

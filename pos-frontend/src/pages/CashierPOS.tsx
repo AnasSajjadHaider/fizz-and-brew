@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, FileText, LogOut, Shield, AlertTriangle, Clock } from 'lucide-react';
+import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel, ActiveCouponOption, CartDiscountMode } from '../components/pos/OrderReceiptPanel';
 import { TenderModal } from '../components/TenderModal';
 import { CustomerModal } from '../components/CustomerModal';
 import { ShiftModal } from '../components/ShiftModal';
+import { CashMovementModal } from '../components/CashMovementModal';
 import { AdminPasswordModal } from '../components/AdminPasswordModal';
 import { ThermalSlipModal } from '../components/ThermalSlipModal';
 import { CartItem } from '../components/CartSidebar';
@@ -45,27 +46,42 @@ interface CashierPOSProps {
   onLogout?: () => void;
 }
 
+const readSessionJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, onLogout }) => {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    try {
-      const saved = sessionStorage.getItem('fb_active_cart');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+  const [categories, setCategories] = useState<Category[]>(() =>
+    readSessionJson<Category[]>('fb_cache_menu', [])
+  );
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => {
+    const cached = readSessionJson<Category[]>('fb_cache_menu', []);
+    return cached[0]?.id || '';
   });
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [cartItems, setCartItems] = useState<CartItem[]>(() =>
+    readSessionJson<CartItem[]>('fb_active_cart', [])
+  );
   const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'ONLINE'>('DINE_IN');
   const [tableNumber, setTableNumber] = useState<string>('T-01');
-  const [tables, setTables] = useState<Array<{ id: string; name: string; label: string }>>([]);
+  const [tables, setTables] = useState<Array<{ id: string; name: string; label: string }>>(() =>
+    readSessionJson('fb_cache_tables', [])
+  );
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
-  const [activeShift, setActiveShift] = useState<any>(null);
+  const [activeShift, setActiveShift] = useState<any>(() =>
+    readSessionJson('fb_cache_active_shift', null)
+  );
   const shiftTimer = useShiftTimerDetails(activeShift?.startTime);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
-  const [activeCoupons, setActiveCoupons] = useState<ActiveCouponOption[]>([]);
+  const [activeCoupons, setActiveCoupons] = useState<ActiveCouponOption[]>(() =>
+    readSessionJson<ActiveCouponOption[]>('fb_cache_promos', [])
+  );
   const [discountMode, setDiscountMode] = useState<CartDiscountMode>('NONE');
   const [selectedCouponId, setSelectedCouponId] = useState<string>('');
   const [manualDiscountValue, setManualDiscountValue] = useState<string>('');
@@ -111,6 +127,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [isTenderOpen, setIsTenderOpen] = useState(false);
   const [isCustomerOpen, setIsCustomerOpen] = useState(false);
   const [isShiftOpen, setIsShiftOpen] = useState(false);
+  const [isCashMovementOpen, setIsCashMovementOpen] = useState(false);
   const [isAdminAuthOpen, setIsAdminAuthOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [slipModal, setSlipModal] = useState<{
@@ -121,52 +138,59 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     receiptData?: any;
   }>({ isOpen: false, type: 'RECEIPT' });
 
-  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isAdminAuthOpen || isLogoutConfirmOpen || slipModal.isOpen;
+  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isCashMovementOpen || isAdminAuthOpen || isLogoutConfirmOpen || slipModal.isOpen;
 
-  // Load Menu, Shift, and Low Stock counts
+  // Load Menu, Shift, Tables, Promotions, and Tax Config in parallel (SWR)
   const loadInitialData = async () => {
-    try {
-      const menuData = await api.getMenu();
-      if (menuData.categories && menuData.categories.length > 0) {
-        setCategories(menuData.categories);
-        setSelectedCategoryId(menuData.categories[0].id);
-      }
+    const [menuRes, shiftRes, tableRes, promoRes, taxRes] = await Promise.allSettled([
+      api.getMenu(),
+      api.getActiveShift(),
+      api.getTables(),
+      api.getActivePromotions(),
+      api.getTaxConfig(),
+    ]);
 
-      const shiftData = await api.getActiveShift();
-      setActiveShift(shiftData.activeShift);
-      if (!shiftData.activeShift || shiftData.activeShift.isStale) {
+    if (menuRes.status === 'fulfilled' && menuRes.value.categories?.length > 0) {
+      setCategories(menuRes.value.categories);
+      setSelectedCategoryId((prev) => prev || menuRes.value.categories[0].id);
+      try {
+        sessionStorage.setItem('fb_cache_menu', JSON.stringify(menuRes.value.categories));
+      } catch {}
+    }
+
+    if (shiftRes.status === 'fulfilled') {
+      setActiveShift(shiftRes.value.activeShift);
+      try {
+        sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(shiftRes.value.activeShift));
+      } catch {}
+      if (!shiftRes.value.activeShift || shiftRes.value.activeShift.isStale) {
         setIsShiftOpen(true); // Prompt to open or reconcile stale shift
       }
+    }
 
+    if (tableRes.status === 'fulfilled' && tableRes.value.tables?.length > 0) {
+      setTables(tableRes.value.tables);
       try {
-        const tableRes = await api.getTables();
-        if (tableRes.tables && tableRes.tables.length > 0) {
-          setTables(tableRes.tables);
-          if (!tableNumber) {
-            setTableNumber(tableRes.tables[0].name);
-          }
-        }
-      } catch (tableErr) {
-        console.warn('Failed to load dining tables:', tableErr);
+        sessionStorage.setItem('fb_cache_tables', JSON.stringify(tableRes.value.tables));
+      } catch {}
+      if (!tableNumber) {
+        setTableNumber(tableRes.value.tables[0].name);
       }
+    }
 
+    if (promoRes.status === 'fulfilled') {
+      const promos = promoRes.value.promotions || [];
+      setActiveCoupons(promos);
       try {
-        const promoRes = await api.getActivePromotions();
-        setActiveCoupons(promoRes.promotions || []);
-      } catch (promoErr) {
-        console.warn('Failed to load active coupons:', promoErr);
-      }
+        sessionStorage.setItem('fb_cache_promos', JSON.stringify(promos));
+      } catch {}
+    }
 
+    if (taxRes.status === 'fulfilled' && taxRes.value.config) {
+      setTaxConfig(taxRes.value.config);
       try {
-        const taxRes = await api.getTaxConfig();
-        if (taxRes.config) {
-          setTaxConfig(taxRes.config);
-        }
-      } catch (taxErr) {
-        console.warn('Failed to load tax config:', taxErr);
-      }
-    } catch (err) {
-      console.error('Failed to load initial POS data:', err);
+        sessionStorage.setItem('fb_cache_tax', JSON.stringify(taxRes.value.config));
+      } catch {}
     }
   };
 
@@ -180,9 +204,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
   useEffect(() => {
     loadInitialData();
+    // Preload top customers in background for 0ms instant typeahead suggestions
+    api
+      .searchCustomers('')
+      .then((res) => {
+        setLoyaltyTarget(res.targetOrders || 5);
+        sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
+      })
+      .catch(() => {});
   }, []);
 
-  // Debounced live customer search by name or phone (for auto-populate dropdown)
+  // Instant local cache match + fast sub-second DB customer search
   useEffect(() => {
     if (skipNextSearchRef.current) {
       skipNextSearchRef.current = false;
@@ -193,20 +225,49 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setCustomerSuggestions([]);
       return;
     }
+
+    const qLower = q.toLowerCase();
+    const exactPhone = customerPhone.replace(/[\s-]+/g, '').trim();
+    const filterMatches = (list: Array<{ id: string; name: string | null; phone: string | null; loyaltyPoints: number }>) =>
+      list
+        .filter((c) => {
+          const matchesQuery =
+            (c.name || '').toLowerCase().includes(qLower) ||
+            (c.phone || '').toLowerCase().includes(qLower);
+          const isExactAlreadySelected =
+            exactPhone && c.phone === exactPhone && customerName.trim() === (c.name || '');
+          return matchesQuery && !isExactAlreadySelected;
+        })
+        .slice(0, 6);
+
+    try {
+      const cached = sessionStorage.getItem('fb_cache_customers');
+      if (cached) {
+        const localHits = filterMatches(JSON.parse(cached));
+        if (localHits.length > 0) setCustomerSuggestions(localHits);
+      }
+    } catch {
+      // ignore cache parse error
+    }
+
+    let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         const res = await api.searchCustomers(q);
+        if (cancelled) return;
         setLoyaltyTarget(res.targetOrders || 5);
-        const exactPhone = customerPhone.replace(/[\s-]+/g, '').trim();
         const matches = (res.customers || []).filter(
           (c) => !(exactPhone && c.phone === exactPhone && customerName.trim() === (c.name || ''))
         );
         setCustomerSuggestions(matches.slice(0, 6));
       } catch {
-        setCustomerSuggestions([]);
+        if (!cancelled) setCustomerSuggestions([]);
       }
-    }, 250);
-    return () => clearTimeout(timer);
+    }, 100);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [customerPhone, customerName]);
 
   const handleSelectCustomerSuggestion = (cust: {
@@ -263,7 +324,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       } catch {
         // Ignore transient lookup errors
       }
-    }, 300);
+    }, 150);
     return () => clearTimeout(timer);
   }, [customerPhone]);
 
@@ -475,6 +536,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
     const currentCustomerName = customerName || undefined;
     const currentCustomerPhone = customerPhone || undefined;
+    const currentLoyalty = loyaltyInfo;
     const discountPayload = buildOrderDiscountPayload();
 
     const savedWidth: PaperWidth = 80;
@@ -510,6 +572,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       amountPaidCard: cardAmount,
       cashTendered: tendered,
       changeDue,
+      loyaltyPoints: currentLoyalty
+        ? currentLoyalty.isRewardOrder
+          ? currentLoyalty.targetOrders
+          : currentLoyalty.loyaltyPoints + 1
+        : undefined,
+      loyaltyTarget: currentLoyalty ? currentLoyalty.targetOrders : undefined,
+      loyaltyRewardCompleted: currentLoyalty ? currentLoyalty.isRewardOrder : undefined,
     };
 
     setIsTenderOpen(false);
@@ -550,20 +619,49 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         cashTendered: tendered,
       });
 
+      // Immediately patch cached inventory in sessionStorage so Admin -> Inventory reflects deductions in < 1ms
+      if (paidRes.deductions && Object.keys(paidRes.deductions).length > 0) {
+        try {
+          const cachedRaw = sessionStorage.getItem('fb_cache_inventory');
+          if (cachedRaw) {
+            const cachedList = JSON.parse(cachedRaw);
+            if (Array.isArray(cachedList)) {
+              const patched = cachedList.map((ing: any) => {
+                const deducted = Number(paidRes.deductions?.[ing.id] || 0);
+                if (!deducted) return ing;
+                const nextStock = Math.round((Number(ing.currentStock || 0) - deducted) * 10000) / 10000;
+                return {
+                  ...ing,
+                  currentStock: nextStock,
+                  isLowStock: nextStock <= Number(ing.lowStockThreshold || 0),
+                  isNegative: nextStock < 0,
+                };
+              });
+              sessionStorage.setItem('fb_cache_inventory', JSON.stringify(patched));
+            }
+          }
+        } catch {}
+      }
+
       const finalReceiptInput = {
         ...optimisticReceiptInput,
         invoiceNumber: paidRes.order.invoiceNumber,
         dailyTokenNumber: paidRes.order.dailyTokenNumber,
+        loyaltyPoints: paidRes.loyalty ? paidRes.loyalty.loyaltyPoints : optimisticReceiptInput.loyaltyPoints,
+        loyaltyTarget: paidRes.loyalty ? paidRes.loyalty.targetOrders : optimisticReceiptInput.loyaltyTarget,
+        loyaltyRewardCompleted: paidRes.loyalty
+          ? paidRes.loyalty.completed
+          : optimisticReceiptInput.loyaltyRewardCompleted,
       };
 
       setSlipModal((prev) =>
         prev.isOpen
           ? {
-              ...prev,
-              orderId: res.order.id,
-              initialText: formatReceiptText(finalReceiptInput, savedWidth),
-              receiptData: finalReceiptInput,
-            }
+            ...prev,
+            orderId: res.order.id,
+            initialText: formatReceiptText(finalReceiptInput, savedWidth),
+            receiptData: finalReceiptInput,
+          }
           : prev
       );
 
@@ -598,6 +696,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         setIsTenderOpen(false);
         setIsCustomerOpen(false);
         setIsShiftOpen(false);
+        setIsCashMovementOpen(false);
         setIsAdminAuthOpen(false);
       },
     },
@@ -606,7 +705,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
   // Filtered Products Calculation
   const activeCategory = categories.find((c) => c.id === selectedCategoryId) || categories[0];
-  
+
   const displayedProducts = useMemo(() => {
     if (searchQuery.trim().length > 0) {
       const q = searchQuery.toLowerCase();
@@ -627,115 +726,102 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   }, []);
 
   return (
-    <div className="h-screen w-screen bg-cafe-bg p-4 flex gap-4 overflow-hidden font-sans select-none relative">
-      {/* ========================================================
-          BACKGROUND WATERMARK LOGO (50% Opacity)
-          ======================================================== */}
-      <div className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
-        <img
-          src="/logo.png"
-          alt="Fizz & Brew Watermark"
-          className="w-[450px] sm:w-[600px] md:w-[750px] lg:w-[850px] max-w-[85vw] max-h-[85vh] object-contain opacity-50 select-none mix-blend-multiply transition-opacity"
-        />
-      </div>
-
-      {/* ========================================================
-          LEFT STAGE (~72%): Header, Search, Categories, Product Grid
-          ======================================================== */}
-      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5 relative z-10">
-        {/* 1. TOP HEADER BAR */}
-        <header className="h-14 flex items-center justify-between shrink-0 px-1">
+    <div className="h-screen w-screen bg-cafe-bg p-4 flex flex-col gap-3.5 overflow-hidden font-sans select-none relative">
+      {/* 1. FULL-WIDTH TOP HEADER BAR */}
+      <header className="h-14 flex items-center justify-between shrink-0 px-1 relative z-10">
           {/* Brand Identity & Live Date */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3.5">
             <div className="flex items-center gap-2.5">
               <img
                 src="/logo.png"
                 alt="Fizz & Brew Logo"
-                className="w-11 h-11 rounded-2xl object-contain drop-shadow-xs shrink-0"
+                className="w-10 h-10 rounded-xl object-contain bg-cafe-surface border border-cafe-border shadow-2xs shrink-0"
               />
               <div>
-                <h1 className="font-black text-lg md:text-xl text-cafe-black leading-none tracking-tight">
+                <h1 className="font-black text-lg text-cafe-black leading-none tracking-tight">
                   Fizz & Brew
                 </h1>
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400">
+                <span className="text-[9px] font-extrabold uppercase tracking-widest text-cafe-grey">
                   The Spot For Chill
                 </span>
               </div>
             </div>
 
-            <div className="h-6 w-px bg-zinc-300 hidden md:block" />
+            <div className="h-5 w-px bg-cafe-border hidden md:block" />
 
-            <span className="text-xs font-semibold text-zinc-500 hidden md:block">
+            <span className="text-xs font-semibold text-cafe-grey hidden md:block tabular-nums">
               {formattedLiveDate}
             </span>
           </div>
 
           {/* Telemetry, Reports, Cashier Profile */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {/* Live Shift Timer Badge */}
             <button
               type="button"
               onClick={() => setIsShiftOpen(true)}
-              title={activeShift ? "Register is OPEN. Click to view Shift Report (F2)" : "Register is CLOSED. Click to open Shift"}
-              className={`h-9 px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
-                activeShift
+              title="F2"
+              className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums flex items-center gap-1.5 transition-all cursor-pointer ${activeShift
                   ? shiftTimer.isStale
                     ? 'bg-red-50 border-red-300 text-red-700'
                     : shiftTimer.isExtended
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-white border-cafe-border text-cafe-black hover:bg-zinc-50'
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-cafe-surface border-cafe-border text-cafe-black hover:border-cafe-black/40'
                   : 'bg-red-50 border-red-200 text-red-600'
-              }`}
+                }`}
             >
-              <Clock size={14} className={activeShift ? (shiftTimer.isStale ? 'text-red-500' : 'text-green-600 animate-pulse') : 'text-red-500'} />
+              <Clock size={13} className={activeShift ? (shiftTimer.isStale ? 'text-red-500' : 'text-green-600 animate-pulse') : 'text-red-500'} />
               <span>
-                {activeShift ? `Shift: ${shiftTimer.elapsed}` : 'Shift Closed'}
+                {activeShift ? `${shiftTimer.elapsed}` : 'Closed'}
               </span>
             </button>
 
             {/* Orders Badge */}
-            <div className="h-9 px-3.5 rounded-full bg-white border border-cafe-border text-xs font-bold text-cafe-black shadow-2xs flex items-center gap-1.5">
-              <span>Orders:</span>
-              <span className="font-extrabold text-cafe-black px-1.5 py-0.5 rounded-full bg-zinc-100 text-[11px]">
+            <div className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border text-xs font-bold text-cafe-black flex items-center gap-1.5 tabular-nums">
+              <span className="text-cafe-grey">Orders</span>
+              <span className="font-mono font-extrabold text-cafe-black px-1.5 py-0.5 rounded-md bg-cafe-bg text-[11px]">
                 {activeShift?.ordersCount || 0}
               </span>
             </div>
 
-            {/* Shift / Report Button */}
-            <button
-              type="button"
-              onClick={() => setIsShiftOpen(true)}
-              className="h-9 px-3.5 rounded-full bg-white border border-cafe-border hover:bg-zinc-50 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-            >
-              <FileText size={14} />
-              <span>Report</span>
-            </button>
+            {/* Separate Cash Movement Button (only when shift is open) */}
+            {activeShift && (
+              <button
+                type="button"
+                onClick={() => setIsCashMovementOpen(true)}
+                title="Cash In / Out"
+                className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Wallet size={13} />
+                <span>Cash</span>
+              </button>
+            )}
 
             {/* Admin Console Pill (Super Admin only) */}
             {userRole === 'SUPER_ADMIN' && onOpenAdmin && (
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="h-9 px-3.5 rounded-full bg-zinc-900 text-white hover:bg-black text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                className="h-9 px-3 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Shield size={14} />
+                <Shield size={13} />
                 <span>Admin</span>
               </button>
             )}
 
             {/* Cashier / Admin Profile Badge */}
             <div
-              className="h-9 px-3 rounded-full bg-white border border-cafe-border shadow-2xs flex items-center gap-2"
-              title={`${activeShift?.cashierName || 'Cashier'} — ${activeShift ? 'Register Open' : 'Register Closed'}`}
+              className="h-9 px-2.5 rounded-xl bg-cafe-surface border border-cafe-border flex items-center gap-2"
+              title={activeShift?.cashierName || 'Cashier'}
             >
-              <div className="w-6 h-6 rounded-full bg-cafe-black text-cafe-bg font-black text-[11px] flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-cafe-black text-cafe-bg font-black text-[11px] flex items-center justify-center shrink-0">
                 {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'A'}
               </div>
               <span className="text-xs font-bold text-cafe-black hidden sm:inline">
-                {activeShift?.cashierName || (userRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Cashier')}
+                {activeShift?.cashierName || (userRole === 'SUPER_ADMIN' ? 'Admin' : 'Cashier')}
               </span>
               <span
-                className={`w-2 h-2 rounded-full shrink-0 ${activeShift ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]' : 'bg-zinc-300'}`}
+                className={`w-2 h-2 rounded-full shrink-0 ${activeShift ? 'bg-emerald-500' : 'bg-zinc-300'}`}
               />
             </div>
 
@@ -745,31 +831,37 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
                 type="button"
                 onClick={handleLogoutClick}
                 title="Logout"
-                className="w-9 h-9 rounded-full bg-white border border-cafe-border hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-zinc-500 cursor-pointer shadow-2xs transition-colors"
+                className="w-9 h-9 rounded-xl bg-cafe-surface border border-cafe-border hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center text-cafe-grey cursor-pointer transition-colors"
               >
-                <LogOut size={15} />
+                <LogOut size={14} />
               </button>
             )}
           </div>
         </header>
 
-        {/* 2. FULL-WIDTH PILL SEARCH BAR */}
+      {/* Main Workspace: Left Menu Stage + Right Receipt Cart */}
+      <div className="flex-1 min-h-0 flex gap-4 overflow-hidden">
+        {/* ========================================================
+            LEFT STAGE (~72%): Search, Categories, Product Grid
+            ======================================================== */}
+        <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5 relative z-10">
+          {/* 2. FULL-WIDTH PILL SEARCH BAR */}
         <div className="w-full relative shrink-0">
-          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search drinks, frappes, shakes, mocktails, falooda..."
-            className="w-full h-11 pl-11 pr-12 rounded-full border border-cafe-border bg-white text-xs md:text-sm font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black shadow-2xs placeholder:text-zinc-400 transition-colors"
+            placeholder="Search menu..."
+            className="w-full h-10 pl-10 pr-14 rounded-xl border border-cafe-border bg-cafe-surface text-xs md:text-sm font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black shadow-2xs placeholder:text-cafe-grey/70 transition-colors"
           />
-          <div className="absolute right-3.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-zinc-100 text-[11px] font-bold text-zinc-400 border border-zinc-200 select-none">
-            ⌘ / F3
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-cafe-bg text-[10px] font-mono font-bold text-cafe-grey border border-cafe-border select-none">
+            F3
           </div>
         </div>
 
         {/* 3. HERO CATEGORY CARDS STRIP */}
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none shrink-0">
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
           {categories.map((cat) => {
             const isSelected = cat.id === selectedCategoryId && searchQuery.trim().length === 0;
             const itemCount = cat.products.length;
@@ -796,26 +888,37 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         </div>
 
         {/* 4. PRODUCT MATRIX GRID */}
-        <div className="flex-1 overflow-y-auto pr-1 pb-2">
-          {displayedProducts.length === 0 ? (
-            <div className="h-64 flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 p-6 text-center">
-              <p className="font-extrabold text-sm text-zinc-600">No drinks found</p>
-              <p className="text-xs text-zinc-400 mt-1">
-                {searchQuery ? `No menu item matches "${searchQuery}"` : 'This category has no items yet.'}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
-              {displayedProducts.map((prod) => (
-                <ProductCard
-                  key={prod.id}
-                  product={prod}
-                  categoryName={activeCategory?.name || ''}
-                  onSelectVariant={handleSelectVariant}
-                />
-              ))}
-            </div>
-          )}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          {/* Background Watermark Logo centered behind menu */}
+          <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
+            <img
+              src="/logo.png"
+              alt="Fizz & Brew Watermark"
+              className="w-[420px] sm:w-[520px] md:w-[640px] lg:w-[720px] max-w-[85%] max-h-[85%] object-contain opacity-45 select-none mix-blend-multiply transition-opacity"
+            />
+          </div>
+
+          <div className="relative z-10 flex-1 overflow-y-auto pr-1 pb-2">
+            {displayedProducts.length === 0 ? (
+              <div className="h-64 flex flex-col items-center justify-center rounded-2xl border border-dashed border-cafe-border bg-cafe-surface/70 p-6 text-center">
+                <p className="font-extrabold text-sm text-cafe-black">No items</p>
+                <p className="text-xs text-cafe-grey mt-1">
+                  {searchQuery ? `No match for "${searchQuery}"` : 'Empty.'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                {displayedProducts.map((prod) => (
+                  <ProductCard
+                    key={prod.id}
+                    product={prod}
+                    categoryName={activeCategory?.name || ''}
+                    onSelectVariant={handleSelectVariant}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </main>
 
@@ -827,15 +930,15 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           <button
             type="button"
             onClick={() => setIsMobileCartOpen(true)}
-            className="w-full h-12 rounded-full bg-cafe-black text-white px-5 flex items-center justify-between font-extrabold text-xs sm:text-sm shadow-2xl cursor-pointer active:scale-98 transition-transform"
+            className="w-full h-12 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-between font-extrabold text-xs sm:text-sm shadow-2xl cursor-pointer active:scale-98 transition-transform tabular-nums"
           >
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-white/20 text-[11px] flex items-center justify-center font-black">
+              <span className="w-6 h-6 rounded-lg bg-white/15 text-[11px] flex items-center justify-center font-black">
                 {cartItems.reduce((s, i) => s + i.quantity, 0)}
               </span>
-              <span>View Receipt Cart</span>
+              <span>Cart</span>
             </div>
-            <span>Rs. {grandTotal} →</span>
+            <span className="font-mono">Rs. {grandTotal} →</span>
           </button>
         </div>
       )}
@@ -883,8 +986,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           onOpenPay={() => {
             if (cartItems.length > 0) setIsTenderOpen(true);
           }}
-          onVoidCart={() => setIsAdminAuthOpen(true)}
+          onVoidCart={() => {
+            setCartItems([]);
+            clearDiscountState();
+            sessionStorage.removeItem('fb_active_cart');
+          }}
         />
+      </div>
       </div>
 
       {/* Mobile/Tablet Slide-over Drawer (< lg) */}
@@ -927,7 +1035,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
                 setIsMobileCartOpen(false);
                 if (cartItems.length > 0) setIsTenderOpen(true);
               }}
-              onVoidCart={() => setIsAdminAuthOpen(true)}
+              onVoidCart={() => {
+            setCartItems([]);
+            clearDiscountState();
+            sessionStorage.removeItem('fb_active_cart');
+          }}
               onToggleCollapse={() => setIsMobileCartOpen(false)}
             />
           </div>
@@ -967,34 +1079,44 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setActiveShift(res.activeShift || res.shift);
           setIsShiftOpen(false);
         }}
-        onRecordCashMovement={async (type, amount, reason) => {
-          await api.recordCashMovement({ type, amount, reason });
-          const updated = await api.getActiveShift();
-          setActiveShift(updated.activeShift);
-        }}
-        onCloseShift={async (countedCash) => {
-          const res = await api.closeShift({ countedCash });
+        onCloseShift={async (countedCash, notes) => {
+          const res = await api.closeShift({ countedCash, notes });
           setActiveShift(null);
           return res.summary;
         }}
       />
 
+      <CashMovementModal
+        isOpen={isCashMovementOpen}
+        activeShift={activeShift}
+        onClose={() => setIsCashMovementOpen(false)}
+        onRecordCashMovement={async (type, amount, reason) => {
+          const res = await api.recordCashMovement({ type, amount, reason });
+          if (res.activeShift) {
+            setActiveShift(res.activeShift);
+          } else {
+            const updated = await api.getActiveShift();
+            setActiveShift(updated.activeShift);
+          }
+        }}
+      />
+
       {/* Loyalty Completed Congratulations Modal */}
       {loyaltyRewardModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-6 shadow-2xl text-center space-y-4">
-            <div className="text-xs font-black uppercase tracking-wider text-cafe-grey">
-              Loyalty Completed ({loyaltyRewardModal.targetOrders}/{loyaltyRewardModal.targetOrders})
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl text-center space-y-4">
+            <div className="text-[10px] font-black uppercase tracking-widest text-cafe-grey tabular-nums">
+              Loyalty ({loyaltyRewardModal.targetOrders}/{loyaltyRewardModal.targetOrders})
             </div>
-            <h3 className="text-xl font-black text-cafe-black">Congratulations!</h3>
-            <div className="p-3 rounded-xl border border-cafe-border bg-cafe-bg space-y-1">
+            <h3 className="text-lg font-black tracking-tight text-cafe-black">Unlocked!</h3>
+            <div className="p-3 rounded-xl border border-cafe-border/80 bg-cafe-bg/50 space-y-1">
               <div className="text-xs font-bold text-cafe-grey">{loyaltyRewardModal.customerName}</div>
               <div className="text-base font-black text-cafe-black">{loyaltyRewardModal.prizeName}</div>
             </div>
             <button
               type="button"
               onClick={() => setLoyaltyRewardModal((prev) => ({ ...prev, isOpen: false }))}
-              className="w-full h-10 rounded-full bg-cafe-black text-cafe-bg text-xs font-bold hover:opacity-90 cursor-pointer"
+              className="w-full h-9 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold hover:bg-cafe-mocha cursor-pointer transition-colors"
             >
               OK
             </button>
@@ -1004,35 +1126,32 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
       {/* Logout Warning Dialog if Shift is Open */}
       {isLogoutConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-amber-700">
-              <AlertTriangle size={20} />
-              <h3 className="font-extrabold text-sm">Register Still Open</h3>
+              <AlertTriangle size={18} />
+              <h3 className="font-black text-sm tracking-tight">Shift Open</h3>
             </div>
-            <p className="text-xs text-zinc-600 leading-relaxed">
-              You have an active register shift open under <strong className="text-cafe-black">{activeShift?.cashierName || 'Counter Cashier'}</strong> with{' '}
-              <strong className="text-cafe-black">Rs. {Number(activeShift?.expectedCash || 0).toLocaleString()}</strong> expected in the drawer.
+            <p className="text-xs text-cafe-grey leading-relaxed">
+              <strong className="text-cafe-black">{activeShift?.cashierName || 'Cashier'}</strong> ·{' '}
+              <strong className="font-mono tabular-nums text-cafe-black">Rs. {Number(activeShift?.expectedCash || 0).toLocaleString()}</strong> in drawer.
             </p>
-            <p className="text-[11px] text-zinc-400">
-              Do you want to close and reconcile your cash drawer before signing out?
-            </p>
-            <div className="flex flex-col gap-2 pt-2">
+            <div className="flex flex-col gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setIsLogoutConfirmOpen(false);
                   setIsShiftOpen(true);
                 }}
-                className="w-full h-10 rounded bg-cafe-black text-white hover:opacity-90 font-bold text-xs cursor-pointer shadow-xs transition-all"
+                className="w-full h-9 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha font-bold text-xs cursor-pointer transition-colors"
               >
-                End Shift & Count Drawer
+                Close Shift
               </button>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setIsLogoutConfirmOpen(false)}
-                  className="flex-1 h-9 rounded border border-cafe-border hover:bg-zinc-100 font-semibold text-xs cursor-pointer"
+                  className="flex-1 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover font-bold text-xs cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
@@ -1043,9 +1162,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
                       setIsLogoutConfirmOpen(false);
                       onLogout();
                     }}
-                    className="flex-1 h-9 rounded border border-red-200 text-red-600 hover:bg-red-50 font-semibold text-xs cursor-pointer"
+                    className="flex-1 h-9 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-bold text-xs cursor-pointer transition-colors"
                   >
-                    Logout Anyway
+                    Logout
                   </button>
                 )}
               </div>

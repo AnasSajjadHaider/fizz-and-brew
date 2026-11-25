@@ -188,17 +188,17 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-none animate-fadeIn">
-      <div className="w-full max-w-[420px] rounded-2xl border border-cafe-border bg-[#FAF7F4] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 select-none animate-fadeIn">
+      <div className="w-full max-w-[420px] rounded-2xl border border-cafe-border bg-cafe-surface shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modern Header */}
-        <div className="px-5 py-4 bg-white border-b border-cafe-border flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-cafe-border/80 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-cafe-grey">Total Payable</div>
-            <div className="text-2xl font-black text-cafe-black tracking-tight">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey">Total</div>
+            <div className="text-2xl font-black font-mono tabular-nums text-cafe-black tracking-tight">
               Rs. {payableTotal.toLocaleString()}
             </div>
             {taxAmount > 0 && (
-              <div className="text-[11px] font-semibold text-cafe-grey">
+              <div className="text-[11px] font-mono tabular-nums font-semibold text-cafe-grey">
                 Net Rs. {baseNet.toLocaleString()} + Tax ({activeTaxRate}%) Rs. {taxAmount.toLocaleString()}
               </div>
             )}
@@ -206,15 +206,15 @@ export const TenderModal: React.FC<TenderModalProps> = ({
           <button
             onClick={onClose}
             type="button"
-            className="w-9 h-9 rounded-full bg-cafe-bg flex items-center justify-center text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover transition-colors"
+            className="w-8 h-8 rounded-xl border border-cafe-border bg-cafe-bg/70 flex items-center justify-center text-cafe-grey hover:text-cafe-black hover:bg-cafe-hover transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Payment Method Selector */}
         <div className="px-5 pt-3.5 pb-2">
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-cafe-bg rounded-xl border border-cafe-border/80">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-cafe-bg/70 rounded-xl border border-cafe-border/80">
             <button
               type="button"
               onClick={() => {
@@ -226,10 +226,10 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                   inputRef.current?.select();
                 }, 50);
               }}
-              className={`h-11 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 method === 'CASH'
-                  ? 'bg-cafe-black text-white shadow-md'
-                  : 'text-cafe-grey hover:text-cafe-black hover:bg-white/50'
+                  ? 'bg-cafe-black text-cafe-bg shadow-sm'
+                  : 'text-cafe-grey hover:text-cafe-black'
               }`}
             >
               <Banknote className="w-4 h-4" />
@@ -238,10 +238,10 @@ export const TenderModal: React.FC<TenderModalProps> = ({
             <button
               type="button"
               onClick={() => setMethod('CARD')}
-              className={`h-11 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 method === 'CARD'
-                  ? 'bg-cafe-black text-white shadow-md'
-                  : 'text-cafe-grey hover:text-cafe-black hover:bg-white/50'
+                  ? 'bg-cafe-black text-cafe-bg shadow-sm'
+                  : 'text-cafe-grey hover:text-cafe-black'
               }`}
             >
               <CreditCard className="w-4 h-4" />
@@ -258,10 +258,10 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                   splitInputRef.current?.select();
                 }, 50);
               }}
-              className={`h-11 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 method === 'SPLIT'
-                  ? 'bg-cafe-black text-white shadow-md'
-                  : 'text-cafe-grey hover:text-cafe-black hover:bg-white/50'
+                  ? 'bg-cafe-black text-cafe-bg shadow-sm'
+                  : 'text-cafe-grey hover:text-cafe-black'
               }`}
             >
               <Split className="w-4 h-4" />
@@ -278,8 +278,8 @@ export const TenderModal: React.FC<TenderModalProps> = ({
               {/* Tendered Input & Change Readout Displays */}
               <div className="grid grid-cols-2 gap-2">
                 {/* Editable Cash Received Input Box */}
-                <div className="p-3 bg-white rounded-xl border border-cafe-border flex flex-col justify-between focus-within:ring-2 focus-within:ring-cafe-black transition-all shadow-sm">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
+                <div className="p-3 bg-cafe-bg/45 rounded-xl border border-cafe-border flex flex-col justify-between focus-within:border-cafe-black transition-all">
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">
                     Received
                   </label>
                   <div className="flex items-baseline mt-1">
@@ -293,7 +293,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                         setIsPristine(false);
                       }}
                       onFocus={(e) => e.target.select()}
-                      className="w-full text-xl font-black text-cafe-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none tracking-tight"
+                      className="w-full text-xl font-black font-mono tabular-nums text-cafe-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none tracking-tight"
                       placeholder={String(grandTotal)}
                     />
                   </div>
@@ -301,18 +301,18 @@ export const TenderModal: React.FC<TenderModalProps> = ({
 
                 {/* Change Due Readout */}
                 <div
-                  className={`p-3 rounded-xl border flex flex-col justify-between transition-colors shadow-sm ${
+                  className={`p-3 rounded-xl border flex flex-col justify-between transition-colors ${
                     changeDue > 0
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                       : isShort
                       ? 'bg-amber-50 border-amber-300 text-amber-900'
-                      : 'bg-white border-cafe-border text-cafe-black'
+                      : 'bg-cafe-bg/45 border-cafe-border text-cafe-black'
                   }`}
                 >
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-75">
-                    {changeDue > 0 ? 'Change Due' : isShort ? 'Shortage' : 'Change Due'}
+                  <span className="text-[10px] font-bold uppercase tracking-widest opacity-75">
+                    {changeDue > 0 ? 'Change' : isShort ? 'Short' : 'Change'}
                   </span>
-                  <div className="text-xl font-black truncate mt-1">
+                  <div className="text-xl font-black font-mono tabular-nums truncate mt-1">
                     Rs. {(changeDue > 0 ? changeDue : isShort ? grandTotal - tenderedNum : 0).toLocaleString()}
                   </div>
                 </div>
@@ -332,12 +332,12 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                         else if (isBack) handleKeypadPress('BACKSPACE');
                         else handleKeypadPress(k);
                       }}
-                      className={`h-12 rounded-xl font-bold flex items-center justify-center transition-all select-none active:scale-95 ${
+                      className={`h-11 rounded-xl font-bold font-mono flex items-center justify-center transition-all select-none active:scale-95 cursor-pointer ${
                         isClear
                           ? 'bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-sm'
                           : isBack
-                          ? 'bg-cafe-bg border border-cafe-border text-cafe-black hover:bg-cafe-hover'
-                          : 'bg-white border border-cafe-border text-cafe-black hover:bg-cafe-hover text-lg shadow-sm'
+                          ? 'bg-cafe-bg/70 border border-cafe-border text-cafe-black hover:bg-cafe-hover'
+                          : 'bg-cafe-bg/35 border border-cafe-border text-cafe-black hover:bg-cafe-hover text-lg'
                       }`}
                     >
                       {isBack ? <Delete className="w-5 h-5 text-cafe-grey" /> : k}
@@ -350,15 +350,15 @@ export const TenderModal: React.FC<TenderModalProps> = ({
 
           {/* ================= CARD FLOW ================= */}
           {method === 'CARD' && (
-            <div className="py-6 flex flex-col items-center justify-center text-center space-y-4">
-              <div className="w-20 h-20 rounded-2xl bg-cafe-bg border border-cafe-border flex items-center justify-center shadow-inner">
-                <CreditCard className="w-10 h-10 text-cafe-mocha animate-pulse" />
+            <div className="py-6 flex flex-col items-center justify-center text-center space-y-3.5">
+              <div className="w-16 h-16 rounded-2xl bg-cafe-bg/70 border border-cafe-border flex items-center justify-center">
+                <CreditCard className="w-8 h-8 text-cafe-mocha animate-pulse" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-cafe-black">Charge Card</h3>
-                <p className="text-xs text-cafe-grey mt-0.5">Swipe, tap or insert card on POS terminal</p>
+                <h3 className="font-black text-base text-cafe-black tracking-tight">Card</h3>
+                <p className="text-xs text-cafe-grey mt-0.5">Tap or swipe card</p>
               </div>
-              <div className="px-5 py-2.5 rounded-xl bg-white border border-cafe-border text-xl font-black text-cafe-black shadow-sm">
+              <div className="px-5 py-2.5 rounded-xl bg-cafe-bg/50 border border-cafe-border text-xl font-black font-mono tabular-nums text-cafe-black">
                 Rs. {grandTotal.toLocaleString()}
               </div>
             </div>
@@ -368,9 +368,9 @@ export const TenderModal: React.FC<TenderModalProps> = ({
           {method === 'SPLIT' && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 bg-white rounded-xl border border-cafe-border focus-within:ring-2 focus-within:ring-cafe-black transition-all shadow-sm">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
-                    Card Portion
+                <div className="p-3 bg-cafe-bg/45 rounded-xl border border-cafe-border focus-within:border-cafe-black transition-all">
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">
+                    Card
                   </label>
                   <div className="flex items-baseline mt-1">
                     <span className="text-sm font-bold text-cafe-grey mr-1 select-none">Rs.</span>
@@ -383,16 +383,16 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                         setIsSplitPristine(false);
                       }}
                       onFocus={(e) => e.target.select()}
-                      className="w-full text-xl font-black text-cafe-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none tracking-tight"
+                      className="w-full text-xl font-black font-mono tabular-nums text-cafe-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none tracking-tight"
                       placeholder="0"
                     />
                   </div>
                 </div>
-                <div className="p-3 bg-white rounded-xl border border-cafe-border shadow-sm">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cafe-grey block">
-                    Cash Portion
+                <div className="p-3 bg-cafe-bg/45 rounded-xl border border-cafe-border">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">
+                    Cash
                   </span>
-                  <div className="text-xl font-black text-cafe-mocha truncate mt-1">
+                  <div className="text-xl font-black font-mono tabular-nums text-cafe-mocha truncate mt-1">
                     Rs. {splitCashPortion.toLocaleString()}
                   </div>
                 </div>
@@ -412,12 +412,12 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                         else if (isBack) handleKeypadPress('BACKSPACE');
                         else handleKeypadPress(k);
                       }}
-                      className={`h-11 rounded-xl font-bold flex items-center justify-center transition-all select-none active:scale-95 ${
+                      className={`h-11 rounded-xl font-bold font-mono flex items-center justify-center transition-all select-none active:scale-95 cursor-pointer ${
                         isClear
                           ? 'bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-xs'
                           : isBack
-                          ? 'bg-cafe-bg border border-cafe-border text-cafe-black hover:bg-cafe-hover'
-                          : 'bg-white border border-cafe-border text-cafe-black hover:bg-cafe-hover text-base shadow-sm'
+                          ? 'bg-cafe-bg/70 border border-cafe-border text-cafe-black hover:bg-cafe-hover'
+                          : 'bg-cafe-bg/35 border border-cafe-border text-cafe-black hover:bg-cafe-hover text-base'
                       }`}
                     >
                       {isBack ? <Delete className="w-4 h-4 text-cafe-grey" /> : k}
@@ -430,26 +430,26 @@ export const TenderModal: React.FC<TenderModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="px-5 py-3.5 bg-white border-t border-cafe-border grid grid-cols-3 gap-2">
+        <div className="px-5 py-3.5 bg-cafe-bg/40 border-t border-cafe-border/80 grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-12 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-black text-xs font-bold transition-all active:scale-95 flex items-center justify-center"
+            className="h-11 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-black text-xs font-bold transition-all active:scale-95 flex items-center justify-center cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="col-span-2 h-12 rounded-xl bg-cafe-black text-white hover:opacity-95 text-sm font-bold shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+            className="col-span-2 h-11 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-sm font-bold transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
           >
             <Check className="w-4 h-4" />
-            <span>
+            <span className="font-mono tabular-nums">
               {method === 'CASH'
                 ? `Confirm Rs. ${tenderedNum > 0 ? tenderedNum.toLocaleString() : grandTotal.toLocaleString()}`
                 : method === 'CARD'
                 ? `Charge Rs. ${grandTotal.toLocaleString()}`
-                : `Complete Split`}
+                : `Confirm Split`}
             </span>
           </button>
         </div>

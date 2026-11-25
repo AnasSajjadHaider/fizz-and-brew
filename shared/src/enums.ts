@@ -62,3 +62,19 @@ export const DiscountType = {
 
 export type DiscountType = (typeof DiscountType)[keyof typeof DiscountType];
 
+export const IngredientType = {
+  RAW_MATERIAL: 'RAW_MATERIAL',
+  PACKAGING: 'PACKAGING',
+  READY_GOOD: 'READY_GOOD',
+} as const;
+
+export type IngredientType = (typeof IngredientType)[keyof typeof IngredientType];
+
+export const StockLogType = {
+  RESTOCK: 'RESTOCK',
+  ADJUSTMENT: 'ADJUSTMENT',
+  WASTAGE: 'WASTAGE',
+} as const;
+
+export type StockLogType = (typeof StockLogType)[keyof typeof StockLogType];
+

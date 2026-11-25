@@ -108,5 +108,22 @@ describe('ShiftAccountingService (TDD)', () => {
     expect(stale!.durationHours).toBe(20);
     expect(stale!.isStale).toBe(true);
   });
+
+  it('rounds currency values cleanly without IEEE-754 float drift', () => {
+    expect(ShiftAccountingService.roundCurrency(8517.67 + 5000 - 0.1)).toBe(13517.57);
+    expect(ShiftAccountingService.roundCurrency(0.1 + 0.2)).toBe(0.3);
+    expect(ShiftAccountingService.roundCurrency(Number.NaN)).toBe(0);
+  });
+
+  it('summarizes CASH_IN and CASH_OUT movements accurately with rounding', () => {
+    const summary = ShiftAccountingService.summarizeMovements([
+      { type: 'CASH_IN', amount: 100.1 },
+      { type: 'CASH_IN', amount: 200.2 },
+      { type: 'CASH_OUT', amount: 50.55 },
+      { type: 'CASH_OUT', amount: 25.1 },
+    ]);
+    expect(summary.cashIn).toBe(300.3);
+    expect(summary.cashOut).toBe(75.65);
+  });
 });
 

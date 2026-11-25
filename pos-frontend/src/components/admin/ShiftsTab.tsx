@@ -15,6 +15,12 @@ export const ShiftsTab: React.FC = () => {
   });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [minVariance, setMinVariance] = useState('');
+  const [varianceType, setVarianceType] = useState<'ALL' | 'SHORT' | 'OVER'>('ALL');
+  const [tolerance, setTolerance] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('fb_variance_tolerance'));
+    return Number.isFinite(saved) && saved >= 0 ? saved : 10;
+  });
   const [selectedShift, setSelectedShift] = useState<ShiftHistoryItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState('');
@@ -42,66 +48,125 @@ export const ShiftsTab: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const filteredShifts = shifts.filter(
-    (s) =>
-      s.cashierName.toLowerCase().includes(search.toLowerCase()) ||
-      s.cashierUsername.toLowerCase().includes(search.toLowerCase()) ||
-      s.status.toLowerCase().includes(search.toLowerCase())
-  );
+  const parsedMinVariance = minVariance.trim() !== '' ? Number(minVariance) : null;
+
+  const filteredShifts = shifts.filter((s) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      s.cashierName.toLowerCase().includes(q) ||
+      s.cashierUsername.toLowerCase().includes(q) ||
+      s.status.toLowerCase().includes(q) ||
+      new Date(s.startTime).toLocaleDateString().toLowerCase().includes(q) ||
+      (s.notes || '').toLowerCase().includes(q);
+
+    if (!matchesSearch) return false;
+
+    if (varianceType === 'SHORT' && !(s.variance !== null && s.variance < 0)) return false;
+    if (varianceType === 'OVER' && !(s.variance !== null && s.variance > 0)) return false;
+
+    if (parsedMinVariance !== null && Number.isFinite(parsedMinVariance) && parsedMinVariance > 0) {
+      if (s.variance === null || Math.abs(s.variance) < parsedMinVariance) return false;
+    }
+
+    return true;
+  });
 
   return (
     <div className="space-y-4">
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1 max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search cashier or status..."
-            className="w-full h-9 pl-9 pr-3 rounded border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
+            placeholder="Search shifts..."
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-medium focus:border-cafe-black focus:outline-hidden"
           />
         </div>
 
-        <button
-          onClick={() => fetchShifts()}
-          disabled={loading}
-          className="h-9 px-3 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 cursor-pointer ml-auto"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <select
+            value={varianceType}
+            onChange={(e) => setVarianceType(e.target.value as 'ALL' | 'SHORT' | 'OVER')}
+            aria-label="Filter by variance type"
+            className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-semibold text-cafe-black focus:outline-hidden cursor-pointer"
+          >
+            <option value="ALL">All</option>
+            <option value="SHORT">Short</option>
+            <option value="OVER">Over</option>
+          </select>
+
+          <label className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-semibold text-cafe-grey">
+            <span className="whitespace-nowrap">Min ≥</span>
+            <input
+              type="number"
+              min="0"
+              step="10"
+              placeholder="0"
+              value={minVariance}
+              onChange={(e) => setMinVariance(e.target.value)}
+              className="w-16 h-6 px-1.5 rounded-lg border border-cafe-border bg-cafe-bg/70 text-cafe-black font-mono tabular-nums font-bold text-xs text-center focus:outline-hidden"
+            />
+          </label>
+
+          <label className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-semibold text-cafe-grey">
+            <span className="whitespace-nowrap">Tol &lt;</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={tolerance}
+              onChange={(e) => {
+                const val = Math.max(0, Number(e.target.value) || 0);
+                setTolerance(val);
+                localStorage.setItem('fb_variance_tolerance', String(val));
+              }}
+              className="w-12 h-6 px-1.5 rounded-lg border border-cafe-border bg-cafe-bg/70 text-cafe-black font-mono tabular-nums font-bold text-xs text-center focus:outline-hidden"
+            />
+          </label>
+
+          <button
+            onClick={() => fetchShifts()}
+            disabled={loading}
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
+        <div className="p-3 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs font-medium">
           {error}
         </div>
       )}
 
       {/* Shifts Table */}
-      <div className="rounded-xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-cafe-border bg-cafe-bg/60 text-cafe-grey font-bold uppercase tracking-wider">
+              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey font-bold uppercase tracking-widest text-[10px]">
                 <th className="py-3 px-4">Cashier</th>
                 <th className="py-3 px-4">Opened</th>
                 <th className="py-3 px-4">Closed</th>
-                <th className="py-3 px-4">Opening Float</th>
-                <th className="py-3 px-4">Cash Sales</th>
-                <th className="py-3 px-4">Counted Cash</th>
+                <th className="py-3 px-4">Float</th>
+                <th className="py-3 px-4">Cash</th>
+                <th className="py-3 px-4">Counted</th>
                 <th className="py-3 px-4">Variance</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Audit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-cafe-border">
+            <tbody className="divide-y divide-cafe-border/80">
               {filteredShifts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-cafe-grey font-medium">
-                    {loading ? 'Retrieving shift history...' : 'No shift records found.'}
+                  <td colSpan={9} className="py-10 text-center text-cafe-grey font-medium">
+                    {loading ? 'Loading...' : 'No shifts.'}
                   </td>
                 </tr>
               ) : (
@@ -109,21 +174,22 @@ export const ShiftsTab: React.FC = () => {
                   const isShort = s.variance !== null && s.variance < 0;
                   const isOver = s.variance !== null && s.variance > 0;
                   const isBalanced = s.variance !== null && s.variance === 0;
+                  const isWithinTolerance = s.variance !== null && Math.abs(s.variance) < tolerance;
 
                   return (
-                    <tr key={s.id} className="hover:bg-cafe-bg/40 transition-colors">
-                      <td className="py-3 px-4 font-bold flex items-center gap-2">
-                        <Clock size={13} className="text-cafe-grey" />
+                    <tr key={s.id} className="hover:bg-cafe-bg/45 transition-colors">
+                      <td className="py-3 px-4 font-bold text-cafe-black flex items-center gap-2">
+                        <Clock size={13} className="text-cafe-grey shrink-0" />
                         <div>
                           <div>{s.cashierName}</div>
                           <div className="text-[10px] text-cafe-grey font-mono font-normal">@{s.cashierUsername}</div>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-cafe-grey">
+                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
                         {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         <div className="text-[10px]">{new Date(s.startTime).toLocaleDateString()}</div>
                       </td>
-                      <td className="py-3 px-4 text-cafe-grey">
+                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
                         {s.endTime ? (
                           <>
                             {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -133,26 +199,27 @@ export const ShiftsTab: React.FC = () => {
                           <span className="font-semibold text-cafe-black">Active</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono font-medium">
+                      <td className="py-3 px-4 font-mono tabular-nums font-medium">
                         Rs. {s.openingFloat.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 font-mono font-medium text-green-700">
+                      <td className="py-3 px-4 font-mono tabular-nums font-medium text-green-700">
                         Rs. {s.cashSales.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold">
+                      <td className="py-3 px-4 font-mono tabular-nums font-bold">
                         {s.countedCash !== null ? `Rs. ${s.countedCash.toLocaleString()}` : '---'}
                       </td>
                       <td className="py-3 px-4">
                         {/* Review Focus 5: Explicit Variance Formatting */}
                         {s.variance !== null ? (
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold ${
-                              isShort
-                                ? 'bg-red-100 text-red-800'
-                                : isOver
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-green-100 text-green-800'
-                            }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-bold ${isBalanced
+                                ? 'bg-green-100 text-green-800'
+                                : isWithinTolerance
+                                  ? 'bg-zinc-100 text-zinc-700'
+                                  : isShort
+                                    ? 'bg-red-100 text-red-800'
+                                    : 'bg-amber-100 text-amber-800'
+                              }`}
                           >
                             {isShort && `Short: -Rs. ${Math.abs(s.variance).toLocaleString()}`}
                             {isOver && `Over: +Rs. ${s.variance.toLocaleString()}`}
@@ -164,11 +231,10 @@ export const ShiftsTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            s.status === 'OPEN'
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${s.status === 'OPEN'
                               ? 'bg-blue-100 text-blue-900 animate-pulse'
                               : 'bg-zinc-100 text-zinc-800'
-                          }`}
+                            }`}
                         >
                           {s.status}
                         </span>
@@ -176,10 +242,11 @@ export const ShiftsTab: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => handleOpenDetail(s)}
-                          className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-[11px] font-semibold flex items-center gap-1 ml-auto transition-colors cursor-pointer"
+                          title="Audit"
+                          aria-label="View Shift Audit"
+                          className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center ml-auto transition-colors cursor-pointer"
                         >
-                          <Eye size={12} />
-                          <span>View</span>
+                          <Eye size={13} />
                         </button>
                       </td>
                     </tr>
@@ -195,6 +262,7 @@ export const ShiftsTab: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         shift={selectedShift}
+        tolerance={tolerance}
       />
     </div>
   );

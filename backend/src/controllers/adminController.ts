@@ -1,7 +1,15 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { UserRole } from '@fizz-and-brew/shared';
+import {
+  UserRole,
+  CreateIngredientSchema,
+  CreateSupplierSchema,
+  AdjustInventorySchema,
+  UpsertRecipeSchema,
+} from '@fizz-and-brew/shared';
 import { prisma } from '../db/prisma.js';
+import { ShiftAccountingService } from '../services/ShiftAccountingService.js';
+import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
 
 // In-memory telemetry cache for ultra-low latency (< 5ms response on refreshes)
 let cachedAnalytics: { data: any; timestamp: number } | null = null;
@@ -38,16 +46,22 @@ export async function getShiftHistory(req: Request, res: Response) {
   });
 
   const formatted = shifts.map((s) => {
-    const totalCashSales = s.orders.reduce((sum, o) => sum + Number(o.amountPaidCash), 0);
-    const totalCardSales = s.orders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0);
-    const totalSales = s.orders.reduce((sum, o) => sum + Number(o.grandTotal), 0);
+    const totalCashSales = ShiftAccountingService.extractTotalCashSales(
+      s.orders.map((o) => ({
+        paymentMethod: 'CASH',
+        amountPaidCash: Number(o.amountPaidCash),
+      }))
+    );
+    const totalCardSales = ShiftAccountingService.roundCurrency(
+      s.orders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0)
+    );
+    const totalSales = ShiftAccountingService.roundCurrency(
+      s.orders.reduce((sum, o) => sum + Number(o.grandTotal), 0)
+    );
 
-    const cashIn = s.movements
-      .filter((m) => m.type === 'CASH_IN')
-      .reduce((sum, m) => sum + Number(m.amount), 0);
-    const cashOut = s.movements
-      .filter((m) => m.type === 'CASH_OUT')
-      .reduce((sum, m) => sum + Number(m.amount), 0);
+    const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
+      s.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
+    );
 
     return {
       id: s.id,
@@ -56,15 +70,15 @@ export async function getShiftHistory(req: Request, res: Response) {
       startTime: s.startTime,
       endTime: s.endTime,
       status: s.status,
-      openingFloat: Number(s.openingFloat),
+      openingFloat: ShiftAccountingService.roundCurrency(Number(s.openingFloat)),
       cashSales: totalCashSales,
       cardSales: totalCardSales,
       totalSales,
       cashIn,
       cashOut,
-      expectedCash: s.closingExpectedCash ? Number(s.closingExpectedCash) : null,
-      countedCash: s.closingCountedCash ? Number(s.closingCountedCash) : null,
-      variance: s.variance ? Number(s.variance) : null,
+      expectedCash: s.closingExpectedCash !== null && s.closingExpectedCash !== undefined ? Number(s.closingExpectedCash) : null,
+      countedCash: s.closingCountedCash !== null && s.closingCountedCash !== undefined ? Number(s.closingCountedCash) : null,
+      variance: s.variance !== null && s.variance !== undefined ? Number(s.variance) : null,
       notes: s.notes,
       movementsCount: s.movements.length,
       ordersCount: s.orders.length,
@@ -249,55 +263,431 @@ export async function toggleUserStatus(req: Request, res: Response) {
 }
 
 export async function adjustInventory(req: Request, res: Response) {
-  const { ingredientId, quantityChange, type, reason } = req.body;
-
-  if (!ingredientId || quantityChange === undefined || !type) {
-    return res.status(400).json({ error: 'Missing required adjustment parameters' });
+  const parsed = AdjustInventorySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid stock adjustment payload' });
   }
 
-  const numChange = Number(quantityChange);
-  if (isNaN(numChange) || numChange === 0) {
-    return res.status(400).json({ error: 'Quantity change must be a non-zero number' });
-  }
+  const { ingredientId, quantityChange, type, supplierId, unitCost, reason } = parsed.data;
+  const userId = req.user!.userId;
 
-  // Review Focus 3: Spoilage / Wastage requires mandatory reason
   if (type === 'WASTAGE_SPOILAGE' && (!reason || !reason.trim())) {
     return res.status(400).json({ error: 'A specific reason is required for wastage or spoilage logging.' });
   }
 
-  // If type is WASTAGE_SPOILAGE and positive number passed, convert to negative deduction
-  const delta = type === 'WASTAGE_SPOILAGE' ? -Math.abs(numChange) : numChange;
+  const delta = type === 'WASTAGE_SPOILAGE' ? -Math.abs(quantityChange) : quantityChange;
+  const logType =
+    type === 'RESTOCK_PURCHASE' ? 'RESTOCK' : type === 'WASTAGE_SPOILAGE' ? 'WASTAGE' : 'ADJUSTMENT';
 
-  const ingredient = await prisma.ingredient.findUnique({
-    where: { id: ingredientId },
-    include: { baseUnit: true },
-  });
+  const result = await prisma.$transaction(async (tx) => {
+    const ingredient = await tx.ingredient.findUnique({
+      where: { id: ingredientId },
+      select: { id: true, name: true, currentStock: true, costPerBaseUnit: true },
+    });
+    if (!ingredient) {
+      return { error: 'Ingredient not found', status: 404 as const };
+    }
 
-  if (!ingredient) {
-    return res.status(404).json({ error: 'Ingredient not found' });
-  }
+    if (supplierId) {
+      const sup = await tx.supplier.findUnique({ where: { id: supplierId }, select: { id: true } });
+      if (!sup) {
+        return { error: 'Selected supplier not found', status: 400 as const };
+      }
+    }
 
-  const updated = await prisma.ingredient.update({
-    where: { id: ingredientId },
-    data: {
-      currentStock: {
-        increment: delta,
+    const nextCost =
+      type === 'RESTOCK_PURCHASE' && unitCost !== null && unitCost !== undefined
+        ? RecipeDeductionService.calculateWeightedAverageCost({
+            existingStock: Number(ingredient.currentStock),
+            existingCost: Number(ingredient.costPerBaseUnit),
+            incomingQty: delta,
+            incomingCost: unitCost,
+          })
+        : undefined;
+
+    const updated = await tx.ingredient.update({
+      where: { id: ingredientId },
+      data: {
+        currentStock: { increment: delta },
+        ...(nextCost !== undefined ? { costPerBaseUnit: nextCost } : {}),
+        ...(type === 'RESTOCK_PURCHASE' && supplierId ? { supplierId } : {}),
       },
-    },
-    include: { baseUnit: true },
+      include: { baseUnit: { select: { symbol: true } } },
+    });
+
+    await tx.stockLog.create({
+      data: {
+        ingredientId,
+        supplierId: supplierId || null,
+        userId,
+        type: logType,
+        quantityDelta: delta,
+        unitCost: unitCost ?? null,
+        reason: reason || null,
+      },
+    });
+
+    return { status: 200 as const, updated };
   });
+
+  if ('error' in result) {
+    return res.status(result.status).json({ error: result.error });
+  }
 
   invalidateAnalyticsCache();
 
   return res.json({
     success: true,
     ingredient: {
-      id: updated.id,
-      name: updated.name,
-      newStock: Number(updated.currentStock),
-      unit: updated.baseUnit.symbol,
+      id: result.updated.id,
+      name: result.updated.name,
+      newStock: Number(result.updated.currentStock),
+      unit: result.updated.baseUnit.symbol,
       type,
       reason,
     },
   });
+}
+
+export async function createIngredient(req: Request, res: Response) {
+  const parsed = CreateIngredientSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid raw material payload' });
+  }
+
+  const { name, sku, type, baseUnitId, supplierId, currentStock, lowStockThreshold, costPerBaseUnit } = parsed.data;
+  const normalizedSku = sku.toUpperCase();
+  const userId = req.user!.userId;
+
+  const [unit, existingSku, supplier] = await Promise.all([
+    prisma.unit.findUnique({ where: { id: baseUnitId }, select: { id: true, symbol: true } }),
+    prisma.ingredient.findUnique({ where: { sku: normalizedSku }, select: { id: true } }),
+    supplierId ? prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true, name: true } }) : null,
+  ]);
+
+  if (!unit) {
+    return res.status(400).json({ error: 'Invalid measurement unit selected' });
+  }
+  if (existingSku) {
+    return res.status(400).json({ error: `SKU "${normalizedSku}" already exists` });
+  }
+  if (supplierId && !supplier) {
+    return res.status(400).json({ error: 'Selected supplier not found' });
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    const ing = await tx.ingredient.create({
+      data: {
+        name,
+        sku: normalizedSku,
+        type,
+        baseUnitId,
+        supplierId: supplierId || null,
+        currentStock,
+        lowStockThreshold,
+        costPerBaseUnit,
+      },
+      include: {
+        baseUnit: { select: { symbol: true } },
+        supplier: { select: { id: true, name: true } },
+      },
+    });
+
+    if (currentStock > 0) {
+      await tx.stockLog.create({
+        data: {
+          ingredientId: ing.id,
+          supplierId: supplierId || null,
+          userId,
+          type: 'RESTOCK',
+          quantityDelta: currentStock,
+          unitCost: costPerBaseUnit > 0 ? costPerBaseUnit : null,
+          reason: 'Opening stock',
+        },
+      });
+    }
+
+    return ing;
+  });
+
+  invalidateAnalyticsCache();
+
+  return res.status(201).json({
+    success: true,
+    ingredient: {
+      id: created.id,
+      name: created.name,
+      sku: created.sku,
+      type: created.type,
+      unit: created.baseUnit.symbol,
+      supplierId: created.supplierId,
+      supplierName: created.supplier?.name || null,
+      currentStock: Number(created.currentStock),
+      lowStockThreshold: Number(created.lowStockThreshold),
+      isLowStock: Number(created.currentStock) <= Number(created.lowStockThreshold),
+      isNegative: Number(created.currentStock) < 0,
+      costPerUnit: Number(created.costPerBaseUnit),
+    },
+  });
+}
+
+export async function getIngredientLogs(req: Request, res: Response) {
+  const { ingredientId } = req.params;
+  const logs = await prisma.stockLog.findMany({
+    where: { ingredientId },
+    orderBy: { createdAt: 'desc' },
+    take: 30,
+    select: {
+      id: true,
+      type: true,
+      quantityDelta: true,
+      unitCost: true,
+      reason: true,
+      createdAt: true,
+      supplier: { select: { name: true } },
+      user: { select: { name: true } },
+    },
+  });
+
+  return res.json({
+    logs: logs.map((l) => ({
+      id: l.id,
+      type: l.type,
+      quantityDelta: Number(l.quantityDelta),
+      unitCost: l.unitCost !== null ? Number(l.unitCost) : null,
+      reason: l.reason,
+      supplierName: l.supplier?.name || null,
+      userName: l.user.name,
+      createdAt: l.createdAt,
+    })),
+  });
+}
+
+export async function getSuppliers(req: Request, res: Response) {
+  const suppliers = await prisma.supplier.findMany({
+    where: { isActive: true },
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      email: true,
+      address: true,
+      createdAt: true,
+      ingredients: {
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          currentStock: true,
+          baseUnit: { select: { symbol: true } },
+        },
+        orderBy: { name: 'asc' },
+      },
+      stockLogs: {
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        select: {
+          id: true,
+          type: true,
+          quantityDelta: true,
+          unitCost: true,
+          reason: true,
+          createdAt: true,
+          ingredient: {
+            select: {
+              name: true,
+              baseUnit: { select: { symbol: true } },
+            },
+          },
+          user: { select: { name: true } },
+        },
+      },
+    },
+  });
+
+  const formatted = suppliers.map((s) => {
+    const purchases = s.stockLogs.map((l) => {
+      const qty = Number(l.quantityDelta);
+      const cost = l.unitCost !== null ? Number(l.unitCost) : null;
+      const totalCost = cost !== null && qty > 0 ? Math.round(qty * cost * 100) / 100 : null;
+      return {
+        id: l.id,
+        type: l.type,
+        ingredientName: l.ingredient.name,
+        unit: l.ingredient.baseUnit.symbol,
+        quantityDelta: qty,
+        unitCost: cost,
+        totalCost,
+        reason: l.reason,
+        userName: l.user.name,
+        createdAt: l.createdAt,
+      };
+    });
+
+    const restocks = purchases.filter((p) => p.type === 'RESTOCK');
+    const totalSpent = Math.round(
+      restocks.reduce((sum, p) => sum + (p.totalCost || 0), 0) * 100
+    ) / 100;
+
+    return {
+      id: s.id,
+      name: s.name,
+      phone: s.phone,
+      email: s.email,
+      address: s.address,
+      createdAt: s.createdAt,
+      linkedItems: s.ingredients.map((i) => ({
+        id: i.id,
+        name: i.name,
+        sku: i.sku,
+        unit: i.baseUnit.symbol,
+        currentStock: Number(i.currentStock),
+      })),
+      purchasesCount: restocks.length,
+      totalSpent,
+      lastPurchaseAt: restocks[0]?.createdAt || null,
+      purchases,
+    };
+  });
+
+  return res.json({ suppliers: formatted });
+}
+
+export async function createSupplier(req: Request, res: Response) {
+  const parsed = CreateSupplierSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid supplier payload' });
+  }
+
+  const supplier = await prisma.supplier.create({
+    data: {
+      name: parsed.data.name,
+      phone: parsed.data.phone || null,
+      email: parsed.data.email || null,
+      address: parsed.data.address || null,
+    },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      email: true,
+      address: true,
+    },
+  });
+
+  return res.status(201).json({ success: true, supplier });
+}
+
+export async function getVariantRecipe(req: Request, res: Response) {
+  const { variantId } = req.params;
+  const recipe = await prisma.recipe.findFirst({
+    where: { productVariantId: variantId },
+    select: {
+      id: true,
+      productVariantId: true,
+      items: {
+        select: {
+          id: true,
+          ingredientId: true,
+          quantityRequired: true,
+          ingredient: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              costPerBaseUnit: true,
+              baseUnit: { select: { symbol: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!recipe) {
+    return res.json({ recipe: null });
+  }
+
+  return res.json({
+    recipe: {
+      id: recipe.id,
+      productVariantId: recipe.productVariantId,
+      items: recipe.items.map((i) => ({
+        id: i.id,
+        ingredientId: i.ingredientId,
+        quantityRequired: Number(i.quantityRequired),
+        ingredientName: i.ingredient.name,
+        ingredientType: i.ingredient.type,
+        unit: i.ingredient.baseUnit.symbol,
+        costPerUnit: Number(i.ingredient.costPerBaseUnit),
+      })),
+    },
+  });
+}
+
+export async function upsertVariantRecipe(req: Request, res: Response) {
+  const { variantId } = req.params;
+  const parsed = UpsertRecipeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid recipe payload' });
+  }
+
+  // Merge duplicate ingredientIds cleanly
+  const merged = new Map<string, number>();
+  for (const item of parsed.data.items) {
+    const prev = merged.get(item.ingredientId) || 0;
+    merged.set(item.ingredientId, Math.round((prev + item.quantityRequired) * 10000) / 10000);
+  }
+  const uniqueIngredientIds = Array.from(merged.keys());
+
+  const result = await prisma.$transaction(async (tx) => {
+    const variant = await tx.productVariant.findUnique({
+      where: { id: variantId },
+      select: { id: true },
+    });
+    if (!variant) {
+      return { error: 'Product variant not found', status: 404 as const };
+    }
+
+    if (uniqueIngredientIds.length > 0) {
+      const foundIngredients = await tx.ingredient.findMany({
+        where: { id: { in: uniqueIngredientIds }, isActive: true },
+        select: { id: true },
+      });
+      if (foundIngredients.length !== uniqueIngredientIds.length) {
+        return { error: 'One or more selected ingredients do not exist', status: 400 as const };
+      }
+    }
+
+    const existingRecipe = await tx.recipe.findFirst({
+      where: { productVariantId: variantId },
+      select: { id: true },
+    });
+
+    const recipeId = existingRecipe
+      ? existingRecipe.id
+      : (await tx.recipe.create({ data: { productVariantId: variantId }, select: { id: true } })).id;
+
+    await tx.recipeItem.deleteMany({ where: { recipeId } });
+
+    if (uniqueIngredientIds.length > 0) {
+      await tx.recipeItem.createMany({
+        data: uniqueIngredientIds.map((ingredientId) => ({
+          recipeId,
+          ingredientId,
+          quantityRequired: merged.get(ingredientId)!,
+        })),
+      });
+    }
+
+    return { status: 200 as const, recipeId, itemsCount: uniqueIngredientIds.length };
+  });
+
+  if ('error' in result) {
+    return res.status(result.status).json({ error: result.error });
+  }
+
+  return res.json({ success: true, recipeId: result.recipeId, itemsCount: result.itemsCount });
 }

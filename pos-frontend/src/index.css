@@ -17,6 +17,8 @@ body {
   user-select: none;
   background-color: #EAE1D5;
   color: #2B150C;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Explicit Brand Overrides for Fizz & Brew Theme */

@@ -1,93 +1,81 @@
 import { describe, it, expect } from 'vitest';
-import {
-  RecipeDeductionService,
-  OrderItemForDeduction,
-} from '../src/services/RecipeDeductionService.js';
+import { RecipeDeductionService } from '../src/services/RecipeDeductionService.js';
 
-describe('RecipeDeductionService (TDD)', () => {
-  it('deducts exact ingredient quantities for multiple order items and variants', () => {
-    // 2 x Regular Frappe (35ml milk, 110g ice, 30g powder, 90ml ice cream, 1 cup)
-    const items: OrderItemForDeduction[] = [
+describe('RecipeDeductionService (Raw Materials + Packaging + Vendor Ready Goods)', () => {
+  it('deducts raw materials, cups/lids/spoons, and 1:1 vendor items together across an order', () => {
+    const deductions = RecipeDeductionService.calculateDeductions([
       {
-        productVariantId: 'var-regular',
+        productVariantId: 'latte-large',
         quantity: 2,
         recipe: {
           items: [
-            { ingredientId: 'ing-milk', quantityRequired: 35 },
-            { ingredientId: 'ing-ice', quantityRequired: 110 },
-            { ingredientId: 'ing-powder', quantityRequired: 30 },
-            { ingredientId: 'ing-icecream', quantityRequired: 90 },
-            { ingredientId: 'ing-reg-cup', quantityRequired: 1 },
+            { ingredientId: 'ing-beans', quantityRequired: 18 },
+            { ingredientId: 'ing-milk', quantityRequired: 250 },
+            { ingredientId: 'ing-cup-l', quantityRequired: 1 },
+            { ingredientId: 'ing-lid', quantityRequired: 1 },
+            { ingredientId: 'ing-spoon', quantityRequired: 1 },
           ],
+        },
+        modifiers: [{ modifierId: 'mod-shot', ingredientId: 'ing-beans', ingredientQuantity: 9 }],
+      },
+      {
+        productVariantId: 'water-bottle',
+        quantity: 3,
+        recipe: {
+          items: [{ ingredientId: 'ing-water', quantityRequired: 1 }],
         },
         modifiers: [],
       },
-    ];
-
-    const deductions = RecipeDeductionService.calculateDeductions(items);
-
-    expect(deductions.get('ing-milk')).toBe(70);
-    expect(deductions.get('ing-ice')).toBe(220);
-    expect(deductions.get('ing-powder')).toBe(60);
-    expect(deductions.get('ing-icecream')).toBe(180);
-    expect(deductions.get('ing-reg-cup')).toBe(2);
-  });
-
-  it('correctly includes modifier ingredients (e.g. Extra Espresso Shot)', () => {
-    // 1 x Regular Frappe + Extra Espresso Shot (18g coffee beans)
-    const items: OrderItemForDeduction[] = [
       {
-        productVariantId: 'var-regular',
-        quantity: 1,
-        recipe: {
-          items: [{ ingredientId: 'ing-milk', quantityRequired: 35 }],
-        },
-        modifiers: [
-          {
-            modifierId: 'mod-extra-shot',
-            ingredientId: 'ing-beans',
-            ingredientQuantity: 18,
-          },
-        ],
-      },
-    ];
-
-    const deductions = RecipeDeductionService.calculateDeductions(items);
-
-    expect(deductions.get('ing-milk')).toBe(35);
-    expect(deductions.get('ing-beans')).toBe(18);
-  });
-
-  it('aggregates shared ingredients across different products in the same order', () => {
-    // Item 1: Iced Latte (200ml milk, 18g coffee beans)
-    // Item 2: Regular Frappe (35ml milk)
-    const items: OrderItemForDeduction[] = [
-      {
-        productVariantId: 'var-latte',
+        productVariantId: 'pastry-croissant',
         quantity: 1,
         recipe: {
           items: [
-            { ingredientId: 'ing-milk', quantityRequired: 200 },
-            { ingredientId: 'ing-beans', quantityRequired: 18 },
+            { ingredientId: 'ing-croissant', quantityRequired: 1 },
+            { ingredientId: 'ing-napkin', quantityRequired: 2 },
           ],
         },
         modifiers: [],
       },
-      {
-        productVariantId: 'var-frappe',
-        quantity: 1,
-        recipe: {
-          items: [{ ingredientId: 'ing-milk', quantityRequired: 35 }],
-        },
-        modifiers: [],
-      },
-    ];
+    ]);
 
-    const deductions = RecipeDeductionService.calculateDeductions(items);
+    // 2 lattes * (18g + 9g extra shot) = 54g beans
+    expect(deductions.get('ing-beans')).toBe(54);
+    expect(deductions.get('ing-milk')).toBe(500);
+    expect(deductions.get('ing-cup-l')).toBe(2);
+    expect(deductions.get('ing-lid')).toBe(2);
+    expect(deductions.get('ing-spoon')).toBe(2);
+    expect(deductions.get('ing-water')).toBe(3);
+    expect(deductions.get('ing-croissant')).toBe(1);
+    expect(deductions.get('ing-napkin')).toBe(2);
+  });
 
-    // Total milk = 200 + 35 = 235 ml
-    expect(deductions.get('ing-milk')).toBe(235);
-    expect(deductions.get('ing-beans')).toBe(18);
+  it('handles items with no recipe cleanly (0 deductions)', () => {
+    const deductions = RecipeDeductionService.calculateDeductions([
+      { productVariantId: 'unlinked-item', quantity: 2, recipe: null, modifiers: [] },
+    ]);
+    expect(deductions.size).toBe(0);
+  });
+
+  it('computes Weighted Average Cost (WAC) on restock and handles negative/zero stock cleanly', () => {
+    // 1000g @ 0.10/g (100/kg) + 1000g @ 0.12/g (120/kg) => 0.11/g (110/kg)
+    expect(
+      RecipeDeductionService.calculateWeightedAverageCost({
+        existingStock: 1000,
+        existingCost: 0.1,
+        incomingQty: 1000,
+        incomingCost: 0.12,
+      })
+    ).toBe(0.11);
+
+    // Negative rush stock (-200g) + 1000g @ 0.12/g => uses 0.12/g directly
+    expect(
+      RecipeDeductionService.calculateWeightedAverageCost({
+        existingStock: -200,
+        existingCost: 0.1,
+        incomingQty: 1000,
+        incomingCost: 0.12,
+      })
+    ).toBe(0.12);
   });
 });
-

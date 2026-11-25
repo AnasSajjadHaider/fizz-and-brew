@@ -35,6 +35,14 @@ export async function getMenu(req: Request, res: Response) {
           include: {
             variants: {
               where: { isActive: true },
+              include: {
+                recipes: {
+                  select: {
+                    id: true,
+                    _count: { select: { items: true } },
+                  },
+                },
+              },
             },
             modifierGroups: {
               include: {
@@ -86,12 +94,48 @@ export async function toggleAvailability(req: Request, res: Response) {
   }
 }
 
+let cachedUnits: { data: Array<{ id: string; name: string; symbol: string }>; ts: number } | null = null;
+const UNITS_TTL_MS = 5 * 60 * 1000;
+
 export async function getInventoryStatus(req: Request, res: Response) {
   try {
-    const ingredients = await prisma.ingredient.findMany({
-      include: { baseUnit: true },
-      orderBy: { name: 'asc' },
-    });
+    const unitsPromise =
+      cachedUnits && Date.now() - cachedUnits.ts < UNITS_TTL_MS
+        ? Promise.resolve(cachedUnits.data)
+        : prisma.unit
+            .findMany({
+              select: { id: true, name: true, symbol: true },
+              orderBy: { name: 'asc' },
+            })
+            .then((rows) => {
+              cachedUnits = { data: rows, ts: Date.now() };
+              return rows;
+            });
+
+    const [ingredients, units, suppliers] = await Promise.all([
+      prisma.ingredient.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          type: true,
+          supplierId: true,
+          currentStock: true,
+          lowStockThreshold: true,
+          costPerBaseUnit: true,
+          baseUnit: { select: { symbol: true } },
+          supplier: { select: { name: true } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      unitsPromise,
+      prisma.supplier.findMany({
+        where: { isActive: true },
+        select: { id: true, name: true, phone: true },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
 
     const formatted = ingredients.map((ing) => {
       const current = Number(ing.currentStock);
@@ -100,7 +144,10 @@ export async function getInventoryStatus(req: Request, res: Response) {
         id: ing.id,
         name: ing.name,
         sku: ing.sku,
+        type: ing.type,
         unit: ing.baseUnit.symbol,
+        supplierId: ing.supplierId,
+        supplierName: ing.supplier?.name || null,
         currentStock: current,
         lowStockThreshold: threshold,
         isLowStock: current <= threshold,
@@ -109,7 +156,7 @@ export async function getInventoryStatus(req: Request, res: Response) {
       };
     });
 
-    return res.json({ ingredients: formatted });
+    return res.json({ ingredients: formatted, units, suppliers });
   } catch (err: any) {
     console.error('Error in getInventoryStatus:', err);
     return res.status(500).json({ error: 'Failed to fetch inventory status', details: err.message });

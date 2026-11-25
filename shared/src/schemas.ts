@@ -6,6 +6,7 @@ import {
   PaymentMethod,
   CashMovementType,
   DiscountType,
+  IngredientType,
 } from './enums.js';
 
 export const LoginSchema = z.object({
@@ -20,21 +21,21 @@ export const VerifyAdminPasswordSchema = z.object({
 export type VerifyAdminPasswordInput = z.infer<typeof VerifyAdminPasswordSchema>;
 
 export const OpenShiftSchema = z.object({
-  openingFloat: z.number().nonnegative('Opening float must be non-negative'),
-  notes: z.string().optional(),
+  openingFloat: z.number().finite('Opening float must be a valid number').nonnegative('Opening float must be non-negative'),
+  notes: z.string().trim().max(250, 'Notes too long').optional(),
 });
 export type OpenShiftInput = z.infer<typeof OpenShiftSchema>;
 
 export const CashMovementSchema = z.object({
   type: z.nativeEnum(CashMovementType),
-  amount: z.number().positive('Amount must be greater than zero'),
-  reason: z.string().min(1, 'Reason is required'),
+  amount: z.number().finite('Amount must be a valid number').positive('Amount must be greater than zero'),
+  reason: z.string().trim().min(1, 'Reason is required').max(120, 'Reason too long'),
 });
 export type CashMovementInput = z.infer<typeof CashMovementSchema>;
 
 export const CloseShiftSchema = z.object({
-  countedCash: z.number().nonnegative('Counted cash must be non-negative'),
-  notes: z.string().optional(),
+  countedCash: z.number().finite('Counted cash must be a valid number').nonnegative('Counted cash must be non-negative'),
+  notes: z.string().trim().max(250, 'Notes too long').optional(),
 });
 export type CloseShiftInput = z.infer<typeof CloseShiftSchema>;
 
@@ -158,5 +159,45 @@ export const UpdateTaxConfigSchema = z.object({
   taxLabel: z.string().trim().min(1).max(30).optional(),
 });
 export type UpdateTaxConfigInput = z.infer<typeof UpdateTaxConfigSchema>;
+
+export const CreateIngredientSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(100, 'Name too long'),
+  sku: z.string().trim().min(1, 'SKU is required').max(40, 'SKU too long'),
+  type: z.nativeEnum(IngredientType).default(IngredientType.RAW_MATERIAL),
+  baseUnitId: z.string().min(1, 'Unit is required'),
+  supplierId: z.string().min(1).optional().nullable(),
+  currentStock: z.number().finite().nonnegative('Initial stock cannot be negative').default(0),
+  lowStockThreshold: z.number().finite().nonnegative('Threshold cannot be negative').default(0),
+  costPerBaseUnit: z.number().finite().nonnegative('Cost cannot be negative').default(0),
+});
+export type CreateIngredientInput = z.infer<typeof CreateIngredientSchema>;
+
+export const CreateSupplierSchema = z.object({
+  name: z.string().trim().min(1, 'Supplier name is required').max(100, 'Name too long'),
+  phone: z.string().trim().max(30).optional().nullable(),
+  email: z.string().trim().max(80).optional().nullable(),
+  address: z.string().trim().max(200).optional().nullable(),
+});
+export type CreateSupplierInput = z.infer<typeof CreateSupplierSchema>;
+
+export const AdjustInventorySchema = z.object({
+  ingredientId: z.string().min(1, 'Ingredient is required'),
+  quantityChange: z.number().finite('Quantity must be a valid number').refine((v) => v !== 0, 'Quantity change must be non-zero'),
+  type: z.enum(['RESTOCK_PURCHASE', 'WASTAGE_SPOILAGE', 'MANUAL_AUDIT']),
+  supplierId: z.string().min(1).optional().nullable(),
+  unitCost: z.number().finite().nonnegative('Unit cost cannot be negative').optional().nullable(),
+  reason: z.string().trim().max(200).optional(),
+});
+export type AdjustInventoryInput = z.infer<typeof AdjustInventorySchema>;
+
+export const RecipeItemInputSchema = z.object({
+  ingredientId: z.string().min(1, 'Ingredient is required'),
+  quantityRequired: z.number().finite().positive('Quantity must be greater than zero'),
+});
+
+export const UpsertRecipeSchema = z.object({
+  items: z.array(RecipeItemInputSchema),
+});
+export type UpsertRecipeInput = z.infer<typeof UpsertRecipeSchema>;
 
 

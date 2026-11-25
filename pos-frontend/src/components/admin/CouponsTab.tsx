@@ -158,12 +158,12 @@ export const CouponsTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-black text-cafe-black">Coupons</h2>
+        <h2 className="text-lg font-black tracking-tight text-cafe-black">Coupons</h2>
         <button
           onClick={openCreate}
-          className="h-9 px-4 rounded-lg bg-cafe-black text-cafe-bg text-xs font-bold flex items-center gap-1.5 hover:opacity-90 cursor-pointer"
+          className="h-9 px-3.5 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold flex items-center gap-1.5 hover:bg-cafe-mocha transition-colors cursor-pointer"
         >
           <Plus size={14} />
           <span>New</span>
@@ -171,40 +171,40 @@ export const CouponsTab: React.FC = () => {
       </div>
 
       {error && (
-        <div className="px-3 py-2 rounded border border-red-300 bg-red-50 text-xs font-semibold text-red-700">
+        <div className="px-3 py-2 rounded-xl border border-red-300 bg-red-50 text-xs font-semibold text-red-700">
           {error}
         </div>
       )}
 
-      <div className="rounded-xl border border-cafe-border bg-cafe-surface overflow-hidden">
+      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         {loading ? (
-          <div className="p-8 text-center text-xs text-cafe-grey">Loading...</div>
+          <div className="p-10 text-center text-xs text-cafe-grey">Loading...</div>
         ) : coupons.length === 0 ? (
-          <div className="p-8 text-center text-xs text-cafe-grey">No coupons</div>
+          <div className="p-10 text-center text-xs text-cafe-grey">No coupons.</div>
         ) : (
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-cafe-border bg-cafe-bg text-cafe-grey uppercase text-[11px]">
-                <th className="py-2.5 px-4 font-bold">Name</th>
-                <th className="py-2.5 px-4 font-bold">Code</th>
-                <th className="py-2.5 px-4 font-bold">Discount</th>
-                <th className="py-2.5 px-4 font-bold">Min Order</th>
-                <th className="py-2.5 px-4 font-bold">Status</th>
-                <th className="py-2.5 px-4 font-bold text-right">Actions</th>
+              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey uppercase tracking-widest text-[10px]">
+                <th className="py-3 px-4 font-bold">Name</th>
+                <th className="py-3 px-4 font-bold">Code</th>
+                <th className="py-3 px-4 font-bold">Discount</th>
+                <th className="py-3 px-4 font-bold">Min</th>
+                <th className="py-3 px-4 font-bold">Status</th>
+                <th className="py-3 px-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-cafe-border">
+            <tbody className="divide-y divide-cafe-border/80">
               {coupons.map((c) => (
-                <tr key={c.id} className="hover:bg-cafe-bg/60">
-                  <td className="py-2.5 px-4 font-bold text-cafe-black">{c.name}</td>
-                  <td className="py-2.5 px-4 font-mono text-cafe-grey">{c.code || '—'}</td>
-                  <td className="py-2.5 px-4 font-bold text-cafe-black">
+                <tr key={c.id} className="hover:bg-cafe-bg/45 transition-colors">
+                  <td className="py-3 px-4 font-bold text-cafe-black">{c.name}</td>
+                  <td className="py-3 px-4 font-mono text-cafe-grey">{c.code || '—'}</td>
+                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
                     {c.type === 'PERCENTAGE' ? `${c.value}%` : `Rs. ${c.value}`}
                   </td>
-                  <td className="py-2.5 px-4 text-cafe-grey">
+                  <td className="py-3 px-4 font-mono tabular-nums text-cafe-grey">
                     {c.minOrderAmount > 0 ? `Rs. ${c.minOrderAmount}` : '—'}
                   </td>
-                  <td className="py-2.5 px-4">
+                  <td className="py-3 px-4">
                     <button
                       onClick={() => handleToggle(c)}
                       className={`h-6 px-2.5 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
@@ -216,21 +216,23 @@ export const CouponsTab: React.FC = () => {
                       {c.isActive ? 'Active' : 'Off'}
                     </button>
                   </td>
-                  <td className="py-2.5 px-4 text-right">
+                  <td className="py-3 px-4 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => openEdit(c)}
-                        className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover font-bold inline-flex items-center gap-1 cursor-pointer"
+                        title="Edit"
+                        aria-label="Edit Coupon"
+                        className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <Pencil size={12} />
-                        <span>Edit</span>
+                        <Pencil size={13} />
                       </button>
                       <button
                         onClick={() => handleDelete(c.id)}
-                        className="h-7 px-2.5 rounded border border-cafe-border bg-cafe-bg hover:bg-red-50 hover:text-red-600 font-bold inline-flex items-center gap-1 cursor-pointer"
+                        title="Delete"
+                        aria-label="Delete Coupon"
+                        className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-red-600 hover:text-white hover:border-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <Trash2 size={12} />
-                        <span>Delete</span>
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </td>
@@ -242,16 +244,16 @@ export const CouponsTab: React.FC = () => {
       </div>
 
       {/* Loyalty Settings */}
-      <div className="pt-4 border-t border-cafe-border">
+      <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Gift size={16} className="text-cafe-black" />
-            <h2 className="text-lg font-black text-cafe-black">Loyalty</h2>
+            <Gift size={15} className="text-cafe-black" />
+            <h2 className="text-sm font-black tracking-tight text-cafe-black">Loyalty</h2>
           </div>
 
           <form onSubmit={handleSaveLoyalty} className="flex flex-wrap items-center gap-2 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-cafe-grey">Target</span>
+              <span className="text-[11px] font-bold text-cafe-grey">Target</span>
               <input
                 type="number"
                 min="1"
@@ -259,71 +261,71 @@ export const CouponsTab: React.FC = () => {
                 required
                 value={targetOrders}
                 onChange={(e) => setTargetOrders(e.target.value)}
-                className="w-16 h-8 px-2 rounded border border-cafe-border bg-cafe-surface font-bold text-center focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                className="w-14 h-8 px-2 rounded-lg border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-bold text-center focus:outline-hidden focus:border-cafe-black"
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-cafe-grey">Prize</span>
+              <span className="text-[11px] font-bold text-cafe-grey">Prize</span>
               <input
                 type="text"
                 required
                 placeholder="Free Coffee"
                 value={prizeName}
                 onChange={(e) => setPrizeName(e.target.value)}
-                className="w-40 h-8 px-2.5 rounded border border-cafe-border bg-cafe-surface font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                className="w-40 h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/60 font-semibold focus:outline-hidden focus:border-cafe-black"
               />
             </div>
             <button
               type="submit"
               disabled={loyaltySaving}
-              className="h-8 px-3 rounded bg-cafe-black text-cafe-bg font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="h-8 px-3.5 rounded-xl bg-cafe-black text-cafe-bg font-bold hover:bg-cafe-mocha disabled:opacity-50 transition-colors cursor-pointer"
             >
-              {loyaltySaved ? 'Saved' : loyaltySaving ? 'Saving...' : 'Save'}
+              {loyaltySaved ? 'Saved' : loyaltySaving ? '...' : 'Save'}
             </button>
           </form>
         </div>
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSave}
-            className="w-full max-w-sm rounded-xl border border-cafe-border bg-cafe-surface p-5 space-y-3 shadow-xl"
+            className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-cafe-black">
+            <div className="flex items-center justify-between pb-2.5 border-b border-cafe-border/80">
+              <h3 className="text-sm font-black tracking-tight text-cafe-black">
                 {editingId ? 'Edit Coupon' : 'New Coupon'}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1 text-cafe-grey hover:text-cafe-black cursor-pointer"
+                className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover flex items-center justify-center text-cafe-grey hover:text-cafe-black cursor-pointer transition-colors"
               >
-                <X size={16} />
+                <X size={14} />
               </button>
             </div>
 
-            <div className="space-y-2.5 text-xs">
+            <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-cafe-grey mb-1">Name</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Name</label>
                 <input
                   type="text"
                   required
                   placeholder="Student Offer"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                  className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-semibold focus:outline-hidden focus:border-cafe-black"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-cafe-grey mb-1">Type</label>
-                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded border border-cafe-border bg-cafe-bg">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Type</label>
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl border border-cafe-border bg-cafe-bg/60">
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, type: 'PERCENTAGE' })}
-                      className={`h-8 rounded font-bold cursor-pointer ${
+                      className={`h-8 rounded-lg font-bold cursor-pointer transition-colors ${
                         form.type === 'PERCENTAGE' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey'
                       }`}
                     >
@@ -332,7 +334,7 @@ export const CouponsTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, type: 'FIXED_AMOUNT' })}
-                      className={`h-8 rounded font-bold cursor-pointer ${
+                      className={`h-8 rounded-lg font-bold cursor-pointer transition-colors ${
                         form.type === 'FIXED_AMOUNT' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey'
                       }`}
                     >
@@ -342,8 +344,8 @@ export const CouponsTab: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-cafe-grey mb-1">
-                    {form.type === 'PERCENTAGE' ? 'Percent' : 'Amount (Rs)'}
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">
+                    {form.type === 'PERCENTAGE' ? 'Percent' : 'Rs.'}
                   </label>
                   <input
                     type="number"
@@ -354,24 +356,24 @@ export const CouponsTab: React.FC = () => {
                     placeholder={form.type === 'PERCENTAGE' ? '10' : '150'}
                     value={form.value}
                     onChange={(e) => setForm({ ...form, value: e.target.value })}
-                    className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                    className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-semibold focus:outline-hidden focus:border-cafe-black"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-bold text-cafe-grey mb-1">Code</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Code</label>
                   <input
                     type="text"
                     placeholder="Optional"
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                    className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-mono uppercase focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                    className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono uppercase focus:outline-hidden focus:border-cafe-black"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-cafe-grey mb-1">Min Order</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Min</label>
                   <input
                     type="number"
                     min="0"
@@ -379,26 +381,26 @@ export const CouponsTab: React.FC = () => {
                     placeholder="Optional"
                     value={form.minOrderAmount}
                     onChange={(e) => setForm({ ...form, minOrderAmount: e.target.value })}
-                    className="w-full h-9 px-3 rounded border border-cafe-border bg-cafe-bg font-semibold focus:outline-none focus:ring-1 focus:ring-cafe-black"
+                    className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-semibold focus:outline-hidden focus:border-cafe-black"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-9 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold cursor-pointer"
+                className="h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-xs font-bold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="h-9 rounded bg-cafe-black text-cafe-bg text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="h-9 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold hover:bg-cafe-mocha disabled:opacity-50 cursor-pointer transition-colors"
               >
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? '...' : 'Save'}
               </button>
             </div>
           </form>

@@ -24,16 +24,16 @@ export const CategoryHeroCard: React.FC<CategoryHeroCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className={`min-w-[160px] md:min-w-[180px] h-28 rounded-2xl border p-3.5 flex flex-col justify-between relative overflow-hidden cursor-pointer select-none transition-all shadow-2xs ${
+      className={`min-w-[155px] md:min-w-[175px] h-26 rounded-2xl border p-3.5 flex flex-col justify-between relative overflow-hidden cursor-pointer select-none transition-all duration-150 ${
         isSelected
-          ? 'bg-cafe-black text-white border-cafe-black shadow-md scale-[1.02]'
-          : 'bg-white text-cafe-black border-cafe-border hover:border-zinc-400 hover:shadow-xs'
+          ? 'bg-cafe-black text-cafe-bg border-cafe-black shadow-md'
+          : 'bg-cafe-surface text-cafe-black border-cafe-border hover:border-cafe-black/40 shadow-2xs'
       }`}
     >
       {/* Background Watermark Illustration */}
       <div
         className={`absolute -bottom-3 -right-3 pointer-events-none transition-opacity ${
-          isSelected ? 'opacity-20 text-white' : 'opacity-10 text-zinc-900'
+          isSelected ? 'opacity-20 text-white' : 'opacity-10 text-cafe-black'
         }`}
         dangerouslySetInnerHTML={{ __html: watermarkSvg }}
       />
@@ -49,30 +49,30 @@ export const CategoryHeroCard: React.FC<CategoryHeroCardProps> = ({
             }`}
           >
             <AlertCircle size={10} className="shrink-0" />
-            <span>Need to re-stock</span>
+            <span>Low</span>
           </span>
         ) : (
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight ${
               isSelected
                 ? 'bg-white/15 text-white/90 border border-white/20'
-                : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
+                : 'bg-cafe-bg/70 text-cafe-grey border border-cafe-border/80'
             }`}
           >
             <Check size={10} className="shrink-0" />
-            <span>Available</span>
+            <span>Ready</span>
           </span>
         )}
       </div>
 
       {/* Bottom Category Info */}
       <div className="z-10 mt-auto">
-        <h3 className="font-extrabold text-sm md:text-base tracking-tight leading-tight truncate">
+        <h3 className="font-black text-sm tracking-tight leading-tight truncate">
           {name}
         </h3>
         <p
-          className={`text-[11px] font-medium mt-0.5 ${
-            isSelected ? 'text-zinc-300' : 'text-zinc-500'
+          className={`text-[11px] font-medium tabular-nums mt-0.5 ${
+            isSelected ? 'text-cafe-latte' : 'text-cafe-grey'
           }`}
         >
           {itemCount} {itemCount === 1 ? 'item' : 'items'}

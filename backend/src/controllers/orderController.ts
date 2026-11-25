@@ -47,6 +47,28 @@ async function getNextInvoiceNumber(tx: Prisma.TransactionClient): Promise<strin
     }
   }
 
+  const collision = await tx.order.findUnique({
+    where: { invoiceNumber: `FB-${nextVal}` },
+    select: { id: true },
+  });
+
+  if (collision) {
+    const fbOrders = await tx.order.findMany({
+      where: { invoiceNumber: { startsWith: 'FB-' } },
+      select: { invoiceNumber: true },
+    });
+    const maxNum = fbOrders.reduce((max, o) => {
+      const n = Number(o.invoiceNumber.replace('FB-', ''));
+      return Number.isFinite(n) && n > max ? n : max;
+    }, nextVal);
+    nextVal = maxNum + 1;
+    await tx.systemCounter.upsert({
+      where: { id: counterId },
+      update: { value: nextVal },
+      create: { id: counterId, value: nextVal },
+    });
+  }
+
   return `FB-${nextVal}`;
 }
 
@@ -392,6 +414,12 @@ export async function collectPayment(req: Request, res: Response) {
     });
 
     // C. Award or reset Customer Loyalty points atomically on PAID order
+    let loyaltySummary: {
+      loyaltyPoints: number;
+      targetOrders: number;
+      completed: boolean;
+    } | null = null;
+
     if (order.customerId) {
       const loyaltyCfg = await getOrCreateLoyaltyConfig(tx);
       const customer = await tx.customer.findUnique({
@@ -414,6 +442,11 @@ export async function collectPayment(req: Request, res: Response) {
                   loyaltyPoints: { increment: 1 },
                 },
           });
+          loyaltySummary = {
+            loyaltyPoints: completesTarget ? loyaltyCfg.targetOrders : customer.loyaltyPoints + 1,
+            targetOrders: loyaltyCfg.targetOrders,
+            completed: completesTarget,
+          };
         } else {
           await tx.customer.update({
             where: { id: customer.id },
@@ -423,12 +456,13 @@ export async function collectPayment(req: Request, res: Response) {
       }
     }
 
-    return paidOrder;
+    return { paidOrder, loyalty: loyaltySummary };
   }, { maxWait: 10000, timeout: 15000 });
 
   return res.json({
     success: true,
-    order: result,
+    order: result.paidOrder,
+    loyalty: result.loyalty,
     deductions: Object.fromEntries(deductions),
   });
 }
@@ -609,7 +643,7 @@ export async function getOrders(req: Request, res: Response) {
     where.OR = orConditions;
   }
 
-  const [orders, total] = await Promise.all([
+  const [orders, total, loyaltyCfg] = await Promise.all([
     prisma.order.findMany({
       where,
       orderBy: { [sortBy]: sortOrder },
@@ -636,6 +670,7 @@ export async function getOrders(req: Request, res: Response) {
         cashTendered: true,
         changeDue: true,
         createdAt: true,
+        customer: { select: { loyaltyPoints: true } },
         cashier: { select: { name: true } },
         createdByUser: { select: { name: true } },
         items: {
@@ -661,10 +696,16 @@ export async function getOrders(req: Request, res: Response) {
       },
     }),
     prisma.order.count({ where }),
+    getOrCreateLoyaltyConfig(),
   ]);
 
+  const loyaltyTarget = loyaltyCfg.isEnabled ? loyaltyCfg.targetOrders : null;
+
   return res.json({
-    orders,
+    orders: orders.map((o) => ({
+      ...o,
+      loyaltyTarget,
+    })),
     pagination: {
       total,
       page,
@@ -716,6 +757,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       cashTendered: true,
       changeDue: true,
       createdAt: true,
+      customer: { select: { loyaltyPoints: true } },
       createdByUser: { select: { name: true } },
       cashier: { select: { name: true } },
       items: {
@@ -741,6 +783,8 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
   });
 
   if (!order) return null;
+
+  const loyaltyCfg = order.customer ? await getOrCreateLoyaltyConfig() : null;
 
   return {
     invoiceNumber: order.invoiceNumber,
@@ -771,6 +815,8 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     amountPaidDigital: order.amountPaidDigital ? Number(order.amountPaidDigital) : undefined,
     cashTendered: order.cashTendered ? Number(order.cashTendered) : undefined,
     changeDue: order.changeDue ? Number(order.changeDue) : undefined,
+    loyaltyPoints: order.customer ? order.customer.loyaltyPoints : undefined,
+    loyaltyTarget: loyaltyCfg && loyaltyCfg.isEnabled ? loyaltyCfg.targetOrders : undefined,
     createdAt: order.createdAt.toISOString(),
   };
 }

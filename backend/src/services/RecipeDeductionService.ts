@@ -52,5 +52,26 @@ export class RecipeDeductionService {
 
     return deductions;
   }
+
+  /**
+   * Computes Weighted Average Cost (WAC) per base unit on restock.
+   * When existing stock is <= 0, uses the incoming unit cost directly.
+   */
+  static calculateWeightedAverageCost(params: {
+    existingStock: number;
+    existingCost: number;
+    incomingQty: number;
+    incomingCost: number;
+  }): number {
+    const { existingStock, existingCost, incomingQty, incomingCost } = params;
+    if (!Number.isFinite(incomingCost) || incomingCost < 0) return existingCost;
+    if (incomingQty <= 0) return existingCost;
+    if (existingStock <= 0) {
+      return Math.round(incomingCost * 10000) / 10000;
+    }
+    const totalQty = existingStock + incomingQty;
+    const totalValue = existingStock * Math.max(0, existingCost) + incomingQty * incomingCost;
+    return Math.round((totalValue / totalQty) * 10000) / 10000;
+  }
 }
 

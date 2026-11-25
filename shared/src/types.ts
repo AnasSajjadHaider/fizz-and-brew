@@ -164,6 +164,9 @@ export interface PrintOrderData {
   amountPaidDigital?: number | null;
   cashTendered?: number | null;
   changeDue?: number | null;
+  loyaltyPoints?: number;
+  loyaltyTarget?: number;
+  loyaltyRewardCompleted?: boolean;
   createdAt?: string;
 }
 
