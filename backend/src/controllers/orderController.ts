@@ -1,9 +1,58 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
+import { DiscountService } from '../services/DiscountService.js';
 import { EscPosGenerator, PaperWidth } from '../services/EscPosGenerator.js';
 import { CreateOrderSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
+
+async function getNextInvoiceNumber(tx: Prisma.TransactionClient): Promise<string> {
+  const counterId = 'ORDER_INVOICE';
+  const existing = await tx.systemCounter.findUnique({ where: { id: counterId } });
+
+  let nextVal: number;
+  if (existing) {
+    const updated = await tx.systemCounter.update({
+      where: { id: counterId },
+      data: { value: { increment: 1 } },
+      select: { value: true },
+    });
+    nextVal = updated.value;
+  } else {
+    const totalOrders = await tx.order.count();
+    const initialVal = 1000 + totalOrders + 1;
+    try {
+      const created = await tx.systemCounter.create({
+        data: { id: counterId, value: initialVal },
+        select: { value: true },
+      });
+      nextVal = created.value;
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        const updated = await tx.systemCounter.update({
+          where: { id: counterId },
+          data: { value: { increment: 1 } },
+          select: { value: true },
+        });
+        nextVal = updated.value;
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  let candidate = `FB-${nextVal}`;
+  while (await tx.order.findUnique({ where: { invoiceNumber: candidate }, select: { id: true } })) {
+    const bumped = await tx.systemCounter.update({
+      where: { id: counterId },
+      data: { value: { increment: 1 } },
+      select: { value: true },
+    });
+    candidate = `FB-${bumped.value}`;
+  }
+  return candidate;
+}
 
 export async function createOrder(req: Request, res: Response) {
   const parsed = CreateOrderSchema.safeParse(req.body);
@@ -11,68 +60,28 @@ export async function createOrder(req: Request, res: Response) {
     return res.status(400).json({ error: 'Invalid order payload', details: parsed.error.issues });
   }
 
-  const { orderType, tableNumber, customerName, customerPhone, items } = parsed.data;
+  const {
+    orderType,
+    tableNumber,
+    customerName,
+    customerPhone,
+    promotionId,
+    manualDiscountType,
+    manualDiscountValue,
+    items,
+  } = parsed.data;
   const userId = req.user!.userId;
 
-  // Find active cashier shift (Mandatory: orders cannot be created without an open register)
-  const activeShift = await prisma.shift.findFirst({
-    where: { status: 'OPEN' },
-    orderBy: { createdAt: 'desc' },
-  });
-
-  if (!activeShift) {
-    return res.status(403).json({
-      error: 'NO_ACTIVE_SHIFT',
-      message: 'Cannot create order: No register shift is currently open. Please open a cashier shift first.',
-    });
-  }
-
-  // Calculate daily token number (resets to 1 each day)
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-
-  const todayOrdersCount = await prisma.order.count({
-    where: { createdAt: { gte: todayStart } },
-  });
-  const dailyTokenNumber = todayOrdersCount + 1;
-
-  // Compact sequential invoice number: FB-1001, FB-1002, ...
-  const totalOrdersCount = await prisma.order.count();
-  const seq = 1000 + totalOrdersCount + 1;
-  let invoiceNumber = `FB-${seq}`;
-  const existingInv = await prisma.order.findUnique({ where: { invoiceNumber }, select: { id: true } });
-  if (existingInv) {
-    invoiceNumber = `FB-${seq}-${String(Date.now()).slice(-3)}`;
-  }
-
-  // Handle optional customer registration/lookup
-  let customerId = undefined;
-  if (customerPhone) {
-    let customer = await prisma.customer.findUnique({ where: { phone: customerPhone } });
-    if (customer) {
-      customerId = customer.id;
-      await prisma.customer.update({
-        where: { id: customer.id },
-        data: {
-          totalVisits: { increment: 1 },
-          name: customerName || customer.name,
-        },
-      });
-    } else {
-      customer = await prisma.customer.create({
-        data: {
-          phone: customerPhone,
-          name: customerName,
-          totalVisits: 1,
-        },
-      });
-      customerId = customer.id;
-    }
-  }
-
-  // Calculate subtotal from database variant prices
+  // Validate variants and modifiers before opening the transaction
   let subtotal = 0;
-  const orderItemsData = [];
+  const orderItemsData: Array<{
+    productVariantId: string;
+    quantity: number;
+    unitPrice: number;
+    subtotal: number;
+    notes?: string;
+    modifiers: { create: Array<{ modifierId: string; extraPrice: number }> };
+  }> = [];
 
   for (const item of items) {
     const variant = await prisma.productVariant.findUnique({
@@ -106,36 +115,133 @@ export async function createOrder(req: Request, res: Response) {
     });
   }
 
-  const order = await prisma.order.create({
-    data: {
-      invoiceNumber,
-      dailyTokenNumber,
-      orderType,
-      tableNumber,
-      customerId,
-      customerName,
-      customerPhone,
-      shiftId: activeShift?.id,
-      createdByUserId: userId,
-      status: 'DRAFT',
-      subtotal,
-      discountAmount: 0,
-      grandTotal: subtotal,
-      items: {
-        create: orderItemsData,
-      },
-    },
-    include: {
-      items: {
-        include: {
-          productVariant: { include: { product: true } },
-          modifiers: { include: { modifier: true } },
+  const result = await prisma.$transaction(async (tx) => {
+    // Find active cashier shift (Mandatory: orders cannot be created without an open register)
+    const activeShift = await tx.shift.findFirst({
+      where: { status: 'OPEN' },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!activeShift) {
+      return { noShift: true as const };
+    }
+
+    // Shift-scoped atomic token counter: resets to 1 only when a new shift opens,
+    // so cafes operating past midnight never reset mid-shift.
+    const updatedShift = await tx.shift.update({
+      where: { id: activeShift.id },
+      data: { tokenCounter: { increment: 1 } },
+      select: { tokenCounter: true },
+    });
+    const dailyTokenNumber = updatedShift.tokenCounter;
+
+    // Atomic sequential invoice number (FB-1001, FB-1002, ...)
+    const invoiceNumber = await getNextInvoiceNumber(tx);
+
+    // Calculate discount (either active Promotion OR manual Flat/% discount)
+    let discountAmount = 0;
+    let grandTotal = subtotal;
+    let appliedPromotionId: string | undefined = undefined;
+
+    if (promotionId) {
+      const promo = await tx.promotion.findUnique({ where: { id: promotionId } });
+      if (!promo || !promo.isActive) {
+        return { errorStatus: 400 as const, errorMessage: 'Coupon is invalid or disabled' };
+      }
+      const minOrder = Number(promo.minOrderAmount);
+      if (minOrder > 0 && subtotal < minOrder) {
+        return { errorStatus: 400 as const, errorMessage: `Minimum order Rs. ${minOrder} required` };
+      }
+      const calc = DiscountService.calculateDiscount(subtotal, {
+        type: promo.type,
+        value: Number(promo.value),
+        minOrderAmount: minOrder,
+        isActive: promo.isActive,
+      });
+      discountAmount = calc.discountAmount;
+      grandTotal = calc.finalTotal;
+      appliedPromotionId = promo.id;
+    } else if (manualDiscountType && manualDiscountValue && manualDiscountValue > 0) {
+      const calc = DiscountService.calculateDiscount(subtotal, {
+        type: manualDiscountType,
+        value: manualDiscountValue,
+        minOrderAmount: 0,
+        isActive: true,
+      });
+      discountAmount = calc.discountAmount;
+      grandTotal = calc.finalTotal;
+    }
+
+    // Handle optional customer registration/lookup
+    let customerId: string | undefined = undefined;
+    if (customerPhone) {
+      let customer = await tx.customer.findUnique({ where: { phone: customerPhone } });
+      if (customer) {
+        customerId = customer.id;
+        await tx.customer.update({
+          where: { id: customer.id },
+          data: {
+            totalVisits: { increment: 1 },
+            name: customerName || customer.name,
+          },
+        });
+      } else {
+        customer = await tx.customer.create({
+          data: {
+            phone: customerPhone,
+            name: customerName,
+            totalVisits: 1,
+          },
+        });
+        customerId = customer.id;
+      }
+    }
+
+    const order = await tx.order.create({
+      data: {
+        invoiceNumber,
+        dailyTokenNumber,
+        orderType,
+        tableNumber,
+        customerId,
+        customerName,
+        customerPhone,
+        shiftId: activeShift.id,
+        createdByUserId: userId,
+        status: 'DRAFT',
+        subtotal,
+        discountAmount,
+        grandTotal,
+        promotionId: appliedPromotionId,
+        items: {
+          create: orderItemsData,
         },
       },
-    },
-  });
+      include: {
+        items: {
+          include: {
+            productVariant: { include: { product: true } },
+            modifiers: { include: { modifier: true } },
+          },
+        },
+      },
+    });
 
-  return res.status(201).json({ order });
+    return { noShift: false as const, order };
+  }, { maxWait: 10000, timeout: 15000 });
+
+  if ('noShift' in result && result.noShift) {
+    return res.status(403).json({
+      error: 'NO_ACTIVE_SHIFT',
+      message: 'Cannot create order: No register shift is currently open. Please open a cashier shift first.',
+    });
+  }
+
+  if ('errorStatus' in result && result.errorStatus) {
+    return res.status(result.errorStatus).json({ error: result.errorMessage });
+  }
+
+  return res.status(201).json({ order: result.order });
 }
 
 export async function punchOrder(req: Request, res: Response) {
@@ -255,7 +361,7 @@ export async function collectPayment(req: Request, res: Response) {
     });
 
     return paidOrder;
-  });
+  }, { maxWait: 10000, timeout: 15000 });
 
   return res.json({
     success: true,
@@ -314,7 +420,7 @@ export async function cancelOrder(req: Request, res: Response) {
     });
 
     return cancelled;
-  });
+  }, { maxWait: 10000, timeout: 15000 });
 
   return res.json({ success: true, order: updated });
 }
