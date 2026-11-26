@@ -1,9 +1,22 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import { generateToken } from '../middleware/auth.js';
 import { formatActiveShift, getNextInvoicePreview } from './shiftController.js';
 import { LoginSchema, VerifyAdminPasswordSchema, UserRole } from '@fizz-and-brew/shared';
+
+const CreateStaffSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username must be at least 3 characters')
+    .max(50)
+    .regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(100),
+  role: z.nativeEnum(UserRole),
+});
 
 export async function login(req: Request, res: Response) {
   const parsed = LoginSchema.safeParse(req.body);
@@ -111,10 +124,12 @@ export async function getStaffUsers(req: Request, res: Response) {
 }
 
 export async function createStaffUser(req: Request, res: Response) {
-  const { name, username, password, role } = req.body;
-  if (!name || !username || !password || !role) {
-    return res.status(400).json({ error: 'Missing required user fields' });
+  const parsed = CreateStaffSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid staff user payload', details: parsed.error.issues });
   }
+
+  const { name, username, password, role } = parsed.data;
 
   const existing = await prisma.user.findUnique({ where: { username } });
   if (existing) {
@@ -129,7 +144,7 @@ export async function createStaffUser(req: Request, res: Response) {
       name,
       username,
       passwordHash,
-      role: role as UserRole,
+      role,
     },
     select: {
       id: true,

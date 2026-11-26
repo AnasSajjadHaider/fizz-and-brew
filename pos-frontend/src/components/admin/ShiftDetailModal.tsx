@@ -28,7 +28,7 @@ export const ShiftDetailModal: React.FC<ShiftDetailModalProps> = ({ isOpen, onCl
 
   return (
     <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4 backdrop-blur-xs select-none">
-      <div className="w-full max-w-lg rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-cafe-border/80">
           <div className="flex items-center gap-2.5">
@@ -79,8 +79,12 @@ export const ShiftDetailModal: React.FC<ShiftDetailModalProps> = ({ isOpen, onCl
             <span className="font-mono tabular-nums font-bold text-green-700">+ Rs. {shift.cashSales.toLocaleString()}</span>
           </div>
           <div className="flex justify-between py-1.5 border-b border-cafe-border/70">
-            <span className="text-cafe-grey font-medium">+ Card / Digital</span>
+            <span className="text-cafe-grey font-medium">+ Card</span>
             <span className="font-mono tabular-nums font-bold">Rs. {shift.cardSales.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between py-1.5 border-b border-cafe-border/70">
+            <span className="text-cafe-grey font-medium">+ Digital</span>
+            <span className="font-mono tabular-nums font-bold">Rs. {(shift.digitalSales || 0).toLocaleString()}</span>
           </div>
           <div className="flex justify-between py-1.5 border-b border-cafe-border/70">
             <span className="text-cafe-grey font-medium flex items-center gap-1">
@@ -129,6 +133,33 @@ export const ShiftDetailModal: React.FC<ShiftDetailModalProps> = ({ isOpen, onCl
               {isOver && `Over: +Rs. ${shift.variance.toLocaleString()}`}
               {isBalanced && 'Balanced: Rs. 0'}
             </span>
+          </div>
+        )}
+
+        {shift.movements && shift.movements.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="font-bold text-cafe-grey block uppercase tracking-widest text-[9px]">
+              Cash Movements ({shift.movements.length})
+            </span>
+            <div className="max-h-40 overflow-y-auto divide-y divide-cafe-border/70 rounded-xl border border-cafe-border bg-cafe-bg/40">
+              {shift.movements.map((m) => (
+                <div key={m.id} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-cafe-black truncate">{m.reason}</div>
+                    <div className="text-[10px] text-cafe-grey">
+                      {m.userName} · {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono tabular-nums font-bold shrink-0 ${
+                      m.type === 'CASH_IN' ? 'text-green-700' : 'text-red-600'
+                    }`}
+                  >
+                    {m.type === 'CASH_IN' ? '+' : '-'}Rs. {m.amount.toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

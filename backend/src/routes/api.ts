@@ -19,6 +19,20 @@ import {
   upsertVariantRecipe,
 } from '../controllers/adminController.js';
 import {
+  createPurchaseInvoice,
+  getNextPurchaseNumber,
+  getPurchaseInvoices,
+  getPurchaseInvoiceDetail,
+  voidPurchaseInvoice,
+  recordVendorPayment,
+  createPurchaseReturn,
+  getVendorPayments,
+  getVendorAccountsSummary,
+  updateSupplier,
+  setVendorOpeningBalance,
+  getVendorLedger,
+} from '../controllers/vendorController.js';
+import {
   openShift,
   getActiveShift,
   recordCashMovement,
@@ -63,21 +77,26 @@ import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
   punchOrder,
+  markOrderReady,
+  markOrderCollected,
+  addOrderItems,
   collectPayment,
   cancelOrder,
   getOrders,
   getActiveOrders,
+  getShiftOrders,
   getOrderKOTPrint,
   getOrderReceiptPrint,
 } from '../controllers/orderController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { authRateLimiter } from '../middleware/rateLimit.js';
 import { UserRole } from '@fizz-and-brew/shared';
 
 const router = Router();
 
 // --- Auth Routes ---
-router.post('/auth/login', login);
-router.post('/auth/verify-admin-password', verifyAdminPassword);
+router.post('/auth/login', authRateLimiter, login);
+router.post('/auth/verify-admin-password', authRateLimiter, requireAuth, verifyAdminPassword);
 
 // --- Staff Management (Super Admin only) ---
 router.get('/users', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getStaffUsers);
@@ -93,13 +112,25 @@ router.post('/admin/inventory/ingredients', requireAuth, requireRole([UserRole.S
 router.get('/admin/inventory/:ingredientId/logs', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getIngredientLogs);
 router.get('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getSuppliers);
 router.post('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createSupplier);
+router.put('/admin/suppliers/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateSupplier);
+router.get('/admin/vendors/accounts', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getVendorAccountsSummary);
+router.get('/admin/vendors/payments', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getVendorPayments);
+router.post('/admin/vendors/:id/opening-balance', requireAuth, requireRole([UserRole.SUPER_ADMIN]), setVendorOpeningBalance);
+router.get('/admin/vendors/:id/ledger', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getVendorLedger);
+router.post('/admin/vendors/:id/payments', requireAuth, requireRole([UserRole.SUPER_ADMIN]), recordVendorPayment);
+router.post('/admin/vendors/:id/returns', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createPurchaseReturn);
+router.post('/admin/purchases', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createPurchaseInvoice);
+router.get('/admin/purchases/next-number', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getNextPurchaseNumber);
+router.get('/admin/purchases', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getPurchaseInvoices);
+router.get('/admin/purchases/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getPurchaseInvoiceDetail);
+router.post('/admin/purchases/:id/void', requireAuth, requireRole([UserRole.SUPER_ADMIN]), voidPurchaseInvoice);
 router.get('/admin/recipes/:variantId', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getVariantRecipe);
 router.put('/admin/recipes/:variantId', requireAuth, requireRole([UserRole.SUPER_ADMIN]), upsertVariantRecipe);
 
 // --- Shift & Petty Cash Routes ---
 router.post('/shifts/open', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), openShift);
 router.get('/shifts/active', requireAuth, getActiveShift);
-router.post('/shifts/cash-movement', requireAuth, recordCashMovement);
+router.post('/shifts/cash-movement', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), recordCashMovement);
 router.post('/shifts/close', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), closeShift);
 
 // --- Menu & Catalog Routes ---
@@ -107,7 +138,7 @@ router.get('/menu', getMenu);
 router.post('/menu/availability', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleAvailability);
 router.post('/menu/products/:id/upload-image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadProductImage);
 router.delete('/menu/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeProductImage);
-router.get('/inventory', requireAuth, getInventoryStatus);
+router.get('/inventory', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), getInventoryStatus);
 
 // Category & Product Management (Super Admin)
 router.post('/menu/categories', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createCategory);
@@ -132,8 +163,8 @@ router.delete('/promotions/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]
 // --- Customer Loyalty & Lookup Routes ---
 router.get('/loyalty/config', requireAuth, getLoyaltyConfig);
 router.put('/loyalty/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateLoyaltyConfig);
-router.get('/customers', requireAuth, getCustomers);
-router.get('/customers/lookup', requireAuth, lookupCustomerByPhone);
+router.get('/customers', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN, UserRole.WAITER]), getCustomers);
+router.get('/customers/lookup', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN, UserRole.WAITER]), lookupCustomerByPhone);
 
 // --- Tax Settings Routes ---
 router.get('/tax/config', requireAuth, getTaxConfig);
@@ -141,13 +172,17 @@ router.put('/tax/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), upda
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);
-router.get('/orders', requireAuth, getOrders);
+router.get('/orders', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), getOrders);
 router.get('/orders/active', requireAuth, getActiveOrders);
+router.get('/orders/shift', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), getShiftOrders);
 router.get('/orders/:id/escpos/kot', requireAuth, getOrderKOTPrint);
 router.get('/orders/:id/escpos/receipt', requireAuth, getOrderReceiptPrint);
 router.post('/orders/:id/punch', requireAuth, punchOrder);
+router.post('/orders/:id/items', requireAuth, addOrderItems);
+router.post('/orders/:id/ready', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), markOrderReady);
+router.post('/orders/:id/collect', requireAuth, markOrderCollected);
 router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), collectPayment);
-router.post('/orders/:id/cancel', requireAuth, cancelOrder);
+router.post('/orders/:id/cancel', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), cancelOrder);
 
 export default router;
 

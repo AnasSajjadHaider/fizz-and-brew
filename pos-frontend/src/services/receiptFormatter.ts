@@ -341,3 +341,116 @@ export function formatKotText(data: ReceiptFormatInput, width: PaperWidth = 80):
   out += divider('-');
   return out;
 }
+
+export interface PurchaseBillSlipInput {
+  invoiceNumber: string;
+  supplierName: string;
+  invoiceDate: string;
+  subtotal: number;
+  discountAmount: number;
+  otherCharges: number;
+  totalAmount: number;
+  paidAmount: number;
+  returnedAmount?: number;
+  balanceDue: number;
+  status: string;
+  notes?: string | null;
+  voidReason?: string | null;
+  createdByName?: string;
+  items: Array<{
+    ingredientName: string;
+    baseUnit: string;
+    quantity: number;
+    unitLabel: string;
+    unitMultiplier: number;
+    baseQuantity: number;
+    unitCostInput: number;
+    lineTotal: number;
+  }>;
+}
+
+export function formatPurchaseBillSlipText(data: PurchaseBillSlipInput, width: PaperWidth = 80): string {
+  const lineWidth = width === 58 ? 32 : 42;
+  const divider = (char: string = '-') => char.repeat(lineWidth) + '\n';
+  const center = (text: string) => {
+    const pad = Math.max(0, Math.floor((lineWidth - text.length) / 2));
+    return ' '.repeat(pad) + text + '\n';
+  };
+
+  let out = '';
+  out += center('FIZZ & BREW');
+  out += center('THE SPOT FOR CHILL');
+  out += center('VENDOR PURCHASE SLIP');
+  if (data.status === 'VOIDED') {
+    out += center('*** VOIDED BILL ***');
+  }
+  out += divider('=');
+
+  out += padRow(`Slip: ${data.invoiceNumber}`, `Status: ${data.status}`, lineWidth) + '\n';
+  out += `Date: ${formatDateSafe(data.invoiceDate)}\n`;
+  for (const line of wrapText(`Vendor: ${data.supplierName}`, lineWidth)) {
+    out += `${line}\n`;
+  }
+  if (data.createdByName) {
+    out += `By: ${data.createdByName.slice(0, lineWidth - 4)}\n`;
+  }
+  out += divider('-');
+  out += padRow('ITEM / QTY @ RATE', 'TOTAL', lineWidth) + '\n';
+  out += divider('-');
+
+  for (const item of data.items) {
+    for (const line of wrapText(item.ingredientName, lineWidth)) {
+      out += `${line}\n`;
+    }
+    const qtyRate = `  ${item.quantity} ${item.unitLabel} @ ${formatPrice(item.unitCostInput)}`;
+    const amtStr = `Rs. ${formatPrice(item.lineTotal)}`;
+    if (`${qtyRate} ${amtStr}`.length <= lineWidth) {
+      out += padRow(qtyRate, amtStr, lineWidth) + '\n';
+    } else {
+      out += `${qtyRate.slice(0, lineWidth)}\n`;
+      out += padRow('  Amount:', amtStr, lineWidth) + '\n';
+    }
+    if (item.unitMultiplier !== 1) {
+      out += `  (+${item.baseQuantity.toLocaleString()} ${item.baseUnit} stock)\n`;
+    }
+  }
+
+  out += divider('-');
+  out += padRow('Subtotal:', `Rs. ${formatPrice(data.subtotal)}`, lineWidth) + '\n';
+  if (data.discountAmount > 0) {
+    out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
+  }
+  if (data.otherCharges > 0) {
+    out += padRow('Other Charges:', `Rs. ${formatPrice(data.otherCharges)}`, lineWidth) + '\n';
+  }
+  out += padRow('BILL TOTAL:', `Rs. ${formatPrice(data.totalAmount)}`, lineWidth) + '\n';
+  out += padRow('Paid:', `Rs. ${formatPrice(data.paidAmount)}`, lineWidth) + '\n';
+  if ((data.returnedAmount || 0) > 0) {
+    out += padRow('Returned:', `Rs. ${formatPrice(data.returnedAmount)}`, lineWidth) + '\n';
+  }
+  if (data.status === 'VOIDED') {
+    out += padRow('BALANCE:', 'VOIDED', lineWidth) + '\n';
+  } else if (data.balanceDue > 0) {
+    out += padRow('BALANCE DUE:', `Rs. ${formatPrice(data.balanceDue)}`, lineWidth) + '\n';
+  } else {
+    out += padRow('BALANCE DUE:', 'Rs. 0.00 (SETTLED)', lineWidth) + '\n';
+  }
+
+  if (data.notes) {
+    out += divider('-');
+    for (const line of wrapText(`Note: ${data.notes}`, lineWidth)) {
+      out += `${line}\n`;
+    }
+  }
+  if (data.voidReason) {
+    out += divider('-');
+    for (const line of wrapText(`Void Reason: ${data.voidReason}`, lineWidth)) {
+      out += `${line}\n`;
+    }
+  }
+
+  out += divider('=');
+  out += center('Vendor Ledger Record');
+  out += divider('=');
+  return out;
+}

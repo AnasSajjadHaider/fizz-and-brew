@@ -59,18 +59,48 @@ function createWindows() {
   });
 }
 
-// IPC handler for Silent 1-Click Thermal Printing
-ipcMain.handle('print-thermal-silent', async (_event, { data, printerName }) => {
-  if (!primaryWindow) return { success: false, error: 'No active window' };
+// IPC handler for Silent 1-Click 80mm/58mm Thermal Printing
+ipcMain.handle('print-thermal-silent', async (_event, { html, printerName }) => {
+  if (!html) return { success: false, error: 'No slip HTML provided' };
+
+  const printWin = new BrowserWindow({
+    show: false,
+    width: 340,
+    height: 600,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
   try {
-    await primaryWindow.webContents.print({
-      silent: true,
-      deviceName: printerName || undefined,
-      printBackground: true,
+    await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+
+    const result = await new Promise((resolve) => {
+      printWin.webContents.print(
+        {
+          silent: true,
+          deviceName: printerName || undefined,
+          printBackground: true,
+          margins: { marginType: 'none' },
+        },
+        (success, failureReason) => {
+          if (success) {
+            resolve({ success: true });
+          } else {
+            resolve({ success: false, error: failureReason || 'Print failed' });
+          }
+        }
+      );
     });
-    return { success: true };
+
+    return result;
   } catch (err) {
     return { success: false, error: err.message };
+  } finally {
+    if (!printWin.isDestroyed()) {
+      printWin.close();
+    }
   }
 });
 

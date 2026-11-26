@@ -5,7 +5,12 @@ export type PaperWidth = 80 | 58;
 declare global {
   interface Window {
     electronAPI?: {
-      printSilent: (payload: { data?: string; printerName?: string }) => Promise<{ success: boolean; error?: string }>;
+      printSilent: (payload: {
+        html?: string;
+        data?: string;
+        width?: PaperWidth;
+        printerName?: string;
+      }) => Promise<{ success: boolean; error?: string }>;
     };
   }
 }
@@ -25,7 +30,11 @@ export const printService = {
 
       if (window.electronAPI) {
         // Electron Desktop: 1-Click Silent USB thermal print
-        const res = await window.electronAPI.printSilent({ data: data.escposBase64 });
+        const res = await window.electronAPI.printSilent({
+          html: buildSlipHtml(data.text, width, false),
+          data: data.escposBase64,
+          width,
+        });
         if (res.success) {
           return { success: true, message: `KOT #${data.printData.dailyTokenNumber} printed silently.` };
         }
@@ -49,7 +58,11 @@ export const printService = {
 
       if (window.electronAPI) {
         // Electron Desktop: 1-Click Silent USB thermal print
-        const res = await window.electronAPI.printSilent({ data: data.escposBase64 });
+        const res = await window.electronAPI.printSilent({
+          html: buildSlipHtml(data.text, width, false),
+          data: data.escposBase64,
+          width,
+        });
         if (res.success) {
           return { success: true, message: `Receipt ${data.printData.invoiceNumber} printed silently.` };
         }
@@ -74,10 +87,14 @@ export const printService = {
         api.getOrderKOTPrint(orderId, width),
       ]);
 
+      const combinedSections = [receiptData.text, kotData.text];
+
       if (window.electronAPI) {
-        const resReceipt = await window.electronAPI.printSilent({ data: receiptData.escposBase64 });
-        const resKot = await window.electronAPI.printSilent({ data: kotData.escposBase64 });
-        if (resReceipt.success && resKot.success) {
+        const res = await window.electronAPI.printSilent({
+          html: buildSlipHtml(combinedSections, width, false),
+          width,
+        });
+        if (res.success) {
           return {
             success: true,
             message: `Receipt ${receiptData.printData.invoiceNumber} & KOT #${kotData.printData.dailyTokenNumber} printed.`,
@@ -85,7 +102,6 @@ export const printService = {
         }
       }
 
-      const combinedSections = [receiptData.text, kotData.text];
       this.printViaIframe(combinedSections, width);
       return {
         success: true,
@@ -101,8 +117,6 @@ export const printService = {
    * Helper to print pure monospace thermal receipt text inside a hidden sandbox iframe
    */
   printViaIframe(textOrSections: string | string[], width: PaperWidth = 80) {
-    const sections = Array.isArray(textOrSections) ? textOrSections : [textOrSections];
-    const logoUrl = `${window.location.origin}/logo.png`;
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -115,11 +129,23 @@ export const printService = {
     const doc = iframe.contentWindow?.document;
     if (!doc) return;
 
-    const paperMm = width === 58 ? '58mm' : '80mm';
-    const printableMm = width === 58 ? '48mm' : '72mm';
-
     doc.open();
-    doc.write(`
+    doc.write(buildSlipHtml(textOrSections, width, true));
+    doc.close();
+  },
+};
+
+function buildSlipHtml(
+  textOrSections: string | string[],
+  width: PaperWidth = 80,
+  autoPrint: boolean = true
+): string {
+  const sections = Array.isArray(textOrSections) ? textOrSections : [textOrSections];
+  const logoUrl = `${window.location.origin}/logo.png`;
+  const paperMm = width === 58 ? '58mm' : '80mm';
+  const printableMm = width === 58 ? '48mm' : '72mm';
+
+  return `
       <!DOCTYPE html>
       <html>
         <head>
@@ -196,17 +222,17 @@ export const printService = {
                 margin: 0 auto !important;
               }
               .slip-logo {
-              display: block;
-              height: 36px;
-              width: auto;
-              margin: 0 auto 3px;
-              filter: grayscale(1) contrast(1.4);
-            }
-            .slip-divider {
-              border-top: 1px dashed #666;
-              margin: 5px 0;
-            }
-            pre {
+                display: block;
+                height: 36px;
+                width: auto;
+                margin: 0 auto 3px;
+                filter: grayscale(1) contrast(1.4);
+              }
+              .slip-divider {
+                border-top: 1px dashed #666;
+                margin: 5px 0;
+              }
+              pre {
                 overflow: visible !important;
                 width: 100% !important;
                 white-space: pre !important;
@@ -221,7 +247,9 @@ export const printService = {
                 `${idx > 0 ? '<div class="slip-divider"></div>' : ''}<img src="${logoUrl}" class="slip-logo" alt="Fizz & Brew" /><pre>${escapeHtml(sec)}</pre>`
             )
             .join('')}
-          <script>
+          ${
+            autoPrint
+              ? `<script>
             window.onload = function() {
               window.focus();
               window.print();
@@ -229,13 +257,13 @@ export const printService = {
                 window.frameElement?.remove();
               }, 1000);
             };
-          </script>
+          </script>`
+              : ''
+          }
         </body>
       </html>
-    `);
-    doc.close();
-  },
-};
+    `;
+}
 
 function escapeHtml(str: string): string {
   return str

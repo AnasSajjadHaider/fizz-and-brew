@@ -3,6 +3,7 @@ import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet } from 'lucide-rea
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel, ActiveCouponOption, CartDiscountMode } from '../components/pos/OrderReceiptPanel';
+import { PosOrdersModal, PosOrdersTab } from '../components/pos/PosOrdersModal';
 import { TenderModal } from '../components/TenderModal';
 import { CustomerModal } from '../components/CustomerModal';
 import { ShiftModal } from '../components/ShiftModal';
@@ -103,6 +104,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   >([]);
   const [loyaltyTarget, setLoyaltyTarget] = useState<number>(5);
   const skipNextSearchRef = React.useRef(false);
+  const activeOrdersVersionRef = React.useRef<number | undefined>(undefined);
   const [taxConfig, setTaxConfig] = useState<{
     isEnabled: boolean;
     cashRate: number;
@@ -130,6 +132,16 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [isCashMovementOpen, setIsCashMovementOpen] = useState(false);
   const [isAdminAuthOpen, setIsAdminAuthOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [posOrdersModal, setPosOrdersModal] = useState<{ isOpen: boolean; tab: PosOrdersTab }>({
+    isOpen: false,
+    tab: 'PUNCHED',
+  });
+  const [punchedOrders, setPunchedOrders] = useState<any[]>([]);
+  const [shiftOrders, setShiftOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
+  const [payingOrder, setPayingOrder] = useState<any | null>(null);
+  const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [slipModal, setSlipModal] = useState<{
     isOpen: boolean;
     orderId?: string;
@@ -138,16 +150,26 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     receiptData?: any;
   }>({ isOpen: false, type: 'RECEIPT' });
 
-  const isAnyModalOpen = isTenderOpen || isCustomerOpen || isShiftOpen || isCashMovementOpen || isAdminAuthOpen || isLogoutConfirmOpen || slipModal.isOpen;
+  const isAnyModalOpen =
+    isTenderOpen ||
+    isCustomerOpen ||
+    isShiftOpen ||
+    isCashMovementOpen ||
+    isAdminAuthOpen ||
+    isLogoutConfirmOpen ||
+    posOrdersModal.isOpen ||
+    slipModal.isOpen;
 
   // Load Menu, Shift, Tables, Promotions, and Tax Config in parallel (SWR)
   const loadInitialData = async () => {
-    const [menuRes, shiftRes, tableRes, promoRes, taxRes] = await Promise.allSettled([
+    const [menuRes, shiftRes, tableRes, promoRes, taxRes, activeOrdersRes, shiftOrdersRes] = await Promise.allSettled([
       api.getMenu(),
       api.getActiveShift(),
       api.getTables(),
       api.getActivePromotions(),
       api.getTaxConfig(),
+      api.getActiveOrders(),
+      api.getShiftOrders(),
     ]);
 
     if (menuRes.status === 'fulfilled' && menuRes.value.categories?.length > 0) {
@@ -155,14 +177,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setSelectedCategoryId((prev) => prev || menuRes.value.categories[0].id);
       try {
         sessionStorage.setItem('fb_cache_menu', JSON.stringify(menuRes.value.categories));
-      } catch {}
+      } catch { }
     }
 
     if (shiftRes.status === 'fulfilled') {
       setActiveShift(shiftRes.value.activeShift);
       try {
         sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(shiftRes.value.activeShift));
-      } catch {}
+      } catch { }
       if (!shiftRes.value.activeShift || shiftRes.value.activeShift.isStale) {
         setIsShiftOpen(true); // Prompt to open or reconcile stale shift
       }
@@ -172,10 +194,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setTables(tableRes.value.tables);
       try {
         sessionStorage.setItem('fb_cache_tables', JSON.stringify(tableRes.value.tables));
-      } catch {}
+      } catch { }
       if (!tableNumber) {
         setTableNumber(tableRes.value.tables[0].name);
       }
+    }
+
+    if (activeOrdersRes.status === 'fulfilled' && !activeOrdersRes.value.unchanged) {
+      activeOrdersVersionRef.current = activeOrdersRes.value.version;
+      setPunchedOrders((activeOrdersRes.value.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+    }
+
+    if (shiftOrdersRes.status === 'fulfilled') {
+      setShiftOrders(shiftOrdersRes.value.orders || []);
     }
 
     if (promoRes.status === 'fulfilled') {
@@ -183,14 +214,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setActiveCoupons(promos);
       try {
         sessionStorage.setItem('fb_cache_promos', JSON.stringify(promos));
-      } catch {}
+      } catch { }
     }
 
     if (taxRes.status === 'fulfilled' && taxRes.value.config) {
       setTaxConfig(taxRes.value.config);
       try {
         sessionStorage.setItem('fb_cache_tax', JSON.stringify(taxRes.value.config));
-      } catch {}
+      } catch { }
     }
   };
 
@@ -211,7 +242,22 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         setLoyaltyTarget(res.targetOrders || 5);
         sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
       })
-      .catch(() => {});
+      .catch(() => { });
+
+    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 4s
+    const syncInterval = setInterval(() => {
+      api
+        .getActiveOrders(activeOrdersVersionRef.current)
+        .then((res) => {
+          if (!res.unchanged) {
+            activeOrdersVersionRef.current = res.version;
+            setPunchedOrders((res.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+          }
+        })
+        .catch(() => { });
+    }, 4000);
+
+    return () => clearInterval(syncInterval);
   }, []);
 
   // Instant local cache match + fast sub-second DB customer search
@@ -448,65 +494,251 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     setCartItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Punch KOT (Kitchen / Barista ticket)
+  const requireActiveShift = () => {
+    if (!activeShift) {
+      setIsShiftOpen(true);
+      return false;
+    }
+    return true;
+  };
+
+  const openShiftModal = () => {
+    setIsShiftOpen(true);
+    api
+      .getActiveShift()
+      .then((res) => {
+        setActiveShift(res.activeShift);
+        try {
+          sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(res.activeShift));
+        } catch {}
+      })
+      .catch(() => {});
+  };
+
+  const applyOptimisticPaidToShift = (
+    paidOrder: any,
+    cashPaid: number,
+    totalPaid: number,
+    incrementToken: boolean
+  ) => {
+    setActiveShift((prev: any) => {
+      if (!prev) return prev;
+      const nextToken = incrementToken
+        ? (paidOrder?.dailyTokenNumber || prev.nextTokenNumber || 1) + 1
+        : prev.nextTokenNumber;
+      const next = {
+        ...prev,
+        nextTokenNumber: nextToken,
+        ordersCount: Number(prev.ordersCount || 0) + 1,
+        cashSales: Math.round((Number(prev.cashSales || 0) + cashPaid) * 100) / 100,
+        totalSales: Math.round((Number(prev.totalSales || 0) + totalPaid) * 100) / 100,
+        expectedCash: Math.round((Number(prev.expectedCash || 0) + cashPaid) * 100) / 100,
+      };
+      try {
+        sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  // Punch KOT (Kitchen / Barista ticket) - Instant Subsecond Popup
   const handlePunchKOT = async () => {
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 || !requireActiveShift()) return;
     const currentCart = [...cartItems];
+    const currentOrderType = orderType;
+    const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
+    const currentCustomerName = customerName || undefined;
+    const currentCustomerPhone = customerPhone || undefined;
+    const currentSubtotal = subtotal;
+    const currentDiscount = discount;
+    const currentGrandTotal = grandTotal;
+    const discountPayload = buildOrderDiscountPayload();
+
+    const savedWidth: PaperWidth = 80;
+    const mappedItems = currentCart.map((i) => ({
+      name: i.productName,
+      variantName: i.variantName,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      subtotal: i.subtotal,
+      modifiers: i.modifiers.map((m) => m.name),
+      notes: i.notes,
+    }));
+
+    const targetEditOrder = editingOrder;
+    const optimisticToken = targetEditOrder
+      ? targetEditOrder.dailyTokenNumber
+      : activeShift?.nextTokenNumber || 1;
+    const optimisticKotData = {
+      dailyTokenNumber: optimisticToken,
+      orderType: currentOrderType,
+      tableNumber: currentTableNumber,
+      cashierName: activeShift?.cashierName || 'Cashier',
+      items: mappedItems,
+      subtotal: currentSubtotal,
+      discountAmount: currentDiscount,
+      grandTotal: currentGrandTotal,
+    };
+
+    // Open KOT Slip Modal IMMEDIATELY (< 10ms)
+    setSlipModal({
+      isOpen: true,
+      type: 'KOT',
+      initialText: formatKotText(optimisticKotData, savedWidth),
+      receiptData: optimisticKotData,
+    });
+
+    // Clear active cart immediately for next order
+    setCartItems([]);
+    setEditingOrder(null);
+    clearDiscountState();
+    setCustomerPhone('');
+    setCustomerName('');
+    setLoyaltyInfo(null);
+    sessionStorage.removeItem('fb_active_cart');
+
+    // 0ms Optimistic UI update when appending to an existing order
+    if (targetEditOrder) {
+      const optimisticAddedItems = currentCart.map((i, idx) => ({
+        id: `opt-${Date.now()}-${idx}`,
+        quantity: i.quantity,
+        subtotal: i.subtotal,
+        productVariant: {
+          name: i.variantName,
+          product: { name: i.productName },
+        },
+      }));
+      const patchOrder = (o: any) =>
+        o.id === targetEditOrder.id
+          ? {
+              ...o,
+              isReady: false,
+              subtotal: Number(o.subtotal || 0) + currentSubtotal,
+              grandTotal: Number(o.grandTotal || 0) + currentSubtotal,
+              items: [...(o.items || []), ...optimisticAddedItems],
+            }
+          : o;
+      setPunchedOrders((prev) => prev.map(patchOrder));
+      setShiftOrders((prev) => prev.map(patchOrder));
+    }
 
     try {
-      const res = await api.createOrder({
-        orderType,
-        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        customerName: customerName || undefined,
-        customerPhone: customerPhone || undefined,
-        ...buildOrderDiscountPayload(),
-        items: currentCart.map((i) => ({
-          productVariantId: i.productVariantId,
-          quantity: i.quantity,
-          modifierIds: i.modifiers.map((m) => m.id),
-        })),
-      });
+      const itemsPayload = currentCart.map((i) => ({
+        productVariantId: i.productVariantId,
+        quantity: i.quantity,
+        modifierIds: i.modifiers.map((m) => m.id),
+      }));
 
-      await api.punchOrder(res.order.id);
+      const res = targetEditOrder
+        ? await api.addOrderItems(targetEditOrder.id, itemsPayload)
+        : await api.createOrder({
+            orderType: currentOrderType,
+            tableNumber: currentTableNumber,
+            customerName: currentCustomerName,
+            customerPhone: currentCustomerPhone,
+            ...discountPayload,
+            items: itemsPayload,
+          });
 
-      setCartItems([]);
-      clearDiscountState();
-      sessionStorage.removeItem('fb_active_cart');
-
-      const savedWidth: PaperWidth = 80;
-
-      const kotData = {
-        tokenNumber: res.order.dailyTokenNumber,
-        orderType,
-        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-        cashierName: activeShift?.cashierName || 'Cashier',
-        items: currentCart.map((i) => ({
-          name: i.productName,
-          variantName: i.variantName,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          subtotal: i.subtotal,
-          modifiers: i.modifiers.map((m) => m.name),
-          notes: i.notes,
-        })),
-        subtotal,
-        discountAmount: discount,
-        grandTotal,
+      const finalKotData = {
+        ...optimisticKotData,
+        dailyTokenNumber: res.order.dailyTokenNumber || optimisticToken,
       };
 
-      const officialKot = formatKotText(kotData, savedWidth);
+      setSlipModal((prev) =>
+        prev.isOpen && prev.type === 'KOT'
+          ? {
+            ...prev,
+            orderId: res.order.id,
+            initialText: formatKotText(finalKotData, savedWidth),
+            receiptData: finalKotData,
+          }
+          : prev
+      );
 
-      setSlipModal({
-        isOpen: true,
-        type: 'KOT',
-        orderId: res.order.id,
-        initialText: officialKot,
-        receiptData: kotData,
-      });
+      const finalToken = res.order.dailyTokenNumber || optimisticToken;
+      if (!targetEditOrder) {
+        setActiveShift((prev: any) =>
+          prev ? { ...prev, nextTokenNumber: finalToken + 1 } : prev
+        );
+      }
+      setPunchedOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)]);
+      setShiftOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)]);
     } catch (err: any) {
+      setSlipModal({ isOpen: false, type: 'KOT' });
       console.error('KOT punch error:', err);
       alert('KOT Punch Error: ' + (err.message || 'Failed to punch order.'));
     }
+  };
+
+  const refreshPosOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    setOrdersError('');
+    try {
+      const [activeRes, shiftRes] = await Promise.allSettled([
+        api.getActiveOrders(),
+        api.getShiftOrders(),
+      ]);
+      if (activeRes.status === 'fulfilled' && !activeRes.value.unchanged) {
+        activeOrdersVersionRef.current = activeRes.value.version;
+        setPunchedOrders((activeRes.value.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+      }
+      if (shiftRes.status === 'fulfilled') {
+        setShiftOrders(shiftRes.value.orders || []);
+      } else {
+        setOrdersError(shiftRes.reason?.message || 'Failed to load shift orders');
+      }
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  const openPosOrdersModal = (tab: PosOrdersTab) => {
+    setPosOrdersModal({ isOpen: true, tab });
+    refreshPosOrders();
+  };
+
+  const handleViewOrderSlip = (order: any, slipType: 'KOT' | 'RECEIPT') => {
+    const mappedItems = (order.items || []).map((i: any) => ({
+      name: i.productVariant?.product?.name || 'Item',
+      variantName: i.productVariant?.name || 'Regular',
+      quantity: Number(i.quantity || 1),
+      unitPrice: Number(i.unitPrice || 0),
+      subtotal: Number(i.subtotal || 0),
+      modifiers: (i.modifiers || []).map((m: any) => m.modifier?.name || m.name).filter(Boolean),
+    }));
+
+    const slipInput = {
+      invoiceNumber: order.invoiceNumber,
+      dailyTokenNumber: order.dailyTokenNumber,
+      orderType: order.orderType,
+      tableNumber: order.tableNumber,
+      cashierName: activeShift?.cashierName || 'Cashier',
+      items: mappedItems,
+      subtotal: Number(order.subtotal || 0),
+      discountAmount: Number(order.discountAmount || 0),
+      taxRate: Number(order.taxRate || 0),
+      taxAmount: Number(order.taxAmount || 0),
+      grandTotal: Number(order.grandTotal || 0),
+      paymentMethod: order.paymentMethod,
+      amountPaidCash: Number(order.amountPaidCash || 0),
+      amountPaidCard: Number(order.amountPaidCard || 0),
+      cashTendered: Number(order.cashTendered || 0),
+      changeDue: Number(order.changeDue || 0),
+    };
+
+    const text =
+      slipType === 'KOT'
+        ? formatKotText(slipInput, 80)
+        : formatReceiptText(slipInput, 80);
+
+    setSlipModal({
+      isOpen: true,
+      orderId: order.id,
+      type: slipType,
+      initialText: text,
+      receiptData: slipInput,
+    });
   };
 
   // Complete Payment & Instant Subsecond Receipt
@@ -516,6 +748,109 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     cardAmount: number,
     tendered: number
   ) => {
+    if (!requireActiveShift()) {
+      setIsTenderOpen(false);
+      setPayingOrder(null);
+      return;
+    }
+
+    // Paying an existing PUNCHED order from the Punched Orders modal
+    if (payingOrder) {
+      const targetOrder = payingOrder;
+      const changeDue = tendered > cashAmount ? tendered - cashAmount : 0;
+      const netVal = Math.max(
+        0,
+        Math.round((Number(targetOrder.subtotal || 0) - Number(targetOrder.discountAmount || 0)) * 100) / 100
+      );
+      const appliedTaxRate =
+        !taxConfig.isEnabled || netVal <= 0
+          ? 0
+          : paymentMethod === 'CARD'
+            ? taxConfig.cardRate
+            : paymentMethod === 'SPLIT' && cardAmount > cashAmount
+              ? taxConfig.cardRate
+              : taxConfig.cashRate;
+      const appliedTaxAmount = Math.round(((netVal * appliedTaxRate) / 100) * 100) / 100;
+      const finalGrandTotal = Math.round((netVal + appliedTaxAmount) * 100) / 100;
+
+      setIsTenderOpen(false);
+      setPayingOrder(null);
+
+      const mappedItems = (targetOrder.items || []).map((i: any) => ({
+        name: i.productVariant?.product?.name || 'Item',
+        variantName: i.productVariant?.name || 'Regular',
+        quantity: Number(i.quantity || 1),
+        unitPrice: Number(i.unitPrice || 0),
+        subtotal: Number(i.subtotal || 0),
+        modifiers: (i.modifiers || []).map((m: any) => m.modifier?.name || m.name).filter(Boolean),
+      }));
+
+      const optimisticReceipt = {
+        invoiceNumber: targetOrder.invoiceNumber,
+        dailyTokenNumber: targetOrder.dailyTokenNumber,
+        orderType: targetOrder.orderType,
+        tableNumber: targetOrder.tableNumber,
+        cashierName: activeShift?.cashierName || 'Cashier',
+        items: mappedItems,
+        subtotal: Number(targetOrder.subtotal || 0),
+        discountAmount: Number(targetOrder.discountAmount || 0),
+        taxRate: appliedTaxRate,
+        taxAmount: appliedTaxAmount,
+        grandTotal: finalGrandTotal,
+        paymentMethod,
+        amountPaidCash: cashAmount,
+        amountPaidCard: cardAmount,
+        cashTendered: tendered,
+        changeDue,
+      };
+
+      setSlipModal({
+        isOpen: true,
+        orderId: targetOrder.id,
+        type: 'RECEIPT',
+        initialText: formatReceiptText(optimisticReceipt, 80),
+        receiptData: optimisticReceipt,
+      });
+
+      try {
+        const paidRes = await api.collectPayment(targetOrder.id, {
+          paymentMethod,
+          amountPaidCash: cashAmount,
+          amountPaidCard: cardAmount,
+          amountPaidDigital: 0,
+          cashTendered: tendered,
+        });
+        const confirmedReceipt = {
+          ...optimisticReceipt,
+          invoiceNumber: paidRes.order.invoiceNumber,
+          dailyTokenNumber: paidRes.order.dailyTokenNumber,
+          taxRate: Number(paidRes.order.taxRate || 0),
+          taxAmount: Number(paidRes.order.taxAmount || 0),
+          grandTotal: Number(paidRes.order.grandTotal || finalGrandTotal),
+          changeDue: Number(paidRes.order.changeDue || 0),
+        };
+        setSlipModal((prev) =>
+          prev.isOpen && prev.orderId === targetOrder.id
+            ? {
+              ...prev,
+              initialText: formatReceiptText(confirmedReceipt, 80),
+              receiptData: confirmedReceipt,
+            }
+            : prev
+        );
+        setPunchedOrders((prev) => prev.filter((o) => o.id !== targetOrder.id));
+        const settledOrder = { ...targetOrder, ...paidRes.order, status: 'PAID' };
+        setShiftOrders((prev) => [settledOrder, ...prev.filter((o) => o.id !== targetOrder.id)]);
+        const paidCash = Number(paidRes.order.amountPaidCash ?? cashAmount);
+        const paidTotal = Number(paidRes.order.grandTotal ?? finalGrandTotal);
+        applyOptimisticPaidToShift(paidRes.order, paidCash, paidTotal, false);
+      } catch (err: any) {
+        setSlipModal({ isOpen: false, type: 'RECEIPT' });
+        alert('Order Error: ' + (err.message || 'Failed to collect payment.'));
+      }
+      return;
+    }
+
     const changeDue = tendered > cashAmount ? tendered - cashAmount : 0;
     const currentCart = [...cartItems];
     if (currentCart.length === 0) return;
@@ -598,7 +933,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     sessionStorage.removeItem('fb_active_cart');
 
     try {
-      const res = await api.createOrder({
+      const paidRes = await api.createOrder({
         orderType: currentOrderType,
         tableNumber: currentTableNumber,
         customerName: currentCustomerName,
@@ -609,14 +944,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           quantity: i.quantity,
           modifierIds: i.modifiers.map((m) => m.id),
         })),
-      });
-
-      const paidRes = await api.collectPayment(res.order.id, {
-        paymentMethod,
-        amountPaidCash: cashAmount,
-        amountPaidCard: cardAmount,
-        amountPaidDigital: 0,
-        cashTendered: tendered,
+        payment: {
+          paymentMethod,
+          amountPaidCash: cashAmount,
+          amountPaidCard: cardAmount,
+          amountPaidDigital: 0,
+          cashTendered: tendered,
+        },
       });
 
       // Immediately patch cached inventory in sessionStorage so Admin -> Inventory reflects deductions in < 1ms
@@ -640,7 +974,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               sessionStorage.setItem('fb_cache_inventory', JSON.stringify(patched));
             }
           }
-        } catch {}
+        } catch { }
       }
 
       const finalReceiptInput = {
@@ -658,7 +992,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         prev.isOpen
           ? {
             ...prev,
-            orderId: res.order.id,
+            orderId: paidRes.order.id,
             initialText: formatReceiptText(finalReceiptInput, savedWidth),
             receiptData: finalReceiptInput,
           }
@@ -672,8 +1006,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         total: currentGrandTotal,
       });
 
-      const updatedShift = await api.getActiveShift();
-      setActiveShift(updatedShift.activeShift);
+      const paidCash = Number(paidRes.order.amountPaidCash ?? cashAmount);
+      const paidTotal = Number(paidRes.order.grandTotal ?? currentGrandTotal);
+      applyOptimisticPaidToShift(paidRes.order, paidCash, paidTotal, true);
+      setShiftOrders((prev) => [paidRes.order, ...prev.filter((o) => o.id !== paidRes.order.id)]);
     } catch (err: any) {
       setSlipModal({ isOpen: false, type: 'RECEIPT' });
       console.error('Payment collection error:', err);
@@ -685,13 +1021,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   useKeyboardNav(
     {
       onPay: () => {
-        if (cartItems.length > 0) setIsTenderOpen(true);
+        if (cartItems.length > 0 && requireActiveShift()) setIsTenderOpen(true);
       },
       onPunchKOT: () => {
         if (cartItems.length > 0) handlePunchKOT();
       },
       onCustomer: () => setIsCustomerOpen(true),
-      onShift: () => setIsShiftOpen(true),
+      onShift: openShiftModal,
       onEscape: () => {
         setIsTenderOpen(false);
         setIsCustomerOpen(false);
@@ -729,115 +1065,131 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     <div className="h-screen w-screen bg-cafe-bg p-4 flex flex-col gap-3.5 overflow-hidden font-sans select-none relative">
       {/* 1. FULL-WIDTH TOP HEADER BAR */}
       <header className="h-14 flex items-center justify-between shrink-0 px-1 relative z-10">
-          {/* Brand Identity & Live Date */}
-          <div className="flex items-center gap-3.5">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/logo.png"
-                alt="Fizz & Brew Logo"
-                className="w-10 h-10 rounded-xl object-contain bg-cafe-surface border border-cafe-border shadow-2xs shrink-0"
-              />
-              <div>
-                <h1 className="font-black text-lg text-cafe-black leading-none tracking-tight">
-                  Fizz & Brew
-                </h1>
-                <span className="text-[9px] font-extrabold uppercase tracking-widest text-cafe-grey">
-                  The Spot For Chill
-                </span>
-              </div>
+        {/* Brand Identity & Live Date */}
+        <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="Fizz & Brew Logo"
+              className="w-10 h-10 rounded-xl object-contain bg-cafe-surface border border-cafe-border shadow-2xs shrink-0"
+            />
+            <div>
+              <h1 className="font-black text-lg text-cafe-black leading-none tracking-tight">
+                Fizz & Brew
+              </h1>
+              <span className="text-[9px] font-extrabold uppercase tracking-widest text-cafe-grey">
+                The Spot For Chill
+              </span>
             </div>
-
-            <div className="h-5 w-px bg-cafe-border hidden md:block" />
-
-            <span className="text-xs font-semibold text-cafe-grey hidden md:block tabular-nums">
-              {formattedLiveDate}
-            </span>
           </div>
 
-          {/* Telemetry, Reports, Cashier Profile */}
-          <div className="flex items-center gap-2">
-            {/* Live Shift Timer Badge */}
+          <div className="h-5 w-px bg-cafe-border hidden md:block" />
+
+          <span className="text-xs font-semibold text-cafe-grey hidden md:block tabular-nums">
+            {formattedLiveDate}
+          </span>
+        </div>
+
+        {/* Telemetry, Reports, Cashier Profile */}
+        <div className="flex items-center gap-2">
+          {/* Live Shift Timer Badge */}
+          <button
+            type="button"
+            onClick={openShiftModal}
+            title="F2"
+            className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums flex items-center gap-1.5 transition-all cursor-pointer ${activeShift
+              ? shiftTimer.isStale
+                ? 'bg-red-50 border-red-300 text-red-700'
+                : shiftTimer.isExtended
+                  ? 'bg-amber-50 border-amber-300 text-amber-800'
+                  : 'bg-cafe-surface border-cafe-border text-cafe-black hover:border-cafe-black/40'
+              : 'bg-red-50 border-red-200 text-red-600'
+              }`}
+          >
+            <Clock size={13} className={activeShift ? (shiftTimer.isStale ? 'text-red-500' : 'text-green-600 animate-pulse') : 'text-red-500'} />
+            <span>
+              {activeShift ? `${shiftTimer.elapsed}` : 'Closed'}
+            </span>
+          </button>
+
+          {/* Punched Orders Button */}
+          <button
+            type="button"
+            onClick={() => openPosOrdersModal('PUNCHED')}
+            className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors"
+          >
+            <span className="text-cafe-grey">Punched</span>
+            <span className="font-mono font-extrabold text-amber-800 px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[11px]">
+              {punchedOrders.length}
+            </span>
+          </button>
+
+          {/* Shift Orders Button */}
+          <button
+            type="button"
+            onClick={() => openPosOrdersModal('SHIFT')}
+            className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors"
+          >
+            <span className="text-cafe-grey">Orders</span>
+            <span className="font-mono font-extrabold text-cafe-black px-1.5 py-0.5 rounded-md bg-cafe-bg text-[11px]">
+              {shiftOrders.length}
+            </span>
+          </button>
+
+          {/* Separate Cash Movement Button (only when shift is open) */}
+          {activeShift && (
             <button
               type="button"
-              onClick={() => setIsShiftOpen(true)}
-              title="F2"
-              className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums flex items-center gap-1.5 transition-all cursor-pointer ${activeShift
-                  ? shiftTimer.isStale
-                    ? 'bg-red-50 border-red-300 text-red-700'
-                    : shiftTimer.isExtended
-                      ? 'bg-amber-50 border-amber-300 text-amber-800'
-                      : 'bg-cafe-surface border-cafe-border text-cafe-black hover:border-cafe-black/40'
-                  : 'bg-red-50 border-red-200 text-red-600'
-                }`}
+              onClick={() => setIsCashMovementOpen(true)}
+              title="Cash In / Out"
+              className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Clock size={13} className={activeShift ? (shiftTimer.isStale ? 'text-red-500' : 'text-green-600 animate-pulse') : 'text-red-500'} />
-              <span>
-                {activeShift ? `${shiftTimer.elapsed}` : 'Closed'}
-              </span>
+              <Wallet size={13} />
+              <span>Cash</span>
             </button>
+          )}
 
-            {/* Orders Badge */}
-            <div className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border text-xs font-bold text-cafe-black flex items-center gap-1.5 tabular-nums">
-              <span className="text-cafe-grey">Orders</span>
-              <span className="font-mono font-extrabold text-cafe-black px-1.5 py-0.5 rounded-md bg-cafe-bg text-[11px]">
-                {activeShift?.ordersCount || 0}
-              </span>
-            </div>
-
-            {/* Separate Cash Movement Button (only when shift is open) */}
-            {activeShift && (
-              <button
-                type="button"
-                onClick={() => setIsCashMovementOpen(true)}
-                title="Cash In / Out"
-                className="h-9 px-3 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Wallet size={13} />
-                <span>Cash</span>
-              </button>
-            )}
-
-            {/* Admin Console Pill (Super Admin only) */}
-            {userRole === 'SUPER_ADMIN' && onOpenAdmin && (
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                className="h-9 px-3 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Shield size={13} />
-                <span>Admin</span>
-              </button>
-            )}
-
-            {/* Cashier / Admin Profile Badge */}
-            <div
-              className="h-9 px-2.5 rounded-xl bg-cafe-surface border border-cafe-border flex items-center gap-2"
-              title={activeShift?.cashierName || 'Cashier'}
+          {/* Admin Console Pill (Super Admin only) */}
+          {userRole === 'SUPER_ADMIN' && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="h-9 px-3 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <div className="w-6 h-6 rounded-lg bg-cafe-black text-cafe-bg font-black text-[11px] flex items-center justify-center shrink-0">
-                {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'A'}
-              </div>
-              <span className="text-xs font-bold text-cafe-black hidden sm:inline">
-                {activeShift?.cashierName || (userRole === 'SUPER_ADMIN' ? 'Admin' : 'Cashier')}
-              </span>
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${activeShift ? 'bg-emerald-500' : 'bg-zinc-300'}`}
-              />
-            </div>
+              <Shield size={13} />
+              <span>Admin</span>
+            </button>
+          )}
 
-            {/* Logout button */}
-            {onLogout && (
-              <button
-                type="button"
-                onClick={handleLogoutClick}
-                title="Logout"
-                className="w-9 h-9 rounded-xl bg-cafe-surface border border-cafe-border hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center text-cafe-grey cursor-pointer transition-colors"
-              >
-                <LogOut size={14} />
-              </button>
-            )}
+          {/* Cashier / Admin Profile Badge */}
+          <div
+            className="h-9 px-2.5 rounded-xl bg-cafe-surface border border-cafe-border flex items-center gap-2"
+            title={activeShift?.cashierName || 'Cashier'}
+          >
+            <div className="w-6 h-6 rounded-lg bg-cafe-black text-cafe-bg font-black text-[11px] flex items-center justify-center shrink-0">
+              {activeShift?.cashierName ? activeShift.cashierName[0].toUpperCase() : 'A'}
+            </div>
+            <span className="text-xs font-bold text-cafe-black hidden sm:inline">
+              {activeShift?.cashierName || (userRole === 'SUPER_ADMIN' ? 'Admin' : 'Cashier')}
+            </span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${activeShift ? 'bg-emerald-500' : 'bg-zinc-300'}`}
+            />
           </div>
-        </header>
+
+          {/* Logout button */}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={handleLogoutClick}
+              title="Logout"
+              className="w-9 h-9 rounded-xl bg-cafe-surface border border-cafe-border hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center text-cafe-grey cursor-pointer transition-colors"
+            >
+              <LogOut size={14} />
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* Main Workspace: Left Menu Stage + Right Receipt Cart */}
       <div className="flex-1 min-h-0 flex gap-4 overflow-hidden">
@@ -846,153 +1198,155 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             ======================================================== */}
         <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3.5 relative z-10">
           {/* 2. FULL-WIDTH PILL SEARCH BAR */}
-        <div className="w-full relative shrink-0">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-cafe-grey" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search menu..."
-            className="w-full h-10 pl-10 pr-14 rounded-xl border border-cafe-border bg-cafe-surface text-xs md:text-sm font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black shadow-2xs placeholder:text-cafe-grey/70 transition-colors"
-          />
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-cafe-bg text-[10px] font-mono font-bold text-cafe-grey border border-cafe-border select-none">
-            F3
-          </div>
-        </div>
-
-        {/* 3. HERO CATEGORY CARDS STRIP */}
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
-          {categories.map((cat) => {
-            const isSelected = cat.id === selectedCategoryId && searchQuery.trim().length === 0;
-            const itemCount = cat.products.length;
-            // Decision Q3: Any Item Out of Stock triggers alert
-            const isCategoryLowStock = cat.products.some(
-              (p) => !p.isAvailable || p.variants.some((v) => !v.isAvailable)
-            );
-
-            return (
-              <CategoryHeroCard
-                key={cat.id}
-                id={cat.id}
-                name={cat.name}
-                itemCount={itemCount}
-                isSelected={isSelected}
-                isLowStock={isCategoryLowStock}
-                onSelect={() => {
-                  setSelectedCategoryId(cat.id);
-                  setSearchQuery('');
-                }}
-              />
-            );
-          })}
-        </div>
-
-        {/* 4. PRODUCT MATRIX GRID */}
-        <div className="relative flex-1 min-h-0 flex flex-col">
-          {/* Background Watermark Logo centered behind menu */}
-          <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
-            <img
-              src="/logo.png"
-              alt="Fizz & Brew Watermark"
-              className="w-[420px] sm:w-[520px] md:w-[640px] lg:w-[720px] max-w-[85%] max-h-[85%] object-contain opacity-45 select-none mix-blend-multiply transition-opacity"
+          <div className="w-full relative shrink-0">
+            <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-cafe-grey" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search menu..."
+              className="w-full h-10 pl-10 pr-14 rounded-xl border border-cafe-border bg-cafe-surface text-xs md:text-sm font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black shadow-2xs placeholder:text-cafe-grey/70 transition-colors"
             />
           </div>
 
-          <div className="relative z-10 flex-1 overflow-y-auto pr-1 pb-2">
-            {displayedProducts.length === 0 ? (
-              <div className="h-64 flex flex-col items-center justify-center rounded-2xl border border-dashed border-cafe-border bg-cafe-surface/70 p-6 text-center">
-                <p className="font-extrabold text-sm text-cafe-black">No items</p>
-                <p className="text-xs text-cafe-grey mt-1">
-                  {searchQuery ? `No match for "${searchQuery}"` : 'Empty.'}
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-                {displayedProducts.map((prod) => (
-                  <ProductCard
-                    key={prod.id}
-                    product={prod}
-                    categoryName={activeCategory?.name || ''}
-                    onSelectVariant={handleSelectVariant}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </main>
+          {/* 3. HERO CATEGORY CARDS STRIP */}
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
+            {categories.map((cat) => {
+              const isSelected = cat.id === selectedCategoryId && searchQuery.trim().length === 0;
+              const itemCount = cat.products.length;
+              // Decision Q3: Any Item Out of Stock triggers alert
+              const isCategoryLowStock = cat.products.some(
+                (p) => !p.isAvailable || p.variants.some((v) => !v.isAvailable)
+              );
 
-      {/* ========================================================
+              return (
+                <CategoryHeroCard
+                  key={cat.id}
+                  id={cat.id}
+                  name={cat.name}
+                  itemCount={itemCount}
+                  isSelected={isSelected}
+                  isLowStock={isCategoryLowStock}
+                  onSelect={() => {
+                    setSelectedCategoryId(cat.id);
+                    setSearchQuery('');
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          {/* 4. PRODUCT MATRIX GRID */}
+          <div className="relative flex-1 min-h-0 flex flex-col">
+            {/* Background Watermark Logo centered behind menu */}
+            <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
+              <img
+                src="/logo.png"
+                alt="Fizz & Brew Watermark"
+                className="w-[420px] sm:w-[520px] md:w-[640px] lg:w-[720px] max-w-[85%] max-h-[85%] object-contain opacity-45 select-none mix-blend-multiply transition-opacity"
+              />
+            </div>
+
+            <div className="relative z-10 flex-1 overflow-y-auto pr-1 pb-2">
+              {displayedProducts.length === 0 ? (
+                <div className="h-64 flex flex-col items-center justify-center rounded-2xl border border-dashed border-cafe-border bg-cafe-surface/70 p-6 text-center">
+                  <p className="font-extrabold text-sm text-cafe-black">No items</p>
+                  <p className="text-xs text-cafe-grey mt-1">
+                    {searchQuery ? `No match for "${searchQuery}"` : 'Empty.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                  {displayedProducts.map((prod) => (
+                    <ProductCard
+                      key={prod.id}
+                      product={prod}
+                      categoryName={activeCategory?.name || ''}
+                      onSelectVariant={handleSelectVariant}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+
+        {/* ========================================================
           MOBILE BOTTOM FLOATING CART PILL (< lg screens)
           ======================================================== */}
-      {cartItems.length > 0 && (
-        <div className="lg:hidden fixed bottom-4 left-4 right-4 z-30 animate-in slide-in-from-bottom duration-200">
-          <button
-            type="button"
-            onClick={() => setIsMobileCartOpen(true)}
-            className="w-full h-12 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-between font-extrabold text-xs sm:text-sm shadow-2xl cursor-pointer active:scale-98 transition-transform tabular-nums"
-          >
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-white/15 text-[11px] flex items-center justify-center font-black">
-                {cartItems.reduce((s, i) => s + i.quantity, 0)}
-              </span>
-              <span>Cart</span>
-            </div>
-            <span className="font-mono">Rs. {grandTotal} →</span>
-          </button>
-        </div>
-      )}
+        {cartItems.length > 0 && (
+          <div className="lg:hidden fixed bottom-4 left-4 right-4 z-30 animate-in slide-in-from-bottom duration-200">
+            <button
+              type="button"
+              onClick={() => setIsMobileCartOpen(true)}
+              className="w-full h-12 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-between font-extrabold text-xs sm:text-sm shadow-2xl cursor-pointer active:scale-98 transition-transform tabular-nums"
+            >
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-lg bg-white/15 text-[11px] flex items-center justify-center font-black">
+                  {cartItems.reduce((s, i) => s + i.quantity, 0)}
+                </span>
+                <span>Cart</span>
+              </div>
+              <span className="font-mono">Rs. {grandTotal} →</span>
+            </button>
+          </div>
+        )}
 
-      {/* ========================================================
+        {/* ========================================================
           RIGHT COLUMN (~28%): Sticky Receipt Cart Sidebar
           Desktop (lg:block) + Slide-over Drawer (< lg)
           ======================================================== */}
-      {/* Desktop Persistent Sidebar */}
-      <div className="hidden lg:block h-full shrink-0 relative z-10">
-        <OrderReceiptPanel
-          receiptNumber={activeShift?.nextTokenNumber || '1'}
-          orderType={orderType}
-          onToggleOrderType={setOrderType}
-          tableNumber={tableNumber}
-          onChangeTableNumber={setTableNumber}
-          availableTables={tables}
-          customerName={customerName}
-          onChangeCustomerName={setCustomerName}
-          customerPhone={customerPhone}
-          onChangeCustomerPhone={setCustomerPhone}
-          loyaltyInfo={loyaltyInfo}
-          customerSuggestions={customerSuggestions}
-          loyaltyTarget={loyaltyTarget}
-          onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
-          items={cartItems}
-          onUpdateQuantity={handleUpdateQuantity}
-          onRemoveItem={handleRemoveItem}
-          subtotal={subtotal}
-          discount={discount}
-          taxRate={cartTaxRate}
-          taxAmount={cartTaxAmount}
-          grandTotal={grandTotal}
-          activeCoupons={activeCoupons}
-          discountMode={discountMode}
-          selectedCouponId={selectedCouponId}
-          manualDiscountValue={manualDiscountValue}
-          onChangeDiscountMode={(mode) => {
-            setDiscountMode(mode);
-            if (mode === 'NONE') clearDiscountState();
-          }}
-          onSelectCoupon={setSelectedCouponId}
-          onChangeManualDiscount={setManualDiscountValue}
-          onClearDiscount={clearDiscountState}
-          onOpenPay={() => {
-            if (cartItems.length > 0) setIsTenderOpen(true);
-          }}
-          onVoidCart={() => {
-            setCartItems([]);
-            clearDiscountState();
-            sessionStorage.removeItem('fb_active_cart');
-          }}
-        />
-      </div>
+        {/* Desktop Persistent Sidebar */}
+        <div className="hidden lg:block h-full shrink-0 relative z-10">
+          <OrderReceiptPanel
+            receiptNumber={
+              editingOrder
+                ? `${editingOrder.dailyTokenNumber} (+Add)`
+                : activeShift?.nextTokenNumber || '1'
+            }
+            orderType={orderType}
+            onToggleOrderType={setOrderType}
+            tableNumber={tableNumber}
+            onChangeTableNumber={setTableNumber}
+            availableTables={tables}
+            customerName={customerName}
+            onChangeCustomerName={setCustomerName}
+            customerPhone={customerPhone}
+            onChangeCustomerPhone={setCustomerPhone}
+            loyaltyInfo={loyaltyInfo}
+            customerSuggestions={customerSuggestions}
+            loyaltyTarget={loyaltyTarget}
+            onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
+            items={cartItems}
+            onUpdateQuantity={handleUpdateQuantity}
+            onRemoveItem={handleRemoveItem}
+            subtotal={subtotal}
+            discount={discount}
+            taxRate={cartTaxRate}
+            taxAmount={cartTaxAmount}
+            grandTotal={grandTotal}
+            activeCoupons={activeCoupons}
+            discountMode={discountMode}
+            selectedCouponId={selectedCouponId}
+            manualDiscountValue={manualDiscountValue}
+            onChangeDiscountMode={(mode) => {
+              setDiscountMode(mode);
+              if (mode === 'NONE') clearDiscountState();
+            }}
+            onSelectCoupon={setSelectedCouponId}
+            onChangeManualDiscount={setManualDiscountValue}
+            onClearDiscount={clearDiscountState}
+            onOpenPay={() => {
+              if (cartItems.length > 0 && requireActiveShift()) setIsTenderOpen(true);
+            }}
+            onPunchKOT={handlePunchKOT}
+            onVoidCart={() => {
+              setCartItems([]);
+              clearDiscountState();
+              sessionStorage.removeItem('fb_active_cart');
+            }}
+          />
+        </div>
       </div>
 
       {/* Mobile/Tablet Slide-over Drawer (< lg) */}
@@ -1033,13 +1387,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               onClearDiscount={clearDiscountState}
               onOpenPay={() => {
                 setIsMobileCartOpen(false);
-                if (cartItems.length > 0) setIsTenderOpen(true);
+                if (cartItems.length > 0 && requireActiveShift()) setIsTenderOpen(true);
+              }}
+              onPunchKOT={() => {
+                setIsMobileCartOpen(false);
+                handlePunchKOT();
               }}
               onVoidCart={() => {
-            setCartItems([]);
-            clearDiscountState();
-            sessionStorage.removeItem('fb_active_cart');
-          }}
+                setCartItems([]);
+                clearDiscountState();
+                sessionStorage.removeItem('fb_active_cart');
+              }}
               onToggleCollapse={() => setIsMobileCartOpen(false)}
             />
           </div>
@@ -1051,11 +1409,56 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           ======================================================== */}
       <TenderModal
         isOpen={isTenderOpen}
-        grandTotal={grandTotal}
-        netTotal={netTotal}
+        grandTotal={payingOrder ? Number(payingOrder.grandTotal || 0) : grandTotal}
+        netTotal={
+          payingOrder
+            ? Math.max(
+              0,
+              Math.round((Number(payingOrder.subtotal || 0) - Number(payingOrder.discountAmount || 0)) * 100) / 100
+            )
+            : netTotal
+        }
         taxConfig={taxConfig}
-        onClose={() => setIsTenderOpen(false)}
+        onClose={() => {
+          setIsTenderOpen(false);
+          setPayingOrder(null);
+        }}
         onCompletePayment={handleCompletePayment}
+      />
+
+      <PosOrdersModal
+        isOpen={posOrdersModal.isOpen}
+        activeTab={posOrdersModal.tab}
+        onChangeTab={(tab) => setPosOrdersModal((prev) => ({ ...prev, tab }))}
+        punchedOrders={punchedOrders}
+        shiftOrders={shiftOrders}
+        loading={ordersLoading}
+        error={ordersError}
+        onRefresh={refreshPosOrders}
+        onPayPunchedOrder={(order) => {
+          setPosOrdersModal((prev) => ({ ...prev, isOpen: false }));
+          setPayingOrder(order);
+          setIsTenderOpen(true);
+        }}
+        onToggleReady={async (order) => {
+          const nextReady = !order.isReady;
+          setPunchedOrders((prev) =>
+            prev.map((o) => (o.id === order.id ? { ...o, isReady: nextReady } : o))
+          );
+          try {
+            await api.markOrderReady(order.id, nextReady);
+          } catch {
+            refreshPosOrders();
+          }
+        }}
+        onAddItemsToOrder={(order) => {
+          setEditingOrder(order);
+          setOrderType(order.orderType || 'DINE_IN');
+          if (order.tableNumber) setTableNumber(order.tableNumber);
+          setPosOrdersModal((prev) => ({ ...prev, isOpen: false }));
+        }}
+        onViewSlip={handleViewOrderSlip}
+        onClose={() => setPosOrdersModal((prev) => ({ ...prev, isOpen: false }))}
       />
 
       <CustomerModal
@@ -1076,12 +1479,21 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         onClose={() => setIsShiftOpen(false)}
         onOpenShift={async (openingFloat) => {
           const res = await api.openShift({ openingFloat });
-          setActiveShift(res.activeShift || res.shift);
+          const nextShift = res.activeShift || res.shift;
+          setActiveShift(nextShift);
+          try {
+            sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(nextShift));
+          } catch {}
           setIsShiftOpen(false);
+          refreshPosOrders();
         }}
         onCloseShift={async (countedCash, notes) => {
           const res = await api.closeShift({ countedCash, notes });
           setActiveShift(null);
+          setShiftOrders([]);
+          try {
+            sessionStorage.removeItem('fb_cache_active_shift');
+          } catch {}
           return res.summary;
         }}
       />
@@ -1092,12 +1504,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         onClose={() => setIsCashMovementOpen(false)}
         onRecordCashMovement={async (type, amount, reason) => {
           const res = await api.recordCashMovement({ type, amount, reason });
-          if (res.activeShift) {
-            setActiveShift(res.activeShift);
-          } else {
-            const updated = await api.getActiveShift();
-            setActiveShift(updated.activeShift);
-          }
+          const nextShift = res.activeShift ?? (await api.getActiveShift()).activeShift;
+          setActiveShift(nextShift);
+          try {
+            sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(nextShift));
+          } catch {}
         }}
       />
 
@@ -1124,50 +1535,39 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         </div>
       )}
 
-      {/* Logout Warning Dialog if Shift is Open */}
+      {/* Logout Block Dialog if Shift is Open */}
       {isLogoutConfirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-5 shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-amber-700">
               <AlertTriangle size={18} />
-              <h3 className="font-black text-sm tracking-tight">Shift Open</h3>
+              <h3 className="font-black text-sm tracking-tight">Close Shift Before Logout</h3>
             </div>
             <p className="text-xs text-cafe-grey leading-relaxed">
-              <strong className="text-cafe-black">{activeShift?.cashierName || 'Cashier'}</strong> ·{' '}
-              <strong className="font-mono tabular-nums text-cafe-black">Rs. {Number(activeShift?.expectedCash || 0).toLocaleString()}</strong> in drawer.
+              <strong className="text-cafe-black">{activeShift?.cashierName || 'Cashier'}</strong> has an open shift with{' '}
+              <strong className="font-mono tabular-nums text-cafe-black">
+                Rs. {Number(activeShift?.expectedCash || 0).toLocaleString()}
+              </strong>{' '}
+              in drawer. Please close the shift before logging out.
             </p>
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsLogoutConfirmOpen(false)}
+                className="flex-1 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover font-bold text-xs cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setIsLogoutConfirmOpen(false);
-                  setIsShiftOpen(true);
+                  openShiftModal();
                 }}
-                className="w-full h-9 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha font-bold text-xs cursor-pointer transition-colors"
+                className="flex-1 h-9 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha font-bold text-xs cursor-pointer transition-colors"
               >
                 Close Shift
               </button>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsLogoutConfirmOpen(false)}
-                  className="flex-1 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover font-bold text-xs cursor-pointer transition-colors"
-                >
-                  Cancel
-                </button>
-                {onLogout && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsLogoutConfirmOpen(false);
-                      onLogout();
-                    }}
-                    className="flex-1 h-9 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-bold text-xs cursor-pointer transition-colors"
-                  >
-                    Logout
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         </div>

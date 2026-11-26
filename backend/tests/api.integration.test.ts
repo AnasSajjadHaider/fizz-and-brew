@@ -48,15 +48,26 @@ describe('Fizz & Brew API End-to-End Integration Tests (Live Neon DB)', () => {
   });
 
   it('verifies Super Admin password authorization', async () => {
-    const validRes = await request(app).post('/api/auth/verify-admin-password').send({
+    const unauthRes = await request(app).post('/api/auth/verify-admin-password').send({
       adminPassword: 'admin123',
     });
+    expect(unauthRes.status).toBe(401);
+
+    const validRes = await request(app)
+      .post('/api/auth/verify-admin-password')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({
+        adminPassword: 'admin123',
+      });
     expect(validRes.status).toBe(200);
     expect(validRes.body.verified).toBe(true);
 
-    const invalidRes = await request(app).post('/api/auth/verify-admin-password').send({
-      adminPassword: 'wrongPassword',
-    });
+    const invalidRes = await request(app)
+      .post('/api/auth/verify-admin-password')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({
+        adminPassword: 'wrongPassword',
+      });
     expect(invalidRes.status).toBe(401);
     expect(invalidRes.body.verified).toBe(false);
   });

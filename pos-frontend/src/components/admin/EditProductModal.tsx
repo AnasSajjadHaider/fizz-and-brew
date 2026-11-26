@@ -19,7 +19,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isKitchenItem, setIsKitchenItem] = useState(true);
-  const [variants, setVariants] = useState<Array<{ id?: string; name: string; price: number | ''; isDefault: boolean }>>([]);
+  const [variants, setVariants] = useState<Array<{ id?: string; name: string; price: number | ''; costPrice: number | ''; isDefault: boolean }>>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
@@ -41,8 +41,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           id: v.id,
           name: v.name,
           price: Number(v.price),
+          costPrice: v.costPrice !== undefined && v.costPrice !== null ? Number(v.costPrice) : '',
           isDefault: v.isDefault ?? false,
-        })) || [{ name: 'Regular', price: '', isDefault: true }]
+        })) || [{ name: 'Regular', price: '', costPrice: '', isDefault: true }]
       );
       setSelectedFile(null);
       setPreviewUrl(product.imageUrl || null);
@@ -82,7 +83,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const handleAddVariant = () => {
     setVariants((prev) => [
       ...prev,
-      { name: '', price: '', isDefault: false },
+      { name: '', price: '', costPrice: '', isDefault: false },
     ]);
   };
 
@@ -123,6 +124,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
           id: v.id,
           name: v.name.trim(),
           price: Number(v.price),
+          costPrice: typeof v.costPrice === 'number' ? v.costPrice : 0,
         })),
       });
 
@@ -358,8 +360,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       required
                     />
                   </div>
-                  <div className="w-28 flex items-center">
-                    <span className="text-xs font-bold text-cafe-grey mr-1">Rs.</span>
+                  <div className="w-24 flex items-center">
+                    <span className="text-[11px] font-bold text-cafe-grey mr-1">Rs.</span>
                     <input
                       type="number"
                       value={v.price}
@@ -370,6 +372,19 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-bold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
                       required
                       min={1}
+                    />
+                  </div>
+                  <div className="w-24 flex items-center">
+                    <span className="text-[10px] font-bold text-cafe-grey mr-1">Cost</span>
+                    <input
+                      type="number"
+                      value={v.costPrice}
+                      onChange={(e) =>
+                        handleVariantChange(idx, 'costPrice', e.target.value === '' ? '' : Number(e.target.value))
+                      }
+                      placeholder="0"
+                      className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
+                      min={0}
                     />
                   </div>
                 </div>

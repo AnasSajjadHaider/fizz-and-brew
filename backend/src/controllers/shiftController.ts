@@ -164,7 +164,7 @@ export async function getActiveShift(req: Request, res: Response) {
   const shift = await prisma.shift.findFirst({
     where: {
       status: 'OPEN',
-      ...(req.user!.role === 'SUPER_ADMIN' ? {} : { userId }),
+      ...(req.user!.role === 'SUPER_ADMIN' || req.user!.role === 'WAITER' ? {} : { userId }),
     },
     include: {
       user: { select: { id: true, name: true, username: true } },

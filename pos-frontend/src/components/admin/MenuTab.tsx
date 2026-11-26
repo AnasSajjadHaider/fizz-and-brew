@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid, ClipboardList } from 'lucide-react';
+import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid, ClipboardList, Trash2 } from 'lucide-react';
 import { EditProductImageModal } from './EditProductImageModal';
 import { AddCategoryModal } from './AddCategoryModal';
 import { AddProductModal } from './AddProductModal';
@@ -30,6 +30,7 @@ interface MenuProduct {
 interface MenuCategory {
   id: string;
   name: string;
+  sortOrder?: number;
   products: MenuProduct[];
 }
 
@@ -53,6 +54,10 @@ export const MenuTab: React.FC = () => {
   const [isManageTablesOpen, setIsManageTablesOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [recipeVariant, setRecipeVariant] = useState<RecipeVariantTarget | null>(null);
+  const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null);
+  const [editCatName, setEditCatName] = useState('');
+  const [editCatSort, setEditCatSort] = useState('0');
+  const [savingCat, setSavingCat] = useState(false);
 
   const copyOptions: CopyableVariantOption[] = categories.flatMap((cat) =>
     cat.products.flatMap((prod) =>
@@ -216,17 +221,32 @@ export const MenuTab: React.FC = () => {
           All ({allProducts.length})
         </button>
         {categories.map((cat) => (
-          <button
-            key={cat.id}
-            onClick={() => setActiveCategoryId(cat.id)}
-            className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer ${
-              activeCategoryId === cat.id
-                ? 'bg-cafe-black text-cafe-bg'
-                : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
-            }`}
-          >
-            {cat.name} ({cat.products.length})
-          </button>
+          <div key={cat.id} className="inline-flex items-center gap-0.5 shrink-0">
+            <button
+              onClick={() => setActiveCategoryId(cat.id)}
+              className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer ${
+                activeCategoryId === cat.id
+                  ? 'bg-cafe-black text-cafe-bg'
+                  : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
+              }`}
+            >
+              {cat.name} ({cat.products.length})
+            </button>
+            {activeCategoryId === cat.id && (
+              <button
+                type="button"
+                title="Edit Category"
+                onClick={() => {
+                  setEditingCategory(cat);
+                  setEditCatName(cat.name);
+                  setEditCatSort(String(cat.sortOrder ?? 0));
+                }}
+                className="w-7 h-7 rounded-full border border-cafe-border bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-cafe-grey flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <Edit3 size={11} />
+              </button>
+            )}
+          </div>
         ))}
       </div>
 
@@ -454,6 +474,104 @@ export const MenuTab: React.FC = () => {
         onClose={() => setRecipeVariant(null)}
         onSaved={() => fetchMenu(true)}
       />
+
+      {/* Edit / Delete Category Modal */}
+      {editingCategory && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editCatName.trim()) return;
+              try {
+                setSavingCat(true);
+                await adminApi.updateCategory(editingCategory.id, {
+                  name: editCatName.trim(),
+                  sortOrder: Number(editCatSort) || 0,
+                });
+                setEditingCategory(null);
+                await fetchMenu(true);
+              } catch (err: any) {
+                setError(err.message || 'Failed to update category');
+              } finally {
+                setSavingCat(false);
+              }
+            }}
+            className="w-full max-w-sm rounded-2xl border border-cafe-border bg-cafe-surface p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-2.5 border-b border-cafe-border/80">
+              <h3 className="text-sm font-black tracking-tight text-cafe-black">Edit Category</h3>
+              <button
+                type="button"
+                onClick={() => setEditingCategory(null)}
+                className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover flex items-center justify-center text-cafe-grey hover:text-cafe-black cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editCatName}
+                  onChange={(e) => setEditCatName(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-semibold focus:outline-hidden focus:border-cafe-black"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-cafe-grey mb-1">Sort Order</label>
+                <input
+                  type="number"
+                  value={editCatSort}
+                  onChange={(e) => setEditCatSort(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono font-semibold focus:outline-hidden focus:border-cafe-black"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                disabled={savingCat}
+                onClick={async () => {
+                  if (!window.confirm(`Delete category "${editingCategory.name}" and hide its products?`)) return;
+                  try {
+                    setSavingCat(true);
+                    await adminApi.deleteCategory(editingCategory.id);
+                    setEditingCategory(null);
+                    setActiveCategoryId('ALL');
+                    await fetchMenu(true);
+                  } catch (err: any) {
+                    setError(err.message || 'Failed to delete category');
+                  } finally {
+                    setSavingCat(false);
+                  }
+                }}
+                className="h-9 px-3 rounded-xl hover:bg-red-50 text-red-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 size={14} />
+                <span>Delete</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCategory(null)}
+                  className="h-9 px-4 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCat}
+                  className="h-9 px-4 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold hover:bg-cafe-mocha disabled:opacity-50 cursor-pointer"
+                >
+                  {savingCat ? '...' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

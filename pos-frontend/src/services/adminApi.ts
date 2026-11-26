@@ -50,6 +50,7 @@ export interface ShiftHistoryItem {
   openingFloat: number;
   cashSales: number;
   cardSales: number;
+  digitalSales?: number;
   totalSales: number;
   cashIn: number;
   cashOut: number;
@@ -58,6 +59,14 @@ export interface ShiftHistoryItem {
   variance: number | null;
   notes: string | null;
   movementsCount: number;
+  movements?: Array<{
+    id: string;
+    type: 'CASH_IN' | 'CASH_OUT';
+    amount: number;
+    reason: string;
+    userName: string;
+    createdAt: string;
+  }>;
   ordersCount: number;
 }
 
@@ -66,6 +75,7 @@ export interface AnalyticsSummary {
   todayTaxCollected?: number;
   totalCash: number;
   totalCard: number;
+  totalDigital?: number;
   todayOrdersCount: number;
   lowStockCount: number;
   negativeStockCount: number;
@@ -82,6 +92,10 @@ export interface AnalyticsSummary {
   } | null;
 }
 
+export type VendorPaymentMethodType = 'CASH_DRAWER' | 'BANK_TRANSFER' | 'DIGITAL_WALLET' | 'OWNER_CASH';
+export type PurchaseStatusType = 'UNPAID' | 'PARTIAL' | 'PAID' | 'VOIDED';
+export type VendorLedgerEntryType = 'OPENING' | 'PURCHASE' | 'PAYMENT' | 'RETURN' | 'VOID' | 'ADJUSTMENT';
+
 export interface StockAdjustmentPayload {
   ingredientId: string;
   quantityChange: number;
@@ -89,6 +103,149 @@ export interface StockAdjustmentPayload {
   supplierId?: string | null;
   unitCost?: number | null;
   reason?: string;
+  recordPurchaseBill?: boolean;
+  paidAmount?: number;
+  paymentMethod?: VendorPaymentMethodType;
+  unitLabel?: string;
+  unitMultiplier?: number;
+}
+
+export interface VendorAccountSummary {
+  totalPayable: number;
+  payableVendorsCount: number;
+  totalReceivable: number;
+  receivableVendorsCount: number;
+  netPosition: number;
+  totalPurchased30d: number;
+  totalPaid30d: number;
+}
+
+export interface VendorAccountItem {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  currentBalance: number;
+  totalPurchased: number;
+  totalPaid: number;
+  lastTransactionAt?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  linkedItemsCount: number;
+  unpaidBillsCount: number;
+}
+
+export interface PurchaseInvoiceItemRecord {
+  id: string;
+  ingredientId: string;
+  ingredientName: string;
+  baseUnit: string;
+  quantity: number;
+  unitLabel: string;
+  unitMultiplier: number;
+  baseQuantity: number;
+  unitCostInput: number;
+  costPerBaseUnit: number;
+  lineTotal: number;
+}
+
+export interface PurchaseInvoiceRecord {
+  id: string;
+  invoiceNumber: string;
+  vendorBillNo?: string | null;
+  supplierId: string;
+  supplierName: string;
+  invoiceDate: string;
+  subtotal: number;
+  discountAmount: number;
+  otherCharges: number;
+  totalAmount: number;
+  paidAmount: number;
+  returnedAmount?: number;
+  balanceDue: number;
+  status: PurchaseStatusType;
+  notes?: string | null;
+  voidReason?: string | null;
+  voidedAt?: string | null;
+  createdByName?: string;
+  createdAt: string;
+  items: PurchaseInvoiceItemRecord[];
+}
+
+export interface VendorPaymentRecord {
+  id: string;
+  paymentNumber: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseInvoiceId?: string | null;
+  invoiceNumber?: string | null;
+  paymentDate: string;
+  amount: number;
+  paymentMethod: VendorPaymentMethodType;
+  referenceNo?: string | null;
+  notes?: string | null;
+  cashMovementId?: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface VendorLedgerEntryItem {
+  id: string;
+  entryDate: string;
+  type: VendorLedgerEntryType;
+  refNumber: string;
+  narration: string;
+  debit: number;
+  credit: number;
+  balanceAfter: number;
+  paymentMethod?: VendorPaymentMethodType | null;
+  purchaseInvoiceId?: string | null;
+  vendorPaymentId?: string | null;
+  vendorReturnId?: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface VendorLedgerResponse {
+  vendor: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    currentBalance: number;
+    totalPurchased: number;
+    totalPaid: number;
+    isActive: boolean;
+    linkedItems: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      unit: string;
+      currentStock: number;
+      costPerUnit: number;
+    }>;
+    legacyStockLogs: Array<{
+      id: string;
+      type: string;
+      ingredientName: string;
+      unit: string;
+      quantityDelta: number;
+      unitCost: number | null;
+      reason: string | null;
+      userName: string;
+      createdAt: string;
+    }>;
+  };
+  period: {
+    openingBalance: number;
+    periodDebit: number;
+    periodCredit: number;
+    closingBalance: number;
+  };
+  entries: VendorLedgerEntryItem[];
+  nextCursor: string | null;
 }
 
 export interface PromotionItem {
@@ -332,5 +489,202 @@ export const adminApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  // --- Unified Vendor Purchasing & Accounts Payable Ledger ---
+  getVendorAccountsSummary: (includeInactive = false) =>
+    adminRequest<{ summary: VendorAccountSummary; vendors: VendorAccountItem[] }>(
+      `/admin/vendors/accounts${includeInactive ? '?includeInactive=true' : ''}`
+    ),
+
+  createSupplier: (payload: {
+    name: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    openingBalance?: {
+      balanceType: 'PAYABLE' | 'ADVANCE';
+      amount: number;
+      entryDate?: string;
+      notes?: string;
+      idempotencyKey?: string;
+    };
+  }) =>
+    adminRequest<{ success: boolean; supplier: VendorAccountItem }>('/admin/suppliers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateSupplier: (
+    id: string,
+    payload: { name?: string; phone?: string | null; email?: string | null; address?: string | null; isActive?: boolean }
+  ) =>
+    adminRequest<{ success: boolean; supplier: VendorAccountItem }>(`/admin/suppliers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  setVendorOpeningBalance: (
+    vendorId: string,
+    payload: {
+      balanceType: 'PAYABLE' | 'ADVANCE';
+      amount: number;
+      entryDate?: string;
+      notes?: string;
+      idempotencyKey?: string;
+    }
+  ) =>
+    adminRequest<{ success: boolean; entry: VendorLedgerEntryItem; supplierBalance: number }>(
+      `/admin/vendors/${vendorId}/opening-balance`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  getVendorLedger: (
+    vendorId: string,
+    params?: { from?: string; to?: string; type?: string; cursor?: string; limit?: number; includeItems?: '0' | '1' }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.type && params.type !== 'ALL') qs.set('type', params.type);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.includeItems) qs.set('includeItems', params.includeItems);
+    const q = qs.toString();
+    return adminRequest<VendorLedgerResponse>(`/admin/vendors/${vendorId}/ledger${q ? `?${q}` : ''}`);
+  },
+
+  downloadVendorLedgerCsv: async (
+    vendorId: string,
+    vendorName: string,
+    params?: { from?: string; to?: string; type?: string }
+  ) => {
+    const qs = new URLSearchParams({ format: 'csv' });
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.type && params.type !== 'ALL') qs.set('type', params.type);
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/admin/vendors/${vendorId}/ledger?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to export CSV');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ledger-${vendorName.replace(/[^a-z0-9]/gi, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  getNextPurchaseNumber: () =>
+    adminRequest<{ nextInvoiceNumber: string }>('/admin/purchases/next-number'),
+
+  createPurchaseInvoice: (payload: {
+    supplierId: string;
+    vendorBillNo?: string | null;
+    invoiceDate?: string;
+    discountAmount?: number;
+    otherCharges?: number;
+    paidAmount?: number;
+    paymentMethod?: VendorPaymentMethodType;
+    paymentReferenceNo?: string | null;
+    notes?: string | null;
+    idempotencyKey?: string;
+    items: Array<{
+      ingredientId: string;
+      quantity: number;
+      unitLabel: string;
+      unitMultiplier: number;
+      pricingMode: 'PER_UNIT' | 'LINE_TOTAL';
+      priceInput: number;
+    }>;
+  }) =>
+    adminRequest<{ success: boolean; invoice: PurchaseInvoiceRecord; payment?: any }>('/admin/purchases', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getPurchaseInvoices: (params?: { supplierId?: string; status?: string; search?: string; cursor?: string; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.supplierId) qs.set('supplierId', params.supplierId);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return adminRequest<{ invoices: PurchaseInvoiceRecord[]; nextCursor: string | null }>(
+      `/admin/purchases${q ? `?${q}` : ''}`
+    );
+  },
+
+  voidPurchaseInvoice: (invoiceId: string, payload: { reason: string; adminPassword: string }) =>
+    adminRequest<{ success: boolean; invoice: PurchaseInvoiceRecord }>(`/admin/purchases/${invoiceId}/void`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  recordVendorPayment: (
+    vendorId: string,
+    payload: {
+      purchaseInvoiceId?: string | null;
+      paymentDate?: string;
+      amount: number;
+      paymentMethod: VendorPaymentMethodType;
+      referenceNo?: string | null;
+      notes?: string | null;
+      idempotencyKey?: string;
+    }
+  ) =>
+    adminRequest<{
+      success: boolean;
+      payment: VendorPaymentRecord;
+      allocations: Array<{ invoiceId: string; invoiceNumber: string; appliedAmount: number; nextStatus: PurchaseStatusType }>;
+      unallocatedAdvance: number;
+      supplierBalance: number;
+    }>(`/admin/vendors/${vendorId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getVendorPayments: (params?: { supplierId?: string; paymentMethod?: string; search?: string; cursor?: string; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.supplierId) qs.set('supplierId', params.supplierId);
+    if (params?.paymentMethod && params.paymentMethod !== 'ALL') qs.set('paymentMethod', params.paymentMethod);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return adminRequest<{ payments: VendorPaymentRecord[]; nextCursor: string | null }>(
+      `/admin/vendors/payments${q ? `?${q}` : ''}`
+    );
+  },
+
+  createPurchaseReturn: (
+    vendorId: string,
+    payload: {
+      purchaseInvoiceId?: string | null;
+      returnDate?: string;
+      refundToCashDrawer: boolean;
+      reason: string;
+      idempotencyKey?: string;
+      items: Array<{
+        ingredientId: string;
+        quantity: number;
+        unitLabel: string;
+        unitMultiplier: number;
+        unitCost: number;
+      }>;
+    }
+  ) =>
+    adminRequest<{ success: boolean; vendorReturn: any; supplierBalance: number }>(
+      `/admin/vendors/${vendorId}/returns`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 };
 

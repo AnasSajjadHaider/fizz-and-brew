@@ -10,14 +10,25 @@ import {
 import { prisma } from '../db/prisma.js';
 import { ShiftAccountingService } from '../services/ShiftAccountingService.js';
 import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
+import { VendorNarrationService } from '../services/VendorNarrationService.js';
+import {
+  getCachedAnalytics,
+  setCachedAnalytics,
+  invalidateAnalyticsCache,
+} from '../services/analyticsCache.js';
+import {
+  HttpError,
+  handleControllerError,
+  getNextVendorDocNumber,
+  appendVendorLedgerEntry,
+  assertAndRecordCashDrawerMovement,
+  lockActiveSupplier,
+  lockAndFetchActiveIngredients,
+  batchAdjustIngredientStock,
+  updateSupplierAccountingStats,
+} from './vendorController.js';
 
-// In-memory telemetry cache for ultra-low latency (< 5ms response on refreshes)
-let cachedAnalytics: { data: any; timestamp: number } | null = null;
-const CACHE_TTL_MS = 8000; // 8 seconds TTL
-
-export function invalidateAnalyticsCache() {
-  cachedAnalytics = null;
-}
+export { invalidateAnalyticsCache };
 
 export async function getShiftHistory(req: Request, res: Response) {
   const shifts = await prisma.shift.findMany({
@@ -30,7 +41,12 @@ export async function getShiftHistory(req: Request, res: Response) {
           role: true,
         },
       },
-      movements: true,
+      movements: {
+        include: {
+          user: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      },
       orders: {
         where: { status: 'PAID' },
         select: {
@@ -55,6 +71,9 @@ export async function getShiftHistory(req: Request, res: Response) {
     const totalCardSales = ShiftAccountingService.roundCurrency(
       s.orders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0)
     );
+    const totalDigitalSales = ShiftAccountingService.roundCurrency(
+      s.orders.reduce((sum, o) => sum + Number(o.amountPaidDigital), 0)
+    );
     const totalSales = ShiftAccountingService.roundCurrency(
       s.orders.reduce((sum, o) => sum + Number(o.grandTotal), 0)
     );
@@ -73,6 +92,7 @@ export async function getShiftHistory(req: Request, res: Response) {
       openingFloat: ShiftAccountingService.roundCurrency(Number(s.openingFloat)),
       cashSales: totalCashSales,
       cardSales: totalCardSales,
+      digitalSales: totalDigitalSales,
       totalSales,
       cashIn,
       cashOut,
@@ -81,6 +101,14 @@ export async function getShiftHistory(req: Request, res: Response) {
       variance: s.variance !== null && s.variance !== undefined ? Number(s.variance) : null,
       notes: s.notes,
       movementsCount: s.movements.length,
+      movements: s.movements.map((m) => ({
+        id: m.id,
+        type: m.type,
+        amount: ShiftAccountingService.roundCurrency(Number(m.amount)),
+        reason: m.reason,
+        userName: m.user?.name || 'Staff',
+        createdAt: m.createdAt,
+      })),
       ordersCount: s.orders.length,
     };
   });
@@ -90,8 +118,9 @@ export async function getShiftHistory(req: Request, res: Response) {
 
 export async function getAnalyticsSummary(req: Request, res: Response) {
   // Return instantly from memory if cached within TTL
-  if (cachedAnalytics && Date.now() - cachedAnalytics.timestamp < CACHE_TTL_MS) {
-    return res.json(cachedAnalytics.data);
+  const cached = getCachedAnalytics();
+  if (cached) {
+    return res.json(cached);
   }
 
   const startOfDay = new Date();
@@ -109,6 +138,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
         taxAmount: true,
         amountPaidCash: true,
         amountPaidCard: true,
+        amountPaidDigital: true,
       },
     }),
     prisma.ingredient.findMany({
@@ -139,6 +169,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
   const todayTaxCollected = todayOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
   const totalCash = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCash), 0);
   const totalCard = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0);
+  const totalDigital = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidDigital), 0);
 
   let lowStockCount = 0;
   let negativeStockCount = 0;
@@ -171,6 +202,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
     todayTaxCollected: Math.round(todayTaxCollected * 100) / 100,
     totalCash,
     totalCard,
+    totalDigital,
     todayOrdersCount: todayOrders.length,
     lowStockCount,
     negativeStockCount,
@@ -179,7 +211,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
     activeShift: formattedShift,
   };
 
-  cachedAnalytics = { data: summary, timestamp: Date.now() };
+  setCachedAnalytics(summary);
 
   return res.json(summary);
 }
@@ -263,90 +295,264 @@ export async function toggleUserStatus(req: Request, res: Response) {
 }
 
 export async function adjustInventory(req: Request, res: Response) {
-  const parsed = AdjustInventorySchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid stock adjustment payload' });
-  }
-
-  const { ingredientId, quantityChange, type, supplierId, unitCost, reason } = parsed.data;
-  const userId = req.user!.userId;
-
-  if (type === 'WASTAGE_SPOILAGE' && (!reason || !reason.trim())) {
-    return res.status(400).json({ error: 'A specific reason is required for wastage or spoilage logging.' });
-  }
-
-  const delta = type === 'WASTAGE_SPOILAGE' ? -Math.abs(quantityChange) : quantityChange;
-  const logType =
-    type === 'RESTOCK_PURCHASE' ? 'RESTOCK' : type === 'WASTAGE_SPOILAGE' ? 'WASTAGE' : 'ADJUSTMENT';
-
-  const result = await prisma.$transaction(async (tx) => {
-    const ingredient = await tx.ingredient.findUnique({
-      where: { id: ingredientId },
-      select: { id: true, name: true, currentStock: true, costPerBaseUnit: true },
-    });
-    if (!ingredient) {
-      return { error: 'Ingredient not found', status: 404 as const };
+  try {
+    const parsed = AdjustInventorySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid stock adjustment payload' });
     }
 
-    if (supplierId) {
-      const sup = await tx.supplier.findUnique({ where: { id: supplierId }, select: { id: true } });
-      if (!sup) {
-        return { error: 'Selected supplier not found', status: 400 as const };
-      }
-    }
-
-    const nextCost =
-      type === 'RESTOCK_PURCHASE' && unitCost !== null && unitCost !== undefined
-        ? RecipeDeductionService.calculateWeightedAverageCost({
-            existingStock: Number(ingredient.currentStock),
-            existingCost: Number(ingredient.costPerBaseUnit),
-            incomingQty: delta,
-            incomingCost: unitCost,
-          })
-        : undefined;
-
-    const updated = await tx.ingredient.update({
-      where: { id: ingredientId },
-      data: {
-        currentStock: { increment: delta },
-        ...(nextCost !== undefined ? { costPerBaseUnit: nextCost } : {}),
-        ...(type === 'RESTOCK_PURCHASE' && supplierId ? { supplierId } : {}),
-      },
-      include: { baseUnit: { select: { symbol: true } } },
-    });
-
-    await tx.stockLog.create({
-      data: {
-        ingredientId,
-        supplierId: supplierId || null,
-        userId,
-        type: logType,
-        quantityDelta: delta,
-        unitCost: unitCost ?? null,
-        reason: reason || null,
-      },
-    });
-
-    return { status: 200 as const, updated };
-  });
-
-  if ('error' in result) {
-    return res.status(result.status).json({ error: result.error });
-  }
-
-  invalidateAnalyticsCache();
-
-  return res.json({
-    success: true,
-    ingredient: {
-      id: result.updated.id,
-      name: result.updated.name,
-      newStock: Number(result.updated.currentStock),
-      unit: result.updated.baseUnit.symbol,
+    const {
+      ingredientId,
+      quantityChange,
       type,
+      supplierId,
+      unitCost,
       reason,
-    },
-  });
+      recordPurchaseBill,
+      paidAmount,
+      paymentMethod,
+      unitLabel,
+      unitMultiplier,
+    } = parsed.data;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
+
+    if (type === 'RESTOCK_PURCHASE' && quantityChange <= 0) {
+      return res.status(400).json({ error: 'Restock quantity must be positive.' });
+    }
+
+    if (type === 'WASTAGE_SPOILAGE' && (!reason || !reason.trim())) {
+      return res.status(400).json({ error: 'A specific reason is required for wastage or spoilage logging.' });
+    }
+
+    if (paidAmount && paidAmount > 0 && !paymentMethod) {
+      return res.status(400).json({ error: 'Payment method is required when paid amount is greater than zero.' });
+    }
+
+    const delta = type === 'WASTAGE_SPOILAGE' ? -Math.abs(quantityChange) : quantityChange;
+    const logType =
+      type === 'RESTOCK_PURCHASE' ? 'RESTOCK' : type === 'WASTAGE_SPOILAGE' ? 'WASTAGE' : 'ADJUSTMENT';
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const ingMap = await lockAndFetchActiveIngredients(tx, [ingredientId]);
+        const ingredient = ingMap.get(ingredientId)!;
+
+        let supplierRecord: { id: string; name: string; isActive: boolean } | null = null;
+        if (supplierId) {
+          supplierRecord = await lockActiveSupplier(tx, supplierId);
+        }
+
+        const nextCost =
+          type === 'RESTOCK_PURCHASE' && unitCost !== null && unitCost !== undefined
+            ? RecipeDeductionService.calculateWeightedAverageCost({
+                existingStock: Number(ingredient.currentStock),
+                existingCost: Number(ingredient.costPerBaseUnit),
+                incomingQty: delta,
+                incomingCost: unitCost,
+              })
+            : null;
+
+        let purchaseInvoiceSummary: {
+          id: string;
+          invoiceNumber: string;
+          totalAmount: number;
+          paidAmount: number;
+          status: string;
+        } | null = null;
+
+        if (type === 'RESTOCK_PURCHASE' && supplierRecord && recordPurchaseBill) {
+          const now = new Date();
+          const mult = unitMultiplier && unitMultiplier > 0 ? unitMultiplier : 1;
+          const cleanLabel = unitLabel?.trim() || ingredient.baseUnitSymbol;
+          const qtyInUnit = Math.round((Math.abs(delta) / mult) * 10000) / 10000;
+          const baseCost = unitCost !== null && unitCost !== undefined ? unitCost : 0;
+          const unitCostInUnit = Math.round(baseCost * mult * 10000) / 10000;
+          const totalAmount = Math.round(Math.abs(delta) * baseCost * 100) / 100;
+          const cleanPaid = Math.round(Math.max(0, paidAmount || 0) * 100) / 100;
+          const applied = Math.round(Math.min(cleanPaid, totalAmount) * 100) / 100;
+          const invStatus =
+            applied >= totalAmount - 0.005 && totalAmount > 0
+              ? 'PAID'
+              : applied > 0
+              ? 'PARTIAL'
+              : totalAmount === 0
+              ? 'PAID'
+              : 'UNPAID';
+
+          const invoiceNumber = await getNextVendorDocNumber(tx, 'PURCHASE_INVOICE', 'PUR');
+
+          let shiftId: string | null = null;
+          let cashMovementId: string | null = null;
+          if (cleanPaid > 0 && paymentMethod === 'CASH_DRAWER') {
+            const drawerRes = await assertAndRecordCashDrawerMovement(tx, {
+              userId,
+              role: userRole,
+              direction: 'OUT',
+              amount: cleanPaid,
+              reason: `Vendor Pay: ${supplierRecord.name} (#${invoiceNumber})`,
+            });
+            shiftId = drawerRes.shiftId;
+            cashMovementId = drawerRes.cashMovementId;
+          }
+
+          const createdInv = await tx.purchaseInvoice.create({
+            data: {
+              invoiceNumber,
+              supplierId: supplierRecord.id,
+              invoiceDate: now,
+              subtotal: totalAmount,
+              discountAmount: 0,
+              otherCharges: 0,
+              totalAmount,
+              paidAmount: applied,
+              status: invStatus,
+              notes: reason || null,
+              createdByUserId: userId,
+              items: {
+                create: [
+                  {
+                    ingredientId,
+                    quantity: qtyInUnit,
+                    unitLabel: cleanLabel,
+                    unitMultiplier: mult,
+                    baseQuantity: Math.abs(delta),
+                    unitCostInput: unitCostInUnit,
+                    costPerBaseUnit: baseCost,
+                    lineTotal: totalAmount,
+                  },
+                ],
+              },
+            },
+          });
+
+          const narration = VendorNarrationService.formatPurchase({
+            invoiceNumber,
+            items: [{ name: ingredient.name, displayQtyUnit: `${qtyInUnit} ${cleanLabel}` }],
+            totalAmount,
+            paidAmount: 0,
+          });
+
+          await appendVendorLedgerEntry(tx, {
+            supplierId: supplierRecord.id,
+            entryDate: now,
+            type: 'PURCHASE',
+            refNumber: invoiceNumber,
+            narration,
+            debit: 0,
+            credit: totalAmount,
+            purchaseInvoiceId: createdInv.id,
+            createdByUserId: userId,
+          });
+
+          const payDate = new Date(now.getTime() + 1);
+          if (cleanPaid > 0 && paymentMethod) {
+            const paymentNumber = await getNextVendorDocNumber(tx, 'VENDOR_PAYMENT', 'PAY');
+            const pay = await tx.vendorPayment.create({
+              data: {
+                paymentNumber,
+                supplierId: supplierRecord.id,
+                purchaseInvoiceId: createdInv.id,
+                shiftId,
+                cashMovementId,
+                paymentDate: payDate,
+                amount: cleanPaid,
+                paymentMethod,
+                notes: `Against #${invoiceNumber}`,
+                createdByUserId: userId,
+              },
+            });
+
+            const payNarration = VendorNarrationService.formatPayment({
+              paymentNumber,
+              paymentMethod,
+              settledInvoices: [invoiceNumber],
+              amount: cleanPaid,
+              isAdvance: cleanPaid > totalAmount,
+            });
+
+            await appendVendorLedgerEntry(tx, {
+              supplierId: supplierRecord.id,
+              entryDate: payDate,
+              type: 'PAYMENT',
+              refNumber: paymentNumber,
+              narration: payNarration,
+              debit: cleanPaid,
+              credit: 0,
+              paymentMethod,
+              purchaseInvoiceId: createdInv.id,
+              vendorPaymentId: pay.id,
+              createdByUserId: userId,
+            });
+          }
+
+          await updateSupplierAccountingStats(tx, {
+            supplierId: supplierRecord.id,
+            addPurchased: totalAmount,
+            addPaid: cleanPaid,
+            txDate: cleanPaid > 0 ? payDate : now,
+          });
+
+          purchaseInvoiceSummary = {
+            id: createdInv.id,
+            invoiceNumber: createdInv.invoiceNumber,
+            totalAmount,
+            paidAmount: applied,
+            status: invStatus,
+          };
+        }
+
+        await batchAdjustIngredientStock(tx, [
+          {
+            id: ingredientId,
+            delta,
+            nextCost,
+            supId: type === 'RESTOCK_PURCHASE' && supplierId ? supplierId : null,
+          },
+        ]);
+
+        await tx.stockLog.create({
+          data: {
+            ingredientId,
+            supplierId: supplierId || null,
+            userId,
+            type: logType,
+            quantityDelta: delta,
+            unitCost: unitCost ?? null,
+            reason: reason || null,
+          },
+        });
+
+        return {
+          newStock: Math.round((Number(ingredient.currentStock) + delta) * 10000) / 10000,
+          name: ingredient.name,
+          unit: ingredient.baseUnitSymbol,
+          purchaseInvoiceSummary,
+        };
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
+
+    invalidateAnalyticsCache();
+
+    return res.json({
+      success: true,
+      ingredient: {
+        id: ingredientId,
+        name: result.name,
+        newStock: result.newStock,
+        unit: result.unit,
+        type,
+        reason,
+      },
+      ...(result.purchaseInvoiceSummary ? { purchaseInvoice: result.purchaseInvoiceSummary } : {}),
+    });
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    return handleControllerError(res, err, 'Failed to adjust inventory');
+  }
 }
 
 export async function createIngredient(req: Request, res: Response) {
@@ -556,28 +762,66 @@ export async function getSuppliers(req: Request, res: Response) {
 }
 
 export async function createSupplier(req: Request, res: Response) {
-  const parsed = CreateSupplierSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid supplier payload' });
+  try {
+    const parsed = CreateSupplierSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid supplier payload' });
+    }
+
+    const { name, phone, email, address, openingBalance } = parsed.data;
+
+    const supplier = await prisma.$transaction(async (tx) => {
+      const created = await tx.supplier.create({
+        data: {
+          name,
+          phone: phone || null,
+          email: email || null,
+          address: address || null,
+        },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          email: true,
+          address: true,
+          currentBalance: true,
+        },
+      });
+
+      if (openingBalance && openingBalance.amount > 0) {
+        const entryDate = openingBalance.entryDate ? new Date(openingBalance.entryDate) : new Date();
+        const cleanAmt = Math.round(openingBalance.amount * 100) / 100;
+        const credit = openingBalance.balanceType === 'PAYABLE' ? cleanAmt : 0;
+        const debit = openingBalance.balanceType === 'ADVANCE' ? cleanAmt : 0;
+        const narration = VendorNarrationService.formatOpening({
+          balanceType: openingBalance.balanceType,
+          amount: cleanAmt,
+          notes: openingBalance.notes,
+        });
+
+        const entry = await appendVendorLedgerEntry(tx, {
+          supplierId: created.id,
+          entryDate,
+          type: 'OPENING',
+          refNumber: 'OPEN-BAL',
+          narration,
+          debit,
+          credit,
+          idempotencyKey: openingBalance.idempotencyKey || null,
+          createdByUserId: req.user!.userId,
+        });
+
+        await updateSupplierAccountingStats(tx, { supplierId: created.id, txDate: entryDate });
+        return { ...created, currentBalance: entry.currentSupplierBalance };
+      }
+
+      return { ...created, currentBalance: Number(created.currentBalance) };
+    });
+
+    return res.status(201).json({ success: true, supplier });
+  } catch (err) {
+    return handleControllerError(res, err, 'Failed to create vendor');
   }
-
-  const supplier = await prisma.supplier.create({
-    data: {
-      name: parsed.data.name,
-      phone: parsed.data.phone || null,
-      email: parsed.data.email || null,
-      address: parsed.data.address || null,
-    },
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      email: true,
-      address: true,
-    },
-  });
-
-  return res.status(201).json({ success: true, supplier });
 }
 
 export async function getVariantRecipe(req: Request, res: Response) {

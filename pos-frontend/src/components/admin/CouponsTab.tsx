@@ -30,6 +30,7 @@ export const CouponsTab: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   // Loyalty settings
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(true);
   const [targetOrders, setTargetOrders] = useState('5');
   const [prizeName, setPrizeName] = useState('Free Coffee');
   const [loyaltySaving, setLoyaltySaving] = useState(false);
@@ -51,6 +52,7 @@ export const CouponsTab: React.FC = () => {
   const loadLoyaltyConfig = async () => {
     try {
       const cfgRes = await adminApi.getLoyaltyConfig();
+      setLoyaltyEnabled(cfgRes.config.isEnabled);
       setTargetOrders(String(cfgRes.config.targetOrders));
       setPrizeName(cfgRes.config.prizeName);
     } catch (err: any) {
@@ -76,6 +78,7 @@ export const CouponsTab: React.FC = () => {
       await adminApi.updateLoyaltyConfig({
         targetOrders: target,
         prizeName: prizeName.trim(),
+        isEnabled: loyaltyEnabled,
       });
       setLoyaltySaved(true);
       setTimeout(() => setLoyaltySaved(false), 1800);
@@ -246,9 +249,20 @@ export const CouponsTab: React.FC = () => {
       {/* Loyalty Settings */}
       <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Gift size={15} className="text-cafe-black" />
             <h2 className="text-sm font-black tracking-tight text-cafe-black">Loyalty</h2>
+            <button
+              type="button"
+              onClick={() => setLoyaltyEnabled((v) => !v)}
+              className={`h-6 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                loyaltyEnabled
+                  ? 'bg-cafe-black text-cafe-bg'
+                  : 'bg-cafe-bg border border-cafe-border text-cafe-grey'
+              }`}
+            >
+              {loyaltyEnabled ? 'On' : 'Off'}
+            </button>
           </div>
 
           <form onSubmit={handleSaveLoyalty} className="flex flex-wrap items-center gap-2 text-xs">

@@ -9,6 +9,7 @@ import { ShiftsTab } from '../components/admin/ShiftsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { VendorsTab } from '../components/admin/VendorsTab';
+import { VendorPaymentsTab } from '../components/admin/VendorPaymentsTab';
 import { api } from '../services/api';
 import { adminApi, ShiftHistoryItem } from '../services/adminApi';
 import { Search, ShieldAlert, X } from 'lucide-react';
@@ -24,7 +25,17 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabType = 'overview' | 'orders' | 'staff' | 'inventory' | 'vendors' | 'menu' | 'shifts' | 'coupons' | 'customers';
+type TabType =
+  | 'overview'
+  | 'orders'
+  | 'staff'
+  | 'inventory'
+  | 'vendors'
+  | 'vendor-payments'
+  | 'menu'
+  | 'shifts'
+  | 'coupons'
+  | 'customers';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
@@ -34,8 +45,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Read initial tab from URL hash or localStorage so refresh stays on the exact tab
   const getInitialTab = (): TabType => {
     const hash = window.location.hash;
-    const match = hash.match(/tab=([a-z]+)/);
-    const validTabs: TabType[] = ['overview', 'orders', 'staff', 'inventory', 'vendors', 'menu', 'shifts', 'coupons', 'customers'];
+    const match = hash.match(/tab=([a-z-]+)/);
+    const validTabs: TabType[] = [
+      'overview',
+      'orders',
+      'staff',
+      'inventory',
+      'vendors',
+      'vendor-payments',
+      'menu',
+      'shifts',
+      'coupons',
+      'customers',
+    ];
     if (match && validTabs.includes(match[1] as TabType)) {
       return match[1] as TabType;
     }
@@ -151,6 +173,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'staff', label: 'Staff' },
     { id: 'inventory', label: 'Inventory' },
     { id: 'vendors', label: 'Vendors' },
+    { id: 'vendor-payments', label: 'Vendor Payments' },
     { id: 'menu', label: 'Menu' },
     { id: 'shifts', label: 'Shifts' },
     { id: 'coupons', label: 'Coupons' },
@@ -391,8 +414,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'overview' && <OverviewTab onSelectTab={selectTab} />}
             {activeTab === 'orders' && <OrdersTab />}
             {activeTab === 'staff' && <StaffTab currentUserId={currentUser.userId} />}
-            {activeTab === 'inventory' && <InventoryTab />}
+            {activeTab === 'inventory' && <InventoryTab onOpenVendors={() => selectTab('vendors')} />}
             {activeTab === 'vendors' && <VendorsTab />}
+            {activeTab === 'vendor-payments' && <VendorPaymentsTab />}
             {activeTab === 'menu' && <MenuTab />}
             {activeTab === 'shifts' && <ShiftsTab />}
             {activeTab === 'coupons' && <CouponsTab />}

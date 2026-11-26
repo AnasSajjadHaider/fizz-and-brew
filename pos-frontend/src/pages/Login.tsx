@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { api, setAuthToken } from '../services/api.js';
 
@@ -7,10 +7,11 @@ interface LoginProps {
 }
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
-  const [username, setUsername] = useState('cashier');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const handleLogin = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -31,9 +32,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleQuickSelect = (u: string, p: string) => {
+  const handleQuickSelect = (u: string) => {
     setUsername(u);
-    setPassword(p);
+    setPassword('');
+    passwordInputRef.current?.focus();
   };
 
   return (
@@ -58,7 +60,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
-              onClick={() => handleQuickSelect('cashier', 'admin123')}
+              onClick={() => handleQuickSelect('cashier')}
               className={`h-8 rounded border text-xs font-bold transition-all ${
                 username === 'cashier' ? 'bg-cafe-black text-cafe-bg' : 'border-cafe-border bg-cafe-bg hover:bg-cafe-hover'
               }`}
@@ -67,7 +69,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             </button>
             <button
               type="button"
-              onClick={() => handleQuickSelect('admin', 'admin123')}
+              onClick={() => handleQuickSelect('admin')}
               className={`h-8 rounded border text-xs font-bold transition-all ${
                 username === 'admin' ? 'bg-cafe-black text-cafe-bg' : 'border-cafe-border bg-cafe-bg hover:bg-cafe-hover'
               }`}
@@ -76,7 +78,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             </button>
             <button
               type="button"
-              onClick={() => handleQuickSelect('waiter', 'admin123')}
+              onClick={() => handleQuickSelect('waiter')}
               className={`h-8 rounded border text-xs font-bold transition-all ${
                 username === 'waiter' ? 'bg-cafe-black text-cafe-bg' : 'border-cafe-border bg-cafe-bg hover:bg-cafe-hover'
               }`}
@@ -101,6 +103,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           <div>
             <label className="text-xs font-semibold text-cafe-grey block mb-1">Password</label>
             <input
+              ref={passwordInputRef}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

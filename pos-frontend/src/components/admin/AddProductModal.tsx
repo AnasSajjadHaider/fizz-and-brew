@@ -337,8 +337,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       required
                     />
                   </div>
-                  <div className="w-28 flex items-center">
-                    <span className="text-xs font-bold text-cafe-grey mr-1">Rs.</span>
+                  <div className="w-24 flex items-center">
+                    <span className="text-[11px] font-bold text-cafe-grey mr-1">Rs.</span>
                     <input
                       type="number"
                       value={v.price}
@@ -349,6 +349,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-bold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
                       required
                       min={1}
+                    />
+                  </div>
+                  <div className="w-24 flex items-center">
+                    <span className="text-[10px] font-bold text-cafe-grey mr-1">Cost</span>
+                    <input
+                      type="number"
+                      value={v.costPrice}
+                      onChange={(e) =>
+                        handleVariantChange(idx, 'costPrice', e.target.value === '' ? '' : Number(e.target.value))
+                      }
+                      placeholder="0"
+                      className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
+                      min={0}
                     />
                   </div>
                   {variants.length > 1 && (

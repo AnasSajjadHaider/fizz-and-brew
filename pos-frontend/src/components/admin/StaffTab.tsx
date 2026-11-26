@@ -154,11 +154,19 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
                               ? 'bg-purple-100 text-purple-900'
                               : u.role === 'COUNTER'
                               ? 'bg-blue-100 text-blue-900'
+                              : u.role === 'BARISTA'
+                              ? 'bg-amber-100 text-amber-900'
                               : 'bg-zinc-100 text-zinc-900'
                           }`}
                         >
                           <Shield size={11} />
-                          {u.role === 'SUPER_ADMIN' ? 'Super Admin' : u.role === 'COUNTER' ? 'Cashier' : 'Waiter'}
+                          {u.role === 'SUPER_ADMIN'
+                            ? 'Super Admin'
+                            : u.role === 'COUNTER'
+                            ? 'Cashier'
+                            : u.role === 'BARISTA'
+                            ? 'Barista'
+                            : 'Waiter'}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-cafe-grey tabular-nums">

@@ -61,6 +61,8 @@ interface OrderReceiptPanelProps {
   onChangeManualDiscount?: (val: string) => void;
   onClearDiscount?: () => void;
   onOpenPay: () => void;
+  primaryActionLabel?: string;
+  onPunchKOT?: () => void;
   onVoidCart: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -98,6 +100,8 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   onChangeManualDiscount,
   onClearDiscount,
   onOpenPay,
+  primaryActionLabel = 'Print Bill',
+  onPunchKOT,
   onVoidCart,
   onToggleCollapse,
 }) => {
@@ -459,17 +463,29 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           <span className="text-base font-mono tabular-nums text-cafe-black">Rs. {grandTotal}</span>
         </div>
 
-        {/* 6. Big Rounded Action Button */}
-        <button
-          type="button"
-          disabled={items.length === 0}
-          onClick={onOpenPay}
-          className="w-full mt-2 h-11 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-center font-extrabold text-sm hover:bg-cafe-mocha cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-        >
-          <span className="tracking-tight">
-            Print Bill
-          </span>
-        </button>
+        {/* 6. Touch-Friendly Action Buttons */}
+        <div className={`mt-2 ${onPunchKOT ? 'grid grid-cols-[auto_1fr] gap-2' : ''}`}>
+          {onPunchKOT && (
+            <button
+              type="button"
+              disabled={items.length === 0}
+              onClick={onPunchKOT}
+              className="h-11 px-4 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-black font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            >
+              KOT
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={onOpenPay}
+            className="w-full h-11 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-center font-extrabold text-sm hover:bg-cafe-mocha cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+          >
+            <span className="tracking-tight">
+              {primaryActionLabel}
+            </span>
+          </button>
+        </div>
       </div>
     </aside>
   );

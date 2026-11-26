@@ -62,6 +62,29 @@ enum StockLogType {
   WASTAGE
 }
 
+enum VendorPaymentMethod {
+  CASH_DRAWER
+  BANK_TRANSFER
+  DIGITAL_WALLET
+  OWNER_CASH
+}
+
+enum PurchaseStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VOIDED
+}
+
+enum VendorLedgerType {
+  OPENING
+  PURCHASE
+  PAYMENT
+  RETURN
+  VOID
+  ADJUSTMENT
+}
+
 model User {
   id           String        @id @default(uuid())
   name         String
@@ -79,6 +102,11 @@ model User {
   auditActions OrderAuditLog[] @relation("AuditPerformer")
   auditApprovals OrderAuditLog[] @relation("AuditApprover")
   stockLogs    StockLog[]
+  createdPurchases PurchaseInvoice[] @relation("PurchaseCreator")
+  voidedPurchases  PurchaseInvoice[] @relation("PurchaseVoider")
+  vendorPayments   VendorPayment[]
+  vendorReturns    VendorReturn[]
+  vendorLedgers    VendorLedgerEntry[]
 }
 
 model Shift {
@@ -98,6 +126,8 @@ model Shift {
   user               User         @relation(fields: [userId], references: [id])
   movements          CashMovement[]
   orders             Order[]
+  vendorPayments     VendorPayment[]
+  vendorReturns      VendorReturn[]
 }
 
 model CashMovement {
@@ -135,6 +165,8 @@ model Ingredient {
   currentStock       Decimal        @default(0.0) @db.Decimal(12, 4)
   lowStockThreshold  Decimal        @default(0.0) @db.Decimal(12, 4)
   costPerBaseUnit    Decimal        @default(0.0) @db.Decimal(12, 4)
+  defaultPackName    String?
+  defaultPackSize    Decimal?       @db.Decimal(12, 4)
   isActive           Boolean        @default(true)
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -144,22 +176,36 @@ model Ingredient {
   recipeItems        RecipeItem[]
   modifiers          Modifier[]
   stockLogs          StockLog[]
+  purchaseItems      PurchaseInvoiceItem[]
+  returnItems        VendorReturnItem[]
 
   @@index([type])
   @@index([supplierId])
 }
 
 model Supplier {
-  id          String       @id @default(uuid())
-  name        String
-  phone       String?
-  email       String?
-  address     String?
-  isActive    Boolean      @default(true)
-  createdAt   DateTime     @default(now())
+  id                String       @id @default(uuid())
+  name              String
+  phone             String?
+  email             String?
+  address           String?
+  currentBalance    Decimal      @default(0.0) @db.Decimal(12, 2)
+  totalPurchased    Decimal      @default(0.0) @db.Decimal(12, 2)
+  totalPaid         Decimal      @default(0.0) @db.Decimal(12, 2)
+  lastTransactionAt DateTime?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @default(now()) @updatedAt
 
-  ingredients Ingredient[]
-  stockLogs   StockLog[]
+  ingredients       Ingredient[]
+  stockLogs         StockLog[]
+  purchaseInvoices  PurchaseInvoice[]
+  payments          VendorPayment[]
+  returns           VendorReturn[]
+  ledgerEntries     VendorLedgerEntry[]
+
+  @@index([isActive, currentBalance])
+  @@index([isActive, name])
 }
 
 model StockLog {
@@ -178,7 +224,160 @@ model StockLog {
   user          User         @relation(fields: [userId], references: [id])
 
   @@index([ingredientId, createdAt])
-  @@index([supplierId])
+  @@index([supplierId, createdAt(sort: Desc)])
+}
+
+model PurchaseInvoice {
+  id              String         @id @default(uuid())
+  invoiceNumber   String         @unique
+  vendorBillNo    String?
+  supplierId      String
+  invoiceDate     DateTime       @default(now())
+  subtotal        Decimal        @db.Decimal(12, 2)
+  discountAmount  Decimal        @default(0.0) @db.Decimal(12, 2)
+  otherCharges    Decimal        @default(0.0) @db.Decimal(12, 2)
+  totalAmount     Decimal        @db.Decimal(12, 2)
+  returnedAmount  Decimal        @default(0.0) @db.Decimal(12, 2)
+  paidAmount      Decimal        @default(0.0) @db.Decimal(12, 2)
+  status          PurchaseStatus @default(UNPAID)
+  notes           String?
+  idempotencyKey  String?        @unique
+  voidReason      String?
+  voidedAt        DateTime?
+  voidedByUserId  String?
+  createdByUserId String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @default(now()) @updatedAt
+
+  supplier        Supplier       @relation(fields: [supplierId], references: [id])
+  createdByUser   User           @relation("PurchaseCreator", fields: [createdByUserId], references: [id])
+  voidedByUser    User?          @relation("PurchaseVoider", fields: [voidedByUserId], references: [id])
+  items           PurchaseInvoiceItem[]
+  payments        VendorPayment[]
+  returns         VendorReturn[]
+  ledgerEntries   VendorLedgerEntry[]
+
+  @@index([supplierId, invoiceDate(sort: Desc)])
+  @@index([supplierId, status, invoiceDate(sort: Desc)])
+  @@index([status, invoiceDate(sort: Desc)])
+  @@index([invoiceDate(sort: Desc)])
+}
+
+model PurchaseInvoiceItem {
+  id                String          @id @default(uuid())
+  purchaseInvoiceId String
+  ingredientId      String
+  quantity          Decimal         @db.Decimal(12, 4)
+  unitLabel         String
+  unitMultiplier    Decimal         @default(1.0) @db.Decimal(12, 4)
+  baseQuantity      Decimal         @db.Decimal(12, 4)
+  unitCostInput     Decimal         @db.Decimal(12, 4)
+  costPerBaseUnit   Decimal         @db.Decimal(12, 4)
+  lineTotal         Decimal         @db.Decimal(12, 2)
+
+  purchaseInvoice   PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Cascade)
+  ingredient        Ingredient      @relation(fields: [ingredientId], references: [id])
+
+  @@index([purchaseInvoiceId])
+  @@index([ingredientId])
+}
+
+model VendorPayment {
+  id                String              @id @default(uuid())
+  paymentNumber     String              @unique
+  supplierId        String
+  purchaseInvoiceId String?
+  shiftId           String?
+  cashMovementId    String?
+  paymentDate       DateTime            @default(now())
+  amount            Decimal             @db.Decimal(12, 2)
+  paymentMethod     VendorPaymentMethod
+  referenceNo       String?
+  notes             String?
+  idempotencyKey    String?             @unique
+  createdByUserId   String
+  createdAt         DateTime            @default(now())
+
+  supplier          Supplier            @relation(fields: [supplierId], references: [id])
+  purchaseInvoice   PurchaseInvoice?    @relation(fields: [purchaseInvoiceId], references: [id])
+  shift             Shift?              @relation(fields: [shiftId], references: [id])
+  createdByUser     User                @relation(fields: [createdByUserId], references: [id])
+  ledgerEntries     VendorLedgerEntry[]
+
+  @@index([supplierId, paymentDate(sort: Desc)])
+  @@index([paymentDate(sort: Desc)])
+  @@index([paymentMethod, paymentDate(sort: Desc)])
+  @@index([purchaseInvoiceId])
+}
+
+model VendorReturn {
+  id                 String          @id @default(uuid())
+  returnNumber       String          @unique
+  supplierId         String
+  purchaseInvoiceId  String?
+  shiftId            String?
+  cashMovementId     String?
+  returnDate         DateTime        @default(now())
+  totalAmount        Decimal         @db.Decimal(12, 2)
+  refundToCashDrawer Boolean         @default(false)
+  reason             String
+  idempotencyKey     String?         @unique
+  createdByUserId    String
+  createdAt          DateTime        @default(now())
+
+  supplier           Supplier        @relation(fields: [supplierId], references: [id])
+  purchaseInvoice    PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
+  shift              Shift?          @relation(fields: [shiftId], references: [id])
+  createdByUser      User            @relation(fields: [createdByUserId], references: [id])
+  items              VendorReturnItem[]
+  ledgerEntries      VendorLedgerEntry[]
+
+  @@index([supplierId, returnDate(sort: Desc)])
+}
+
+model VendorReturnItem {
+  id             String       @id @default(uuid())
+  vendorReturnId String
+  ingredientId   String
+  quantity       Decimal      @db.Decimal(12, 4)
+  unitLabel      String
+  unitMultiplier Decimal      @default(1.0) @db.Decimal(12, 4)
+  baseQuantity   Decimal      @db.Decimal(12, 4)
+  unitCost       Decimal      @db.Decimal(12, 4)
+  lineTotal      Decimal      @db.Decimal(12, 2)
+
+  vendorReturn   VendorReturn @relation(fields: [vendorReturnId], references: [id], onDelete: Cascade)
+  ingredient     Ingredient   @relation(fields: [ingredientId], references: [id])
+
+  @@index([vendorReturnId])
+}
+
+model VendorLedgerEntry {
+  id                String               @id @default(uuid())
+  supplierId        String
+  entryDate         DateTime             @default(now())
+  type              VendorLedgerType
+  refNumber         String
+  narration         String
+  debit             Decimal              @default(0.0) @db.Decimal(12, 2)
+  credit            Decimal              @default(0.0) @db.Decimal(12, 2)
+  balanceAfter      Decimal              @db.Decimal(12, 2)
+  paymentMethod     VendorPaymentMethod?
+  purchaseInvoiceId String?
+  vendorPaymentId   String?
+  vendorReturnId    String?
+  idempotencyKey    String?              @unique
+  createdByUserId   String
+  createdAt         DateTime             @default(now())
+
+  supplier          Supplier             @relation(fields: [supplierId], references: [id])
+  purchaseInvoice   PurchaseInvoice?     @relation(fields: [purchaseInvoiceId], references: [id])
+  vendorPayment     VendorPayment?       @relation(fields: [vendorPaymentId], references: [id])
+  vendorReturn      VendorReturn?        @relation(fields: [vendorReturnId], references: [id])
+  createdByUser     User                 @relation(fields: [createdByUserId], references: [id])
+
+  @@index([supplierId, entryDate(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  @@index([purchaseInvoiceId])
 }
 
 model Category {

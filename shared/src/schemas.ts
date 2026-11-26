@@ -7,6 +7,8 @@ import {
   CashMovementType,
   DiscountType,
   IngredientType,
+  VendorPaymentMethod,
+  SupplierBalanceType,
 } from './enums.js';
 
 export const LoginSchema = z.object({
@@ -47,6 +49,15 @@ export const OrderItemInputSchema = z.object({
 });
 export type OrderItemInput = z.infer<typeof OrderItemInputSchema>;
 
+export const CollectPaymentSchema = z.object({
+  paymentMethod: z.nativeEnum(PaymentMethod),
+  amountPaidCash: z.number().nonnegative().default(0),
+  amountPaidCard: z.number().nonnegative().default(0),
+  amountPaidDigital: z.number().nonnegative().default(0),
+  cashTendered: z.number().nonnegative().optional(),
+});
+export type CollectPaymentInput = z.infer<typeof CollectPaymentSchema>;
+
 export const CreateOrderSchema = z.object({
   orderType: z.nativeEnum(OrderType),
   tableNumber: z.string().optional(),
@@ -56,17 +67,14 @@ export const CreateOrderSchema = z.object({
   manualDiscountType: z.nativeEnum(DiscountType).optional(),
   manualDiscountValue: z.number().nonnegative().optional(),
   items: z.array(OrderItemInputSchema).min(1, 'Order must contain at least 1 item'),
+  payment: CollectPaymentSchema.optional(),
 });
 export type CreateOrderInput = z.infer<typeof CreateOrderSchema>;
 
-export const CollectPaymentSchema = z.object({
-  paymentMethod: z.nativeEnum(PaymentMethod),
-  amountPaidCash: z.number().nonnegative().default(0),
-  amountPaidCard: z.number().nonnegative().default(0),
-  amountPaidDigital: z.number().nonnegative().default(0),
-  cashTendered: z.number().nonnegative().optional(),
+export const AddOrderItemsSchema = z.object({
+  items: z.array(OrderItemInputSchema).min(1, 'At least 1 item is required'),
 });
-export type CollectPaymentInput = z.infer<typeof CollectPaymentSchema>;
+export type AddOrderItemsInput = z.infer<typeof AddOrderItemsSchema>;
 
 export const CancelOrderSchema = z.object({
   reason: z.string().min(1, 'Cancellation reason is required'),
@@ -177,6 +185,15 @@ export const CreateSupplierSchema = z.object({
   phone: z.string().trim().max(30).optional().nullable(),
   email: z.string().trim().max(80).optional().nullable(),
   address: z.string().trim().max(200).optional().nullable(),
+  openingBalance: z
+    .object({
+      balanceType: z.nativeEnum(SupplierBalanceType),
+      amount: z.number().finite('Amount must be valid').positive('Opening balance must be greater than zero'),
+      entryDate: z.string().datetime().optional(),
+      notes: z.string().trim().max(200).optional(),
+      idempotencyKey: z.string().trim().max(80).optional(),
+    })
+    .optional(),
 });
 export type CreateSupplierInput = z.infer<typeof CreateSupplierSchema>;
 
@@ -187,8 +204,97 @@ export const AdjustInventorySchema = z.object({
   supplierId: z.string().min(1).optional().nullable(),
   unitCost: z.number().finite().nonnegative('Unit cost cannot be negative').optional().nullable(),
   reason: z.string().trim().max(200).optional(),
+  recordPurchaseBill: z.boolean().optional(),
+  paidAmount: z.number().finite().nonnegative().optional(),
+  paymentMethod: z.nativeEnum(VendorPaymentMethod).optional(),
+  unitLabel: z.string().trim().max(40).optional(),
+  unitMultiplier: z.number().finite().positive().optional(),
 });
 export type AdjustInventoryInput = z.infer<typeof AdjustInventorySchema>;
+
+export const UpdateSupplierSchema = z.object({
+  name: z.string().trim().min(1, 'Supplier name is required').max(100, 'Name too long').optional(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  email: z.string().trim().max(80).optional().nullable(),
+  address: z.string().trim().max(200).optional().nullable(),
+  isActive: z.boolean().optional(),
+});
+export type UpdateSupplierInput = z.infer<typeof UpdateSupplierSchema>;
+
+export const VendorOpeningBalanceSchema = z.object({
+  balanceType: z.nativeEnum(SupplierBalanceType),
+  amount: z.number().finite('Amount must be valid').positive('Opening balance must be greater than zero'),
+  entryDate: z.string().datetime().optional(),
+  notes: z.string().trim().max(200).optional(),
+  idempotencyKey: z.string().trim().max(80).optional(),
+});
+export type VendorOpeningBalanceInput = z.infer<typeof VendorOpeningBalanceSchema>;
+
+export const PurchaseInvoiceLineInputSchema = z.object({
+  ingredientId: z.string().min(1, 'Ingredient is required'),
+  quantity: z.number().finite('Quantity must be valid').positive('Quantity must be greater than zero'),
+  unitLabel: z.string().trim().min(1, 'Unit is required').max(40),
+  unitMultiplier: z.number().finite('Multiplier must be valid').positive('Multiplier must be positive').default(1),
+  pricingMode: z.enum(['PER_UNIT', 'LINE_TOTAL']).default('PER_UNIT'),
+  priceInput: z.number().finite('Price must be valid').nonnegative('Price cannot be negative'),
+});
+export type PurchaseInvoiceLineInput = z.infer<typeof PurchaseInvoiceLineInputSchema>;
+
+export const CreatePurchaseInvoiceSchema = z
+  .object({
+    supplierId: z.string().min(1, 'Vendor is required'),
+    vendorBillNo: z.string().trim().max(60).optional().nullable(),
+    invoiceDate: z.string().datetime().optional(),
+    discountAmount: z.number().finite().nonnegative().default(0),
+    otherCharges: z.number().finite().nonnegative().default(0),
+    paidAmount: z.number().finite().nonnegative().default(0),
+    paymentMethod: z.nativeEnum(VendorPaymentMethod).optional(),
+    paymentReferenceNo: z.string().trim().max(80).optional().nullable(),
+    notes: z.string().trim().max(250).optional().nullable(),
+    idempotencyKey: z.string().trim().max(80).optional(),
+    items: z.array(PurchaseInvoiceLineInputSchema).min(1, 'Purchase must contain at least 1 item'),
+  })
+  .refine((data) => (data.paidAmount || 0) <= 0 || Boolean(data.paymentMethod), {
+    message: 'Payment method is required when paid amount is greater than zero',
+    path: ['paymentMethod'],
+  });
+export type CreatePurchaseInvoiceInput = z.infer<typeof CreatePurchaseInvoiceSchema>;
+
+export const VoidPurchaseInvoiceSchema = z.object({
+  reason: z.string().trim().min(1, 'Void reason is required').max(200),
+  adminPassword: z.string().min(1, 'Admin password is required'),
+});
+export type VoidPurchaseInvoiceInput = z.infer<typeof VoidPurchaseInvoiceSchema>;
+
+export const CreateVendorPaymentSchema = z.object({
+  purchaseInvoiceId: z.string().min(1).optional().nullable(),
+  paymentDate: z.string().datetime().optional(),
+  amount: z.number().finite('Amount must be valid').positive('Payment amount must be greater than zero'),
+  paymentMethod: z.nativeEnum(VendorPaymentMethod),
+  referenceNo: z.string().trim().max(80).optional().nullable(),
+  notes: z.string().trim().max(200).optional().nullable(),
+  idempotencyKey: z.string().trim().max(80).optional(),
+});
+export type CreateVendorPaymentInput = z.infer<typeof CreateVendorPaymentSchema>;
+
+export const PurchaseReturnLineInputSchema = z.object({
+  ingredientId: z.string().min(1, 'Ingredient is required'),
+  quantity: z.number().finite().positive('Return quantity must be positive'),
+  unitLabel: z.string().trim().min(1).max(40),
+  unitMultiplier: z.number().finite().positive().default(1),
+  unitCost: z.number().finite().nonnegative('Return cost cannot be negative'),
+});
+export type PurchaseReturnLineInput = z.infer<typeof PurchaseReturnLineInputSchema>;
+
+export const CreatePurchaseReturnSchema = z.object({
+  purchaseInvoiceId: z.string().min(1).optional().nullable(),
+  returnDate: z.string().datetime().optional(),
+  refundToCashDrawer: z.boolean().default(false),
+  reason: z.string().trim().min(1, 'Return reason is required').max(200),
+  idempotencyKey: z.string().trim().max(80).optional(),
+  items: z.array(PurchaseReturnLineInputSchema).min(1, 'Return must contain at least 1 item'),
+});
+export type CreatePurchaseReturnInput = z.infer<typeof CreatePurchaseReturnSchema>;
 
 export const RecipeItemInputSchema = z.object({
   ingredientId: z.string().min(1, 'Ingredient is required'),

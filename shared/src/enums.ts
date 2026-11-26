@@ -78,3 +78,39 @@ export const StockLogType = {
 
 export type StockLogType = (typeof StockLogType)[keyof typeof StockLogType];
 
+export const VendorPaymentMethod = {
+  CASH_DRAWER: 'CASH_DRAWER',
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  DIGITAL_WALLET: 'DIGITAL_WALLET',
+  OWNER_CASH: 'OWNER_CASH',
+} as const;
+
+export type VendorPaymentMethod = (typeof VendorPaymentMethod)[keyof typeof VendorPaymentMethod];
+
+export const PurchaseStatus = {
+  UNPAID: 'UNPAID',
+  PARTIAL: 'PARTIAL',
+  PAID: 'PAID',
+  VOIDED: 'VOIDED',
+} as const;
+
+export type PurchaseStatus = (typeof PurchaseStatus)[keyof typeof PurchaseStatus];
+
+export const VendorLedgerType = {
+  OPENING: 'OPENING',
+  PURCHASE: 'PURCHASE',
+  PAYMENT: 'PAYMENT',
+  RETURN: 'RETURN',
+  VOID: 'VOID',
+  ADJUSTMENT: 'ADJUSTMENT',
+} as const;
+
+export type VendorLedgerType = (typeof VendorLedgerType)[keyof typeof VendorLedgerType];
+
+export const SupplierBalanceType = {
+  PAYABLE: 'PAYABLE',
+  ADVANCE: 'ADVANCE',
+} as const;
+
+export type SupplierBalanceType = (typeof SupplierBalanceType)[keyof typeof SupplierBalanceType];
+

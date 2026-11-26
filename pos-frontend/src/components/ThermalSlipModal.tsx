@@ -9,6 +9,7 @@ interface ThermalSlipModalProps {
   orderId?: string;
   initialText?: string;
   receiptData?: any;
+  title?: string;
   type: 'RECEIPT' | 'KOT';
   includeKot?: boolean;
   onClose: () => void;
@@ -20,6 +21,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   orderId,
   initialText = '',
   receiptData,
+  title,
   type,
   includeKot = false,
   onClose,
@@ -144,14 +146,14 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="w-full max-w-md rounded-xl border border-cafe-border bg-cafe-bg shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
         {/* Modal Header */}
         <div className="h-12 px-4 border-b border-cafe-border bg-cafe-surface flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Printer size={16} className="text-cafe-black" />
             <h3 className="font-extrabold text-sm tracking-tight">
-              {type === 'KOT' ? 'Kitchen Token (KOT)' : 'Customer Receipt'}
+              {title || (type === 'KOT' ? 'Kitchen Token (KOT)' : 'Customer Receipt')}
             </h3>
           </div>
 

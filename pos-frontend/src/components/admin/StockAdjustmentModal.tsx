@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { adminApi, StockAdjustmentPayload } from '../../services/adminApi';
+import { adminApi, StockAdjustmentPayload, VendorPaymentMethodType } from '../../services/adminApi';
 import { api } from '../../services/api';
 import { X, Layers, AlertCircle } from 'lucide-react';
 
@@ -37,11 +37,15 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   suppliers = [],
   onAdjustmentComplete,
 }) => {
-  const [type, setType] = useState<'RESTOCK_PURCHASE' | 'WASTAGE_SPOILAGE'>('RESTOCK_PURCHASE');
+  const [type, setType] = useState<'RESTOCK_PURCHASE' | 'WASTAGE_SPOILAGE' | 'MANUAL_AUDIT'>('RESTOCK_PURCHASE');
   const [amount, setAmount] = useState('');
   const [useBulkUnit, setUseBulkUnit] = useState(false);
   const [supplierId, setSupplierId] = useState('');
   const [unitCost, setUnitCost] = useState('');
+  const [recordPurchaseBill, setRecordPurchaseBill] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<VendorPaymentMethodType | 'UNPAID'>('UNPAID');
+  const [paidAmount, setPaidAmount] = useState('');
+  const [paidManuallyEdited, setPaidManuallyEdited] = useState(false);
   const [reason, setReason] = useState('');
   const [logs, setLogs] = useState<StockLogEntry[]>([]);
   const [error, setError] = useState('');
@@ -54,6 +58,10 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
       setUseBulkUnit(false);
       setSupplierId(ingredient.supplierId || '');
       setUnitCost(ingredient.costPerUnit ? String(ingredient.costPerUnit) : '');
+      setRecordPurchaseBill(true);
+      setPaymentMethod('UNPAID');
+      setPaidAmount('');
+      setPaidManuallyEdited(false);
       setReason('');
       setError('');
       api
@@ -63,6 +71,25 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     }
   }, [isOpen, ingredient]);
 
+  useEffect(() => {
+    if (
+      type !== 'RESTOCK_PURCHASE' ||
+      !supplierId ||
+      !recordPurchaseBill ||
+      paymentMethod === 'UNPAID' ||
+      paidManuallyEdited
+    ) {
+      return;
+    }
+    const q = parseFloat(amount);
+    const uc = unitCost.trim() !== '' ? Number(unitCost) : null;
+    if (Number.isFinite(q) && q > 0 && uc !== null && Number.isFinite(uc) && uc >= 0) {
+      setPaidAmount(String(Math.round(q * uc * 100) / 100));
+    } else {
+      setPaidAmount('');
+    }
+  }, [amount, unitCost, paymentMethod, paidManuallyEdited, type, supplierId, recordPurchaseBill]);
+
   if (!isOpen || !ingredient) return null;
 
   const canBulkConvert = ingredient.unit === 'g' || ingredient.unit === 'ml';
@@ -70,12 +97,19 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   const multiplier = canBulkConvert && useBulkUnit ? 1000 : 1;
 
   const rawQty = parseFloat(amount);
-  const baseQty = Number.isFinite(rawQty) && rawQty > 0 ? Math.round(rawQty * multiplier * 10000) / 10000 : 0;
+  const baseQty =
+    Number.isFinite(rawQty) && rawQty !== 0
+      ? Math.round(rawQty * multiplier * 10000) / 10000
+      : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!baseQty || baseQty <= 0) {
-      setError('Please enter a positive numeric quantity.');
+    if (!baseQty || (type !== 'MANUAL_AUDIT' && baseQty <= 0)) {
+      setError(
+        type === 'MANUAL_AUDIT'
+          ? 'Please enter a non-zero numeric adjustment (e.g. +50 or -50).'
+          : 'Please enter a positive numeric quantity.'
+      );
       return;
     }
 
@@ -92,6 +126,14 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     const baseUnitCost =
       parsedCost !== null ? Math.round((parsedCost / multiplier) * 10000) / 10000 : null;
 
+    const parsedPaid = paidAmount.trim() !== '' ? Number(paidAmount) : 0;
+    const isBillSync = type === 'RESTOCK_PURCHASE' && Boolean(supplierId) && recordPurchaseBill;
+    if (isBillSync && paymentMethod !== 'UNPAID' && (!Number.isFinite(parsedPaid) || parsedPaid <= 0)) {
+      setError('Enter paid amount greater than zero or switch payment to Unpaid (Credit).');
+      return;
+    }
+    const unitLabelStr = useBulkUnit && canBulkConvert ? (ingredient.unit === 'g' ? 'kg' : 'L') : ingredient.unit;
+
     setLoading(true);
     setError('');
 
@@ -103,6 +145,16 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         supplierId: type === 'RESTOCK_PURCHASE' && supplierId ? supplierId : null,
         unitCost: type === 'RESTOCK_PURCHASE' ? baseUnitCost : null,
         reason: reason.trim() || (type === 'RESTOCK_PURCHASE' ? 'Vendor restock' : undefined),
+        ...(isBillSync
+          ? {
+              recordPurchaseBill: true,
+              unitLabel: unitLabelStr,
+              unitMultiplier: multiplier,
+              ...(paymentMethod !== 'UNPAID' && parsedPaid > 0
+                ? { paidAmount: parsedPaid, paymentMethod }
+                : { paidAmount: 0 }),
+            }
+          : {}),
       };
 
       await adminApi.adjustStock(payload);
@@ -157,13 +209,13 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setType('RESTOCK_PURCHASE')}
               className={`h-9 rounded-xl border font-bold transition-all cursor-pointer ${type === 'RESTOCK_PURCHASE'
-                  ? 'bg-green-700 text-white border-green-700'
-                  : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
+                ? 'bg-green-700 text-white border-green-700'
+                : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
                 }`}
             >
               + Restock
@@ -172,11 +224,21 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
               type="button"
               onClick={() => setType('WASTAGE_SPOILAGE')}
               className={`h-9 rounded-xl border font-bold transition-all cursor-pointer ${type === 'WASTAGE_SPOILAGE'
-                  ? 'bg-red-700 text-white border-red-700'
-                  : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
+                ? 'bg-red-700 text-white border-red-700'
+                : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
                 }`}
             >
               - Wastage
+            </button>
+            <button
+              type="button"
+              onClick={() => setType('MANUAL_AUDIT')}
+              className={`h-9 rounded-xl border font-bold transition-all cursor-pointer ${type === 'MANUAL_AUDIT'
+                ? 'bg-cafe-black text-cafe-bg border-cafe-black'
+                : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover'
+                }`}
+            >
+              ± Audit
             </button>
           </div>
 
@@ -199,8 +261,8 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                     }
                   }}
                   className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer ${useBulkUnit
-                      ? 'bg-cafe-black text-cafe-bg border-cafe-black'
-                      : 'bg-cafe-bg text-cafe-grey border-cafe-border hover:text-cafe-black'
+                    ? 'bg-cafe-black text-cafe-bg border-cafe-black'
+                    : 'bg-cafe-bg text-cafe-grey border-cafe-border hover:text-cafe-black'
                     }`}
                 >
                   {bulkLabel}
@@ -257,6 +319,57 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                   className="w-full h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono tabular-nums font-bold focus:border-cafe-black focus:outline-hidden"
                 />
               </div>
+            </div>
+          )}
+
+          {type === 'RESTOCK_PURCHASE' && supplierId && (
+            <div className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/45 space-y-2">
+              <label className="flex items-center justify-between gap-2 cursor-pointer">
+                <span className="text-[11px] font-bold text-cafe-black">Post to Vendor Ledger (Bill &amp; AP)</span>
+                <input
+                  type="checkbox"
+                  checked={recordPurchaseBill}
+                  onChange={(e) => setRecordPurchaseBill(e.target.checked)}
+                  className="accent-cafe-black w-4 h-4 cursor-pointer"
+                />
+              </label>
+
+              {recordPurchaseBill && (
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => {
+                      const val = e.target.value as VendorPaymentMethodType | 'UNPAID';
+                      setPaymentMethod(val);
+                      if (val === 'UNPAID') {
+                        setPaidManuallyEdited(false);
+                        setPaidAmount('');
+                      }
+                    }}
+                    className="h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-[11px] font-semibold focus:border-cafe-black focus:outline-hidden"
+                  >
+                    <option value="UNPAID">Unpaid (Credit)</option>
+                    <option value="CASH_DRAWER">Paid: Cash Drawer</option>
+                    <option value="BANK_TRANSFER">Paid: Bank</option>
+                    <option value="DIGITAL_WALLET">Paid: Wallet</option>
+                    <option value="OWNER_CASH">Paid: Owner</option>
+                  </select>
+                  {paymentMethod !== 'UNPAID' && (
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="Paid Rs."
+                      value={paidAmount}
+                      onChange={(e) => {
+                        setPaidManuallyEdited(true);
+                        setPaidAmount(e.target.value);
+                      }}
+                      className="h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-surface font-mono tabular-nums font-bold text-[11px] focus:border-cafe-black focus:outline-hidden"
+                    />
+                  )}
+                </div>
+              )}
             </div>
           )}
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Users } from 'lucide-react';
+import { Search, Users, ChevronDown, ChevronRight } from 'lucide-react';
 import { adminApi, CustomerLoyaltyItem } from '../../services/adminApi';
 
 export const CustomersTab: React.FC = () => {
@@ -7,6 +7,7 @@ export const CustomersTab: React.FC = () => {
   const [totalCustomers, setTotalCustomers] = useState(0);
   const [targetOrders, setTargetOrders] = useState(5);
   const [search, setSearch] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -90,6 +91,7 @@ export const CustomersTab: React.FC = () => {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey uppercase tracking-widest text-[10px]">
+                <th className="py-3 px-3 w-8"></th>
                 <th className="py-3 px-4 font-bold">Phone</th>
                 <th className="py-3 px-4 font-bold">Name</th>
                 <th className="py-3 px-4 font-bold">Loyalty</th>
@@ -101,36 +103,71 @@ export const CustomersTab: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-cafe-border/80">
-              {customers.map((cust) => (
-                <tr key={cust.id} className="hover:bg-cafe-bg/45 transition-colors">
-                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
-                    {cust.phone || '—'}
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-cafe-black">
-                    {cust.name || '—'}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-bold text-cafe-black">
-                      {cust.loyaltyPoints} / {targetOrders}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
-                    {cust.totalVisits}
-                  </td>
-                  <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
-                    Rs. {(cust.totalSpent ?? 0).toLocaleString()}
-                  </td>
-                  <td className="py-3 px-4 font-mono tabular-nums font-semibold text-cafe-grey">
-                    {cust.rewardsRedeemed}x
-                  </td>
-                  <td className="py-3 px-4 text-cafe-grey tabular-nums">
-                    {formatDate(cust.lastOrderAt)}
-                  </td>
-                  <td className="py-3 px-4 text-cafe-grey tabular-nums">
-                    {formatDate(cust.createdAt)}
-                  </td>
-                </tr>
-              ))}
+              {customers.map((cust) => {
+                const isExpanded = expandedId === cust.id;
+                const invoices = cust.invoiceNumbers || [];
+                return (
+                  <React.Fragment key={cust.id}>
+                    <tr
+                      onClick={() => setExpandedId(isExpanded ? null : cust.id)}
+                      className="hover:bg-cafe-bg/45 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3 px-3 text-cafe-grey">
+                        {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                        {cust.phone || '—'}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-cafe-black">
+                        {cust.name || '—'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-bold text-cafe-black">
+                          {cust.loyaltyPoints} / {targetOrders}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                        {cust.totalVisits}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                        Rs. {(cust.totalSpent ?? 0).toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-cafe-grey">
+                        {cust.rewardsRedeemed}x
+                      </td>
+                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
+                        {formatDate(cust.lastOrderAt)}
+                      </td>
+                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
+                        {formatDate(cust.createdAt)}
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr className="bg-cafe-bg/45">
+                        <td colSpan={9} className="px-5 py-3 border-t border-dashed border-cafe-border">
+                          <div className="text-[10px] font-extrabold uppercase tracking-widest text-cafe-grey mb-1.5">
+                            Bills ({invoices.length})
+                          </div>
+                          {invoices.length === 0 ? (
+                            <p className="text-[11px] text-cafe-grey">No bills recorded.</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {invoices.map((inv) => (
+                                <span
+                                  key={inv}
+                                  className="px-2 py-0.5 rounded-md bg-cafe-surface border border-cafe-border font-mono text-[11px] font-bold text-cafe-black"
+                                >
+                                  {inv}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         )}

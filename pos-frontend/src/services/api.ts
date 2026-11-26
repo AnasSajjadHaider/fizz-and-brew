@@ -239,7 +239,7 @@ export const api = {
 
   // Orders
   createOrder: (payload: any) =>
-    request<{ order: any }>('/orders', {
+    request<{ order: any; loyalty?: any; deductions?: Record<string, number> }>('/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -247,6 +247,24 @@ export const api = {
   punchOrder: (id: string) =>
     request<{ order: any; message: string }>(`/orders/${id}/punch`, {
       method: 'POST',
+    }),
+
+  markOrderReady: (id: string, ready: boolean = true) =>
+    request<{ success: boolean; orderId: string; isReady: boolean }>(`/orders/${id}/ready`, {
+      method: 'POST',
+      body: JSON.stringify({ ready }),
+    }),
+
+  markOrderCollected: (id: string) =>
+    request<{ success: boolean; orderId: string; isReady: boolean; isCollected: boolean }>(
+      `/orders/${id}/collect`,
+      { method: 'POST' }
+    ),
+
+  addOrderItems: (id: string, items: any[]) =>
+    request<{ order: any }>(`/orders/${id}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
     }),
 
   collectPayment: (id: string, payload: any) =>
@@ -266,7 +284,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getActiveOrders: () => request<{ orders: any[] }>('/orders/active'),
+  getActiveOrders: (sinceVersion?: number) =>
+    request<{ orders?: any[]; unchanged?: boolean; version?: number }>(
+      sinceVersion !== undefined ? `/orders/active?sinceVersion=${sinceVersion}` : '/orders/active'
+    ),
+
+  getShiftOrders: () => request<{ orders: any[] }>('/orders/shift'),
 
   getOrders: (params?: {
     page?: number;

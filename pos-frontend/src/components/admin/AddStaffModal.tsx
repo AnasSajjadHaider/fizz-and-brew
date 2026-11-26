@@ -12,7 +12,7 @@ export const AddStaffModal: React.FC<AddStaffModalProps> = ({ isOpen, onClose, o
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'COUNTER' | 'WAITER' | 'SUPER_ADMIN'>('COUNTER');
+  const [role, setRole] = useState<'COUNTER' | 'WAITER' | 'BARISTA' | 'SUPER_ADMIN'>('COUNTER');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -126,8 +126,8 @@ export const AddStaffModal: React.FC<AddStaffModalProps> = ({ isOpen, onClose, o
             <label className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block mb-1">
               Role
             </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['COUNTER', 'WAITER', 'SUPER_ADMIN'] as const).map((r) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(['COUNTER', 'WAITER', 'BARISTA', 'SUPER_ADMIN'] as const).map((r) => (
                 <button
                   type="button"
                   key={r}
@@ -138,7 +138,7 @@ export const AddStaffModal: React.FC<AddStaffModalProps> = ({ isOpen, onClose, o
                       : 'border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover text-cafe-black'
                   }`}
                 >
-                  {r === 'COUNTER' ? 'Cashier' : r === 'WAITER' ? 'Waiter' : 'Admin'}
+                  {r === 'COUNTER' ? 'Cashier' : r === 'WAITER' ? 'Waiter' : r === 'BARISTA' ? 'Barista' : 'Admin'}
                 </button>
               ))}
             </div>

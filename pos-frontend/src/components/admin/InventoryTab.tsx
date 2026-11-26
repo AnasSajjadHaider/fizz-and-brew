@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { AddIngredientModal, UnitOption, SupplierOption } from './AddIngredientModal';
-import { SuppliersModal } from './SuppliersModal';
 import { Search, RefreshCw, AlertTriangle, Layers, SlidersHorizontal, Plus, Truck } from 'lucide-react';
 
 interface IngredientItem {
@@ -33,7 +32,7 @@ function formatStockWithUnit(qty: number, unit: string): string {
   return base;
 }
 
-export const InventoryTab: React.FC = () => {
+export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenVendors }) => {
   // SWR: Initialize instantly from cache
   const [ingredients, setIngredients] = useState<IngredientItem[]>(() => {
     try {
@@ -50,7 +49,6 @@ export const InventoryTab: React.FC = () => {
   const [selectedIngredient, setSelectedIngredient] = useState<IngredientItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isSuppliersOpen, setIsSuppliersOpen] = useState(false);
   const [units, setUnits] = useState<UnitOption[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [error, setError] = useState('');
@@ -164,14 +162,16 @@ export const InventoryTab: React.FC = () => {
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsSuppliersOpen(true)}
-            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Truck size={14} />
-            <span>Vendors</span>
-          </button>
+          {onOpenVendors && (
+            <button
+              type="button"
+              onClick={onOpenVendors}
+              className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Truck size={14} />
+              <span>Vendors</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -331,12 +331,6 @@ export const InventoryTab: React.FC = () => {
         suppliers={suppliers}
         onClose={() => setIsAddModalOpen(false)}
         onCreated={() => fetchInventory(true)}
-      />
-
-      <SuppliersModal
-        isOpen={isSuppliersOpen}
-        onClose={() => setIsSuppliersOpen(false)}
-        onChanged={() => fetchInventory(true)}
       />
     </div>
   );

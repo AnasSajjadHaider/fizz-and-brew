@@ -38,11 +38,21 @@ interface OrderRecord {
   amountPaidDigital?: string | number | null;
   cashTendered?: string | number | null;
   changeDue?: string | number | null;
+  kotPrintedAt?: string | null;
+  paidAt?: string | null;
   createdAt: string;
   customer?: { loyaltyPoints: number } | null;
   loyaltyTarget?: number | null;
   cashier?: { name: string } | null;
   createdByUser?: { name: string } | null;
+  auditLogs?: Array<{
+    id: string;
+    action: string;
+    reason?: string | null;
+    timestamp: string;
+    performedBy?: { name: string } | null;
+    adminAuthorizedBy?: { name: string } | null;
+  }>;
   items: OrderItemRecord[];
 }
 
@@ -533,6 +543,11 @@ export const OrdersTab: React.FC = () => {
                                             + {item.modifiers.map((m) => m.modifier.name).join(', ')}
                                           </div>
                                         )}
+                                        {item.notes && (
+                                          <div className="text-[11px] italic text-cafe-mocha pl-4">
+                                            Note: {item.notes}
+                                          </div>
+                                        )}
                                       </div>
                                       <div className="font-mono tabular-nums font-bold text-cafe-black">
                                         Rs. {Number(item.subtotal).toLocaleString()}
@@ -540,9 +555,30 @@ export const OrdersTab: React.FC = () => {
                                     </div>
                                   ))}
                                 </div>
+
+                                {order.auditLogs && order.auditLogs.length > 0 && (
+                                  <div className="mt-2.5 p-2.5 rounded-xl border border-red-200 bg-red-50/70 space-y-1 text-[11px]">
+                                    <div className="text-[10px] font-extrabold uppercase tracking-widest text-red-800">
+                                      Audit Log
+                                    </div>
+                                    {order.auditLogs.map((log) => (
+                                      <div key={log.id} className="text-red-900 flex flex-wrap items-center justify-between gap-2">
+                                        <span>
+                                          <strong className="font-bold">{log.action.replace('_', ' ')}</strong>
+                                          {log.reason ? `: ${log.reason}` : ''}
+                                          {log.performedBy?.name ? ` · By ${log.performedBy.name}` : ''}
+                                          {log.adminAuthorizedBy?.name ? ` · Approved by ${log.adminAuthorizedBy.name}` : ''}
+                                        </span>
+                                        <span className="font-mono text-[10px] text-red-700 tabular-nums">
+                                          {formatTime(log.timestamp)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
 
-                              <div className="sm:w-52 space-y-1.5 text-[11px] bg-cafe-surface p-3 rounded-xl border border-cafe-border shrink-0">
+                              <div className="sm:w-60 space-y-1.5 text-[11px] bg-cafe-surface p-3 rounded-xl border border-cafe-border shrink-0">
                                 <div className="flex justify-between">
                                   <span className="text-cafe-grey">Type</span>
                                   <span className="font-bold text-cafe-black">
@@ -554,10 +590,78 @@ export const OrdersTab: React.FC = () => {
                                   <span className="text-cafe-grey">Cashier</span>
                                   <span className="font-bold text-cafe-black">{order.cashier?.name || order.createdByUser?.name || '-'}</span>
                                 </div>
+                                {order.kotPrintedAt && (
+                                  <div className="flex justify-between">
+                                    <span className="text-cafe-grey">KOT</span>
+                                    <span className="font-mono tabular-nums text-cafe-black">{formatTime(order.kotPrintedAt)}</span>
+                                  </div>
+                                )}
+                                {order.paidAt && (
+                                  <div className="flex justify-between">
+                                    <span className="text-cafe-grey">Paid</span>
+                                    <span className="font-mono tabular-nums text-cafe-black">{formatTime(order.paidAt)}</span>
+                                  </div>
+                                )}
+                                <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-1">
+                                  <div className="flex justify-between">
+                                    <span className="text-cafe-grey">Subtotal</span>
+                                    <span className="font-mono tabular-nums font-semibold text-cafe-black">
+                                      Rs. {Number(order.subtotal).toLocaleString()}
+                                    </span>
+                                  </div>
+                                  {Number(order.discountAmount || 0) > 0 && (
+                                    <div className="flex justify-between text-emerald-700">
+                                      <span>Discount</span>
+                                      <span className="font-mono tabular-nums font-semibold">
+                                        -Rs. {Number(order.discountAmount).toLocaleString()}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {Number(order.taxAmount || 0) > 0 && (
+                                    <div className="flex justify-between">
+                                      <span className="text-cafe-grey">
+                                        Tax{Number(order.taxRate || 0) > 0 ? ` (${Number(order.taxRate)}%)` : ''}
+                                      </span>
+                                      <span className="font-mono tabular-nums font-semibold text-cafe-black">
+                                        Rs. {Number(order.taxAmount).toLocaleString()}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
                                 <div className="flex justify-between border-t border-cafe-border pt-1.5 mt-1.5">
-                                  <span className="text-cafe-grey">Total</span>
+                                  <span className="text-cafe-grey font-bold">Total</span>
                                   <span className="font-mono tabular-nums font-extrabold text-cafe-black">Rs. {Number(order.grandTotal).toLocaleString()}</span>
                                 </div>
+                                {(Number(order.amountPaidCash || 0) > 0 ||
+                                  Number(order.amountPaidCard || 0) > 0 ||
+                                  Number(order.amountPaidDigital || 0) > 0) && (
+                                  <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-0.5 text-[10px] text-cafe-grey">
+                                    {Number(order.amountPaidCash || 0) > 0 && (
+                                      <div className="flex justify-between">
+                                        <span>Cash</span>
+                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCash).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                    {Number(order.amountPaidCard || 0) > 0 && (
+                                      <div className="flex justify-between">
+                                        <span>Card</span>
+                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCard).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                    {Number(order.amountPaidDigital || 0) > 0 && (
+                                      <div className="flex justify-between">
+                                        <span>Digital</span>
+                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidDigital).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                    {Number(order.changeDue || 0) > 0 && (
+                                      <div className="flex justify-between text-cafe-black font-semibold">
+                                        <span>Change</span>
+                                        <span className="font-mono tabular-nums">Rs. {Number(order.changeDue).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </td>

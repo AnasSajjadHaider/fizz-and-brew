@@ -122,6 +122,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [taxEnabled, setTaxEnabled] = useState(true);
+  const [taxLabel, setTaxLabel] = useState('SRB Tax');
   const [cashRate, setCashRate] = useState('15');
   const [cardRate, setCardRate] = useState('8');
   const [taxSaving, setTaxSaving] = useState(false);
@@ -138,6 +139,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
       setData(summary);
       if (taxRes?.config) {
         setTaxEnabled(taxRes.config.isEnabled);
+        setTaxLabel(taxRes.config.taxLabel || 'SRB Tax');
         setCashRate(String(taxRes.config.cashRate));
         setCardRate(String(taxRes.config.cardRate));
       }
@@ -155,6 +157,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
       setTaxSaving(true);
       await adminApi.updateTaxConfig({
         isEnabled: taxEnabled,
+        taxLabel: taxLabel.trim() || 'SRB Tax',
         cashRate: Math.max(0, Math.min(50, Number(cashRate) || 0)),
         cardRate: Math.max(0, Math.min(50, Number(cardRate) || 0)),
       });
@@ -201,15 +204,22 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
         className="px-4 py-2.5 rounded-2xl border border-cafe-border bg-cafe-surface flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs"
       >
         <div className="flex items-center gap-2.5">
-          <span className="font-black text-cafe-black tracking-tight">SRB Tax</span>
+          <input
+            type="text"
+            value={taxLabel}
+            onChange={(e) => setTaxLabel(e.target.value)}
+            maxLength={32}
+            aria-label="Tax Label"
+            placeholder="SRB Tax"
+            className="w-28 h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/70 font-black text-cafe-black tracking-tight focus:border-cafe-black focus:outline-hidden"
+          />
           <button
             type="button"
             onClick={() => setTaxEnabled((v) => !v)}
-            className={`h-6 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-              taxEnabled
+            className={`h-6 px-2.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${taxEnabled
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'bg-cafe-bg border border-cafe-border text-cafe-grey'
-            }`}
+              }`}
           >
             {taxEnabled ? 'On' : 'Off'}
           </button>
@@ -266,6 +276,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
             <span>·</span>
             <span>Card {data ? data.totalCard.toLocaleString() : 0}</span>
             <span>·</span>
+            <span>Digital {data?.totalDigital ? data.totalDigital.toLocaleString() : 0}</span>
+            <span>·</span>
             <span className="font-bold text-cafe-black">
               Tax {data?.todayTaxCollected ? data.todayTaxCollected.toLocaleString() : 0}
             </span>
@@ -287,11 +299,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
         {/* Card 3: Low Stock Alerts */}
         <div
           onClick={() => onSelectTab('inventory')}
-          className={`p-4 rounded-2xl border cursor-pointer transition-all shadow-xs space-y-2 ${
-            data && data.lowStockCount > 0
+          className={`p-4 rounded-2xl border cursor-pointer transition-all shadow-xs space-y-2 ${data && data.lowStockCount > 0
               ? 'border-amber-400 bg-amber-50/70 hover:bg-amber-50'
               : 'border-cafe-border bg-cafe-surface hover:border-cafe-black/50'
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between text-cafe-grey">
             <span className="text-[10px] font-bold uppercase tracking-widest">Stock Alerts</span>
