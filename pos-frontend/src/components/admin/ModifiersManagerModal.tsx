@@ -83,7 +83,7 @@ export const ModifiersManagerModal: React.FC<ModifiersManagerModalProps> = ({
     try {
       const [mgRes, ingRes] = await Promise.all([
         authFetch<{ modifierGroups: ModifierGroup[] }>('/menu/modifier-groups'),
-        api.getInventoryStatus(),
+        api.getInventory(),
       ]);
       setGroups(mgRes.modifierGroups || []);
       setIngredients(ingRes.ingredients || []);
