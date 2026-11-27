@@ -11,6 +11,7 @@ import { CashMovementModal } from '../components/CashMovementModal';
 import { AdminPasswordModal } from '../components/AdminPasswordModal';
 import { ThermalSlipModal } from '../components/ThermalSlipModal';
 import { CartItem } from '../components/CartSidebar';
+import { Footer } from '../components/Footer';
 import { formatReceiptText, formatKotText } from '../services/receiptFormatter';
 import type { PaperWidth } from '../services/printService';
 import { api } from '../services/api';
@@ -33,6 +34,7 @@ export interface Product {
   isKitchenItem: boolean;
   isAvailable: boolean;
   variants: ProductVariant[];
+  modifierGroups?: any[];
 }
 
 export interface Category {
@@ -475,14 +477,54 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             variantName: variant.name,
             quantity: 1,
             unitPrice: Number(variant.price),
+            basePrice: Number(variant.price),
             subtotal: Number(variant.price),
             modifiers: [],
+            modifierGroups: (product.modifierGroups || [])
+              .map((pmg: any) => pmg.modifierGroup)
+              .filter(Boolean)
+              .map((mg: any) => ({
+                id: mg.id,
+                name: mg.name,
+                modifiers: (mg.modifiers || []).map((m: any) => ({
+                  id: m.id,
+                  name: m.name,
+                  extraPrice: Number(m.extraPrice),
+                })),
+              })),
             imageUrl: product.imageUrl,
           },
         ];
       }
     });
   }, []);
+
+  const handleToggleCartModifier = useCallback(
+    (index: number, modifier: { id: string; name: string; extraPrice: number }) => {
+      setCartItems((prev) => {
+        const copy = [...prev];
+        const item = copy[index];
+        if (!item) return prev;
+        const exists = item.modifiers.some((m) => m.id === modifier.id);
+        const nextModifiers = exists
+          ? item.modifiers.filter((m) => m.id !== modifier.id)
+          : [...item.modifiers, modifier];
+        const prevModifiersTotal = item.modifiers.reduce((s, m) => s + Number(m.extraPrice), 0);
+        const base = item.basePrice ?? item.unitPrice - prevModifiersTotal;
+        const nextModifiersTotal = nextModifiers.reduce((s, m) => s + Number(m.extraPrice), 0);
+        const nextUnitPrice = base + nextModifiersTotal;
+        copy[index] = {
+          ...item,
+          basePrice: base,
+          modifiers: nextModifiers,
+          unitPrice: nextUnitPrice,
+          subtotal: item.quantity * nextUnitPrice,
+        };
+        return copy;
+      });
+    },
+    []
+  );
 
   const handleUpdateQuantity = (index: number, delta: number) => {
     setCartItems((prev) => {
@@ -522,9 +564,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         setActiveShift(res.activeShift);
         try {
           sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(res.activeShift));
-        } catch {}
+        } catch { }
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   const applyOptimisticPaidToShift = (
@@ -548,7 +590,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       };
       try {
         sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -623,12 +665,12 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       const patchOrder = (o: any) =>
         o.id === targetEditOrder.id
           ? {
-              ...o,
-              isReady: false,
-              subtotal: Number(o.subtotal || 0) + currentSubtotal,
-              grandTotal: Number(o.grandTotal || 0) + currentSubtotal,
-              items: [...(o.items || []), ...optimisticAddedItems],
-            }
+            ...o,
+            isReady: false,
+            subtotal: Number(o.subtotal || 0) + currentSubtotal,
+            grandTotal: Number(o.grandTotal || 0) + currentSubtotal,
+            items: [...(o.items || []), ...optimisticAddedItems],
+          }
           : o;
       setPunchedOrders((prev) => prev.map(patchOrder));
       setShiftOrders((prev) => prev.map(patchOrder));
@@ -644,13 +686,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       const res = targetEditOrder
         ? await api.addOrderItems(targetEditOrder.id, itemsPayload)
         : await api.createOrder({
-            orderType: currentOrderType,
-            tableNumber: currentTableNumber,
-            customerName: currentCustomerName,
-            customerPhone: currentCustomerPhone,
-            ...discountPayload,
-            items: itemsPayload,
-          });
+          orderType: currentOrderType,
+          tableNumber: currentTableNumber,
+          customerName: currentCustomerName,
+          customerPhone: currentCustomerPhone,
+          ...discountPayload,
+          items: itemsPayload,
+        });
 
       const finalKotData = {
         ...optimisticKotData,
@@ -1074,7 +1116,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   }, []);
 
   return (
-    <div className="h-screen w-screen bg-cafe-bg p-4 flex flex-col gap-3.5 overflow-hidden font-sans select-none relative">
+    <div className="h-[100dvh] w-full bg-cafe-bg p-3 sm:p-4 pb-0 sm:pb-0 flex flex-col gap-3 overflow-hidden font-sans select-none relative">
       {/* 1. FULL-WIDTH TOP HEADER BAR */}
       <header className="h-14 flex items-center justify-between shrink-0 px-1 relative z-10">
         {/* Brand Identity & Live Date */}
@@ -1332,6 +1374,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             items={cartItems}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveItem}
+            onToggleModifier={handleToggleCartModifier}
             subtotal={subtotal}
             discount={discount}
             taxRate={cartTaxRate}
@@ -1383,6 +1426,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               items={cartItems}
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
+            onToggleModifier={handleToggleCartModifier}
               subtotal={subtotal}
               discount={discount}
               grandTotal={grandTotal}
@@ -1495,7 +1539,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setActiveShift(nextShift);
           try {
             sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(nextShift));
-          } catch {}
+          } catch { }
           setIsShiftOpen(false);
           refreshPosOrders();
         }}
@@ -1505,7 +1549,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setShiftOrders([]);
           try {
             sessionStorage.removeItem('fb_cache_active_shift');
-          } catch {}
+          } catch { }
           return res.summary;
         }}
       />
@@ -1520,7 +1564,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setActiveShift(nextShift);
           try {
             sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(nextShift));
-          } catch {}
+          } catch { }
         }}
       />
 
@@ -1613,6 +1657,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         receiptData={slipModal.receiptData}
         onClose={() => setSlipModal({ isOpen: false, type: 'RECEIPT' })}
       />
+
+      <Footer className="-mx-3 sm:-mx-4 w-[calc(100%+1.5rem)] sm:w-[calc(100%+2rem)]" />
     </div>
   );
 };

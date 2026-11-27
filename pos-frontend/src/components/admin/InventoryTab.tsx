@@ -103,8 +103,8 @@ export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenV
   return (
     <div className="space-y-4">
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="relative w-full lg:flex-1 lg:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -221,8 +221,101 @@ export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenV
         </div>
       )}
 
-      {/* Inventory Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      {/* Inventory: Mobile Vertical Cards (< md) + Desktop Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {filtered.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey font-medium">
+            {loading ? 'Loading...' : 'No items.'}
+          </div>
+        ) : (
+          filtered.map((ing) => (
+            <div
+              key={ing.id}
+              className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2 min-w-0">
+                  <Layers size={15} className="text-cafe-grey shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-cafe-black leading-tight truncate">{ing.name}</div>
+                    <div className="text-[11px] font-semibold text-cafe-grey truncate">
+                      {ing.type === 'PACKAGING'
+                        ? 'Packaging'
+                        : ing.type === 'READY_GOOD'
+                        ? 'Ready'
+                        : 'Raw'}
+                      {ing.supplierName ? ` · ${ing.supplierName}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  {ing.isNegative ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-900 border border-red-300">
+                      Negative
+                    </span>
+                  ) : ing.isLowStock ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                      Low
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-green-100 text-green-900">
+                      OK
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs bg-cafe-bg/40 p-2.5 rounded-xl border border-cafe-border/60">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">Balance</span>
+                  <span className={`font-mono tabular-nums font-extrabold text-sm ${ing.isNegative ? 'text-red-600' : 'text-cafe-black'}`}>
+                    {formatStockWithUnit(ing.currentStock, ing.unit)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">Value</span>
+                  <span className="font-mono tabular-nums font-bold text-sm text-cafe-black">
+                    Rs. {(Math.round(Math.max(0, ing.currentStock) * Number(ing.costPerUnit || 0) * 100) / 100).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">Unit Cost</span>
+                  <div className="font-mono tabular-nums text-cafe-black">
+                    Rs. {Number(ing.costPerUnit || 0).toLocaleString()} / {ing.unit}
+                  </div>
+                  {(ing.unit === 'g' || ing.unit === 'ml') && (
+                    <div className="text-[10px] text-cafe-grey font-mono tabular-nums">
+                      (Rs. {(Math.round(Number(ing.costPerUnit || 0) * 1000 * 100) / 100).toLocaleString()} /{' '}
+                      {ing.unit === 'g' ? 'kg' : 'L'})
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block">Min</span>
+                  <span className="font-mono tabular-nums text-cafe-grey font-semibold">
+                    {formatStockWithUnit(ing.lowStockThreshold, ing.unit)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="font-mono text-[11px] text-cafe-grey truncate">{ing.sku}</span>
+                <button
+                  onClick={() => handleOpenAdjust(ing)}
+                  title="Adjust"
+                  aria-label="Adjust Stock"
+                  className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0"
+                >
+                  <SlidersHorizontal size={13} />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Inventory Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

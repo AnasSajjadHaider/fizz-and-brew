@@ -12,6 +12,12 @@ export interface CartItem {
   modifiers: { id: string; name: string; extraPrice: number }[];
   notes?: string;
   imageUrl?: string | null;
+  basePrice?: number;
+  modifierGroups?: {
+    id: string;
+    name: string;
+    modifiers: { id: string; name: string; extraPrice: number }[];
+  }[];
 }
 
 interface CartSidebarProps {

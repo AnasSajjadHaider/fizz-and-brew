@@ -242,6 +242,7 @@ export class EscPosGenerator {
     out += 'THE SPOT FOR CHILL\n';
     out += 'Shop 1, SB 9, Block 2\n';
     out += 'Gulshan-e-Iqbal, Karachi\n';
+    out += '+92 311 0044032\n';
     out += this.divider('=', width);
 
     out += this.ALIGN_LEFT;
@@ -405,6 +406,7 @@ export class EscPosGenerator {
     out += center('THE SPOT FOR CHILL');
     out += center('Shop 1, SB 9, Block 2');
     out += center('Gulshan-e-Iqbal, Karachi');
+    out += center('+92 311 0044032');
     out += this.divider('=', width);
 
     const tokenStr = `#${order.dailyTokenNumber}`;

@@ -94,7 +94,6 @@ export async function seed() {
     { name: 'Gelato & Ice Cream', sortOrder: 5 },
     { name: 'Shakes', sortOrder: 6 },
     { name: 'Falooda', sortOrder: 7 },
-    { name: 'Add-ons', sortOrder: 8 },
   ];
 
   for (const cat of categories) {
@@ -266,6 +265,227 @@ export async function seed() {
           },
         });
       }
+    }
+  }
+
+  // 4b. Ingredients for Coffee Add-ons & Ice Cream Toppings
+  const whippedCream = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-WHIP-CREAM' },
+    update: {},
+    create: {
+      name: 'Whipped Cream',
+      sku: 'RAW-WHIP-CREAM',
+      baseUnitId: ml.id,
+      currentStock: 5000,
+      lowStockThreshold: 500,
+      costPerBaseUnit: 1.2,
+    },
+  });
+
+  const flavoredSyrup = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-SYRUP' },
+    update: {},
+    create: {
+      name: 'Flavored Syrup',
+      sku: 'RAW-SYRUP',
+      baseUnitId: ml.id,
+      currentStock: 5000,
+      lowStockThreshold: 500,
+      costPerBaseUnit: 1.5,
+    },
+  });
+
+  const chocChips = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-CHOC-CHIPS' },
+    update: {},
+    create: {
+      name: 'Chocolate Chips',
+      sku: 'RAW-CHOC-CHIPS',
+      baseUnitId: g.id,
+      currentStock: 5000,
+      lowStockThreshold: 500,
+      costPerBaseUnit: 2.0,
+    },
+  });
+
+  const caramelDrizzle = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-CARAMEL' },
+    update: {},
+    create: {
+      name: 'Caramel Drizzle',
+      sku: 'RAW-CARAMEL',
+      baseUnitId: ml.id,
+      currentStock: 4000,
+      lowStockThreshold: 400,
+      costPerBaseUnit: 1.8,
+    },
+  });
+
+  const oreoCrumbs = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-OREO-CRUMB' },
+    update: {},
+    create: {
+      name: 'Oreo Crumbs',
+      sku: 'RAW-OREO-CRUMB',
+      baseUnitId: g.id,
+      currentStock: 4000,
+      lowStockThreshold: 400,
+      costPerBaseUnit: 2.2,
+    },
+  });
+
+  const sprinkles = await prisma.ingredient.upsert({
+    where: { sku: 'RAW-SPRINKLES' },
+    update: {},
+    create: {
+      name: 'Rainbow Sprinkles',
+      sku: 'RAW-SPRINKLES',
+      baseUnitId: g.id,
+      currentStock: 3000,
+      lowStockThreshold: 300,
+      costPerBaseUnit: 1.4,
+    },
+  });
+
+  // 4c. Remove standalone Add-ons category from menu if it exists
+  const oldAddonsCat = await prisma.category.findFirst({ where: { name: 'Add-ons' } });
+  if (oldAddonsCat) {
+    await prisma.product.updateMany({
+      where: { categoryId: oldAddonsCat.id },
+      data: { isActive: false },
+    });
+    await prisma.category.update({
+      where: { id: oldAddonsCat.id },
+      data: { isActive: false },
+    });
+  }
+
+  // 4d. ModifierGroups: Coffee Add-ons & Ice Cream Extra Toppings
+  let coffeeAddonsGroup = await prisma.modifierGroup.findFirst({
+    where: { name: 'Coffee Add-ons' },
+    include: { modifiers: true },
+  });
+  if (!coffeeAddonsGroup) {
+    coffeeAddonsGroup = await prisma.modifierGroup.create({
+      data: {
+        name: 'Coffee Add-ons',
+        isRequired: false,
+        minSelection: 0,
+        maxSelection: 5,
+        modifiers: {
+          create: [
+            {
+              name: 'Extra Espresso Shot',
+              extraPrice: 120,
+              ingredientId: coffeeBeans.id,
+              ingredientQuantity: 9,
+            },
+            {
+              name: 'Whipped Cream',
+              extraPrice: 80,
+              ingredientId: whippedCream.id,
+              ingredientQuantity: 30,
+            },
+            {
+              name: 'Flavored Syrup',
+              extraPrice: 90,
+              ingredientId: flavoredSyrup.id,
+              ingredientQuantity: 20,
+            },
+          ],
+        },
+      },
+      include: { modifiers: true },
+    });
+  }
+
+  let iceCreamToppingsGroup = await prisma.modifierGroup.findFirst({
+    where: { name: 'Extra Toppings' },
+    include: { modifiers: true },
+  });
+  if (!iceCreamToppingsGroup) {
+    iceCreamToppingsGroup = await prisma.modifierGroup.create({
+      data: {
+        name: 'Extra Toppings',
+        isRequired: false,
+        minSelection: 0,
+        maxSelection: 5,
+        modifiers: {
+          create: [
+            {
+              name: 'Chocolate Chips',
+              extraPrice: 70,
+              ingredientId: chocChips.id,
+              ingredientQuantity: 20,
+            },
+            {
+              name: 'Caramel Drizzle',
+              extraPrice: 60,
+              ingredientId: caramelDrizzle.id,
+              ingredientQuantity: 20,
+            },
+            {
+              name: 'Oreo Crumbs',
+              extraPrice: 80,
+              ingredientId: oreoCrumbs.id,
+              ingredientQuantity: 20,
+            },
+            {
+              name: 'Rainbow Sprinkles',
+              extraPrice: 50,
+              ingredientId: sprinkles.id,
+              ingredientQuantity: 15,
+            },
+          ],
+        },
+      },
+      include: { modifiers: true },
+    });
+  }
+
+  // Link Coffee Add-ons to Hot Coffee, Iced Coffee, Frappes
+  const coffeeCategories = await prisma.category.findMany({
+    where: { name: { in: ['Hot Coffee', 'Iced Coffee', 'Frappes'] }, isActive: true },
+    include: { products: { select: { id: true } } },
+  });
+  for (const cat of coffeeCategories) {
+    for (const prod of cat.products) {
+      await prisma.productModifierGroup.upsert({
+        where: {
+          productId_modifierGroupId: {
+            productId: prod.id,
+            modifierGroupId: coffeeAddonsGroup.id,
+          },
+        },
+        update: {},
+        create: {
+          productId: prod.id,
+          modifierGroupId: coffeeAddonsGroup.id,
+        },
+      });
+    }
+  }
+
+  // Link Extra Toppings to Gelato & Ice Cream
+  const iceCreamCategories = await prisma.category.findMany({
+    where: { name: { in: ['Gelato & Ice Cream'] }, isActive: true },
+    include: { products: { select: { id: true } } },
+  });
+  for (const cat of iceCreamCategories) {
+    for (const prod of cat.products) {
+      await prisma.productModifierGroup.upsert({
+        where: {
+          productId_modifierGroupId: {
+            productId: prod.id,
+            modifierGroupId: iceCreamToppingsGroup.id,
+          },
+        },
+        update: {},
+        create: {
+          productId: prod.id,
+          modifierGroupId: iceCreamToppingsGroup.id,
+        },
+      });
     }
   }
 

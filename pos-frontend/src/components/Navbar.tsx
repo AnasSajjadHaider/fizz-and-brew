@@ -59,9 +59,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isOpen = shiftStatus === 'OPEN';
 
   return (
-    <header className="h-14 border-b border-cafe-border/80 bg-cafe-surface/90 backdrop-blur-md px-4 flex items-center justify-between shrink-0 select-none">
+    <header className="h-14 border-b border-cafe-border/80 bg-cafe-surface/90 backdrop-blur-md px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 select-none overflow-hidden">
       {/* Left: Mobile Admin Hamburger + Brand + Live Clock */}
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         {currentView === 'ADMIN' && onToggleAdminSidebar && (
           <button
             type="button"
@@ -77,8 +77,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           alt="Fizz & Brew Logo"
           className="w-8 h-8 rounded-xl object-contain bg-white border border-cafe-border shadow-2xs shrink-0"
         />
-        <div>
-          <span className="font-black text-base tracking-tight block leading-tight text-cafe-black">Fizz & Brew</span>
+        <div className="min-w-0">
+          <span className="font-black text-sm sm:text-base tracking-tight block leading-tight text-cafe-black truncate">Fizz & Brew</span>
           <span className="text-[9px] text-cafe-grey font-bold uppercase tracking-widest hidden sm:block">
             The Spot For Chill
           </span>
@@ -116,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       {/* Right Controls & Shift Live Telemetry */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {lowStockCount > 0 && (
           <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-amber-400 bg-amber-50 text-amber-900 text-xs font-bold tabular-nums">
             <AlertCircle size={13} className="text-amber-600" />
@@ -129,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onToggleView}
             title="F10"
-            className="h-9 px-3 rounded-xl border border-cafe-black bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-xs font-bold flex items-center transition-colors cursor-pointer whitespace-nowrap"
+            className="h-9 px-2.5 sm:px-3 rounded-xl border border-cafe-black bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-xs font-bold flex items-center transition-colors cursor-pointer whitespace-nowrap"
           >
             {currentView === 'ADMIN' ? 'POS' : 'Admin'}
           </button>
@@ -150,30 +150,30 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenShiftModal}
             title="F2"
-            className="h-9 px-3 rounded-xl border border-cafe-black/80 bg-cafe-surface hover:bg-cafe-bg/70 text-xs flex items-center gap-2 transition-all cursor-pointer"
+            className="h-9 px-2 sm:px-3 rounded-xl border border-cafe-black/80 bg-cafe-surface hover:bg-cafe-bg/70 text-xs flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer max-w-[165px] sm:max-w-none"
           >
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0"></span>
-            <div className="text-left leading-tight">
-              <div className="flex items-center gap-1.5">
+            <div className="text-left leading-tight min-w-0">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 {currentView === 'ADMIN' ? (
-                  <span className="font-extrabold text-cafe-black">
+                  <span className="font-extrabold text-cafe-black truncate max-w-[70px] sm:max-w-none">
                     {cashierName}
                   </span>
                 ) : (
-                  <span className="font-extrabold text-cafe-black">{cashierName}</span>
+                  <span className="font-extrabold text-cafe-black truncate max-w-[70px] sm:max-w-none">{cashierName}</span>
                 )}
                 <span
-                  className={`font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.2 rounded-md border ${timerDetails.isStale
-                      ? 'text-red-700 bg-red-50 border-red-200'
-                      : timerDetails.isExtended
-                        ? 'text-amber-800 bg-amber-50 border-amber-200'
-                        : 'text-green-700 bg-green-50 border-green-200'
+                  className={`font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.2 rounded-md border shrink-0 ${timerDetails.isStale
+                    ? 'text-red-700 bg-red-50 border-red-200'
+                    : timerDetails.isExtended
+                      ? 'text-amber-800 bg-amber-50 border-amber-200'
+                      : 'text-green-700 bg-green-50 border-green-200'
                     }`}
                 >
                   {elapsedShiftTime}
                 </span>
               </div>
-              <div className="text-[10px] text-cafe-grey font-mono tabular-nums flex items-center gap-1.5">
+              <div className="text-[10px] text-cafe-grey font-mono tabular-nums flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>Rs. {shiftTotalSales.toLocaleString()}</span>
                 <span>·</span>
                 <span>{shiftOrdersCount}</span>
@@ -184,7 +184,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenShiftModal}
             title="F2"
-            className="h-9 px-3 rounded-xl border border-red-300 bg-red-50 hover:bg-red-100 text-red-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="h-9 px-2 sm:px-3 rounded-xl border border-red-300 bg-red-50 hover:bg-red-100 text-red-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
           >
             <span className="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
             <span>Closed (F2)</span>

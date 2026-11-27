@@ -6,7 +6,7 @@ interface CacheEntry<T> {
 class MemoryTtlCache<T> {
   private entry: CacheEntry<T> | null = null;
 
-  constructor(private readonly ttlMs: number) {}
+  constructor(private readonly ttlMs: number) { }
 
   get(): T | null {
     if (this.entry && this.entry.expiresAt > Date.now()) {
@@ -26,7 +26,8 @@ class MemoryTtlCache<T> {
   }
 }
 
-const analyticsSummaryCache = new MemoryTtlCache<any>(60_000);
+const analyticsSummaryCache = new Map<string, { data: any; expiresAt: number }>();
+const ANALYTICS_TTL_MS = 60_000;
 export const menuCache = new MemoryTtlCache<any[]>(30_000);
 export const tablesCache = new MemoryTtlCache<any[]>(60_000);
 export const promotionsAllCache = new MemoryTtlCache<any[]>(30_000);
@@ -39,14 +40,22 @@ export function invalidatePromotionsCache(): void {
   promotionsActiveCache.invalidate();
 }
 
-export function getCachedAnalytics() {
-  return analyticsSummaryCache.get();
+export function getCachedAnalytics(period = 'today') {
+  const entry = analyticsSummaryCache.get(period);
+  if (entry && entry.expiresAt > Date.now()) {
+    return entry.data;
+  }
+  analyticsSummaryCache.delete(period);
+  return null;
 }
 
-export function setCachedAnalytics(data: any) {
-  analyticsSummaryCache.set(data);
+export function setCachedAnalytics(data: any, period = 'today') {
+  analyticsSummaryCache.set(period, {
+    data,
+    expiresAt: Date.now() + ANALYTICS_TTL_MS,
+  });
 }
 
 export function invalidateAnalyticsCache() {
-  analyticsSummaryCache.invalidate();
+  analyticsSummaryCache.clear();
 }

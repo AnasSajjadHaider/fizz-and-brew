@@ -112,5 +112,44 @@ describe('Admin Management API Integration Tests', () => {
     expect(adjustRes.status).toBe(200);
     expect(adjustRes.body.success).toBe(true);
   });
+
+  it('supports period filters, netSales/tax split, vendor snapshot, and top 5 items in analytics summary', async () => {
+    const periods = ['today', 'week', 'month', 'year', 'all'] as const;
+    const results: Record<string, any> = {};
+
+    for (const period of periods) {
+      const res = await request(app)
+        .get(`/api/admin/analytics/summary?period=${period}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.period).toBe(period);
+      expect(typeof res.body.netSales).toBe('number');
+      expect(typeof res.body.taxCollected).toBe('number');
+      expect(typeof res.body.vendorPayable).toBe('number');
+      expect(typeof res.body.payableVendorsCount).toBe('number');
+      expect(typeof res.body.vendorPaid).toBe('number');
+      expect(Array.isArray(res.body.topItems)).toBe(true);
+      expect(res.body.topItems.length).toBeLessThanOrEqual(5);
+      expect(Array.isArray(res.body.salesTrend)).toBe(true);
+      if (period === 'today') expect(res.body.salesTrend.length).toBe(24);
+      if (period === 'week') expect(res.body.salesTrend.length).toBeGreaterThanOrEqual(12);
+      if (period === 'month') expect(res.body.salesTrend.length).toBeGreaterThanOrEqual(12);
+      if (period === 'year') expect(res.body.salesTrend.length).toBeGreaterThanOrEqual(3);
+      if (period === 'all') expect(res.body.salesTrend.length).toBeGreaterThanOrEqual(14);
+      // Accounting invariant: netSales + taxCollected == totalRevenue (within 0.02 rounding tolerance)
+      expect(Math.abs(res.body.netSales + res.body.taxCollected - res.body.totalRevenue)).toBeLessThanOrEqual(0.02);
+      results[period] = res.body;
+    }
+
+    // All-time revenue and orders should be >= today's
+    expect(results.all.totalRevenue).toBeGreaterThanOrEqual(results.today.totalRevenue);
+    expect(results.all.ordersCount).toBeGreaterThanOrEqual(results.today.ordersCount);
+
+    // Invalid period returns 400
+    const badRes = await request(app)
+      .get('/api/admin/analytics/summary?period=invalid_range')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(badRes.status).toBe(400);
+  });
 });
 

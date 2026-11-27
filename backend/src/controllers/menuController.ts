@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '../db/prisma.js';
@@ -493,6 +494,211 @@ export async function deleteProduct(req: Request, res: Response) {
   } catch (err: any) {
     console.error('Error in deleteProduct:', err);
     return res.status(500).json({ error: 'Failed to delete product', details: err.message });
+  }
+}
+
+// --- MODIFIER GROUPS & MODIFIERS (ADD-ONS & TOPPINGS) ---
+
+const modifierGroupSchema = z.object({
+  name: z.string().min(1).max(80),
+  isRequired: z.boolean().optional().default(false),
+  minSelection: z.number().int().min(0).optional().default(0),
+  maxSelection: z.number().int().min(1).optional().default(5),
+});
+
+const modifierSchema = z.object({
+  name: z.string().min(1).max(80),
+  extraPrice: z.number().min(0),
+  ingredientId: z.string().uuid().nullable().optional(),
+  ingredientQuantity: z.number().positive().nullable().optional(),
+});
+
+export async function getModifierGroups(_req: Request, res: Response) {
+  try {
+    const groups = await prisma.modifierGroup.findMany({
+      include: {
+        modifiers: {
+          include: {
+            ingredient: {
+              select: {
+                id: true,
+                name: true,
+                baseUnit: { select: { symbol: true } },
+              },
+            },
+          },
+          orderBy: { name: 'asc' },
+        },
+        products: {
+          select: {
+            product: { select: { id: true, categoryId: true } },
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    const formatted = groups.map((g) => {
+      const categoryIds = Array.from(new Set(g.products.map((p) => p.product.categoryId)));
+      return {
+        id: g.id,
+        name: g.name,
+        isRequired: g.isRequired,
+        minSelection: g.minSelection,
+        maxSelection: g.maxSelection,
+        categoryIds,
+        modifiers: g.modifiers.map((m) => ({
+          id: m.id,
+          modifierGroupId: m.modifierGroupId,
+          name: m.name,
+          extraPrice: Number(m.extraPrice),
+          ingredientId: m.ingredientId,
+          ingredientQuantity: m.ingredientQuantity ? Number(m.ingredientQuantity) : null,
+          ingredient: m.ingredient
+            ? {
+                id: m.ingredient.id,
+                name: m.ingredient.name,
+                unitSymbol: m.ingredient.baseUnit.symbol,
+              }
+            : null,
+        })),
+      };
+    });
+
+    return res.json({ modifierGroups: formatted });
+  } catch (err: any) {
+    console.error('Error in getModifierGroups:', err);
+    return res.status(500).json({ error: 'Failed to fetch modifier groups' });
+  }
+}
+
+export async function createModifierGroup(req: Request, res: Response) {
+  try {
+    const parsed = modifierGroupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    }
+    const group = await prisma.modifierGroup.create({ data: parsed.data });
+    menuCache.invalidate();
+    return res.status(201).json({ modifierGroup: group });
+  } catch (err: any) {
+    console.error('Error in createModifierGroup:', err);
+    return res.status(500).json({ error: 'Failed to create modifier group' });
+  }
+}
+
+export async function updateModifierGroup(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const parsed = modifierGroupSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    }
+    const group = await prisma.modifierGroup.update({ where: { id }, data: parsed.data });
+    menuCache.invalidate();
+    return res.json({ modifierGroup: group });
+  } catch (err: any) {
+    console.error('Error in updateModifierGroup:', err);
+    return res.status(500).json({ error: 'Failed to update modifier group' });
+  }
+}
+
+export async function deleteModifierGroup(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    await prisma.modifierGroup.delete({ where: { id } });
+    menuCache.invalidate();
+    return res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error in deleteModifierGroup:', err);
+    return res.status(500).json({ error: 'Failed to delete modifier group' });
+  }
+}
+
+export async function createModifier(req: Request, res: Response) {
+  try {
+    const { id: modifierGroupId } = req.params;
+    const parsed = modifierSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    }
+    const modifier = await prisma.modifier.create({
+      data: {
+        modifierGroupId,
+        name: parsed.data.name,
+        extraPrice: parsed.data.extraPrice,
+        ingredientId: parsed.data.ingredientId ?? null,
+        ingredientQuantity: parsed.data.ingredientQuantity ?? null,
+      },
+    });
+    menuCache.invalidate();
+    return res.status(201).json({ modifier });
+  } catch (err: any) {
+    console.error('Error in createModifier:', err);
+    return res.status(500).json({ error: 'Failed to create modifier' });
+  }
+}
+
+export async function updateModifier(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    const parsed = modifierSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    }
+    const modifier = await prisma.modifier.update({
+      where: { id },
+      data: parsed.data,
+    });
+    menuCache.invalidate();
+    return res.json({ modifier });
+  } catch (err: any) {
+    console.error('Error in updateModifier:', err);
+    return res.status(500).json({ error: 'Failed to update modifier' });
+  }
+}
+
+export async function deleteModifier(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    await prisma.modifier.delete({ where: { id } });
+    menuCache.invalidate();
+    return res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error in deleteModifier:', err);
+    return res.status(500).json({ error: 'Failed to delete modifier' });
+  }
+}
+
+export async function assignModifierGroupToCategories(req: Request, res: Response) {
+  try {
+    const { id: modifierGroupId } = req.params;
+    const schema = z.object({ categoryIds: z.array(z.string().uuid()) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    }
+
+    const products = await prisma.product.findMany({
+      where: { categoryId: { in: parsed.data.categoryIds }, isActive: true },
+      select: { id: true },
+    });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.productModifierGroup.deleteMany({ where: { modifierGroupId } });
+      if (products.length > 0) {
+        await tx.productModifierGroup.createMany({
+          data: products.map((p) => ({ productId: p.id, modifierGroupId })),
+          skipDuplicates: true,
+        });
+      }
+    });
+
+    menuCache.invalidate();
+    return res.json({ success: true, assignedProductCount: products.length });
+  } catch (err: any) {
+    console.error('Error in assignModifierGroupToCategories:', err);
+    return res.status(500).json({ error: 'Failed to assign modifier group' });
   }
 }
 

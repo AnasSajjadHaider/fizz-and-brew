@@ -75,7 +75,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
     <div className="space-y-4">
       {/* Controls Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="relative flex-1 max-w-sm">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -90,7 +90,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
           <button
             onClick={() => fetchUsers()}
             disabled={loading}
-            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="flex-1 sm:flex-initial h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -98,7 +98,7 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="h-9 px-4 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="flex-1 sm:flex-initial h-9 px-4 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <UserPlus size={14} />
             <span>Add Staff</span>
@@ -112,8 +112,107 @@ export const StaffTab: React.FC<StaffTabProps> = ({ currentUserId }) => {
         </div>
       )}
 
-      {/* Staff Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      {/* Staff: Mobile Vertical Cards (< md) + Desktop Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredUsers.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey font-medium">
+            {loading ? 'Loading...' : 'No staff.'}
+          </div>
+        ) : (
+          filteredUsers.map((u) => {
+            const isCurrent = u.id === currentUserId;
+            return (
+              <div
+                key={u.id}
+                className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-cafe-black truncate">{u.name}</span>
+                      {isCurrent && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-cafe-bg border border-cafe-border text-cafe-mocha shrink-0">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono text-cafe-grey">@{u.username}</div>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                      u.role === 'SUPER_ADMIN'
+                        ? 'bg-purple-100 text-purple-900'
+                        : u.role === 'COUNTER'
+                        ? 'bg-blue-100 text-blue-900'
+                        : u.role === 'BARISTA'
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-zinc-100 text-zinc-900'
+                    }`}
+                  >
+                    <Shield size={11} />
+                    {u.role === 'SUPER_ADMIN'
+                      ? 'Super Admin'
+                      : u.role === 'COUNTER'
+                      ? 'Cashier'
+                      : u.role === 'BARISTA'
+                      ? 'Barista'
+                      : 'Waiter'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-cafe-border/60">
+                  <div className="flex items-center gap-3">
+                    {u.isActive ? (
+                      <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
+                        <CheckCircle2 size={13} />
+                        Active
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-red-600 font-semibold">
+                        <XCircle size={13} />
+                        Disabled
+                      </span>
+                    )}
+                    <span className="text-[11px] text-cafe-grey tabular-nums">
+                      {new Date(u.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => handleOpenEdit(u)}
+                      title="Edit"
+                      aria-label="Edit Staff"
+                      className="w-9 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <Edit2 size={14} />
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleStatus(u)}
+                      disabled={isCurrent}
+                      title={isCurrent ? 'Cannot deactivate self' : undefined}
+                      className={`h-9 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        isCurrent
+                          ? 'opacity-40 cursor-not-allowed border-cafe-border bg-cafe-bg'
+                          : u.isActive
+                          ? 'border-red-200 text-red-700 hover:bg-red-50'
+                          : 'border-green-200 text-green-700 hover:bg-green-50'
+                      }`}
+                    >
+                      {u.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Staff Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

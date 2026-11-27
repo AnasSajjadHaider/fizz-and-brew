@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import {
   UserRole,
   CreateIngredientSchema,
@@ -58,16 +60,16 @@ export async function getShiftHistory(req: Request, res: Response) {
   const orderGroups =
     shiftIds.length > 0
       ? await prisma.order.groupBy({
-          by: ['shiftId'],
-          where: { shiftId: { in: shiftIds }, status: 'PAID' },
-          _sum: {
-            grandTotal: true,
-            amountPaidCash: true,
-            amountPaidCard: true,
-            amountPaidDigital: true,
-          },
-          _count: { _all: true },
-        })
+        by: ['shiftId'],
+        where: { shiftId: { in: shiftIds }, status: 'PAID' },
+        _sum: {
+          grandTotal: true,
+          amountPaidCash: true,
+          amountPaidCard: true,
+          amountPaidDigital: true,
+        },
+        _count: { _all: true },
+      })
       : [];
 
   const orderAggMap = new Map(orderGroups.map((g) => [g.shiftId, g]));
@@ -117,26 +119,252 @@ export async function getShiftHistory(req: Request, res: Response) {
   return res.json({ shifts: formatted });
 }
 
+const AnalyticsPeriodSchema = z.enum(['today', 'week', 'month', 'year', 'all']).default('today');
+type AnalyticsPeriod = z.infer<typeof AnalyticsPeriodSchema>;
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function getPeriodStartDate(period: AnalyticsPeriod): Date | null {
+  const now = new Date();
+  if (period === 'all') return null;
+
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+
+  if (period === 'today') return start;
+
+  if (period === 'week') {
+    const day = start.getDay();
+    const diffToMonday = day === 0 ? 6 : day - 1;
+    start.setDate(start.getDate() - diffToMonday);
+    return start;
+  }
+
+  if (period === 'month') {
+    start.setDate(1);
+    return start;
+  }
+
+  // 'year'
+  start.setMonth(0, 1);
+  return start;
+}
+
+function getTrendGranularity(period: AnalyticsPeriod): 'hour' | 'week' | 'month' | 'year' | 'day' {
+  if (period === 'today') return 'hour';
+  if (period === 'week') return 'week';
+  if (period === 'month') return 'month';
+  if (period === 'year') return 'year';
+  return 'day';
+}
+
+function buildSalesTrendSeries(
+  period: AnalyticsPeriod,
+  rows: Array<{ bucketKey: string; revenue: string | number; ordersCount: number }>,
+  startDate: Date | null
+): Array<{ label: string; revenue: number; ordersCount: number }> {
+  const map = new Map<string, { revenue: number; ordersCount: number }>();
+
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const toDayKey = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const toMonthKey = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  const toHourKey = (d: Date) => `${toDayKey(d)}T${pad2(d.getHours())}`;
+
+  for (const r of rows) {
+    map.set(r.bucketKey, {
+      revenue: round2(Number(r.revenue || 0)),
+      ordersCount: Number(r.ordersCount || 0),
+    });
+  }
+
+  const now = new Date();
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const series: Array<{ label: string; revenue: number; ordersCount: number }> = [];
+
+  if (period === 'today' && startDate) {
+    for (let h = 0; h < 24; h++) {
+      const d = new Date(startDate);
+      d.setHours(h, 0, 0, 0);
+      const hit = map.get(toHourKey(d));
+      series.push({
+        label: `${pad2(h)}:00`,
+        revenue: hit?.revenue ?? 0,
+        ordersCount: hit?.ordersCount ?? 0,
+      });
+    }
+    return series;
+  }
+
+  if (period === 'week') {
+    // Show at least last 12 weeks (up to 52 weeks if older data exists)
+    const currentWeekStart = getPeriodStartDate('week')!;
+    const minDefaultStart = new Date(currentWeekStart);
+    minDefaultStart.setDate(minDefaultStart.getDate() - 11 * 7);
+
+    let firstWeekStart = minDefaultStart;
+    if (rows.length > 0) {
+      const [y, m, d] = rows[0].bucketKey.split('-').map(Number);
+      const earliest = new Date(y, m - 1, d);
+      if (earliest < firstWeekStart) {
+        const cap = new Date(currentWeekStart);
+        cap.setDate(cap.getDate() - 51 * 7);
+        firstWeekStart = earliest > cap ? earliest : cap;
+      }
+    }
+
+    const cursor = new Date(firstWeekStart);
+    while (cursor <= currentWeekStart) {
+      const key = toDayKey(cursor);
+      const hit = map.get(key);
+      series.push({
+        label: `${cursor.getDate()} ${monthNames[cursor.getMonth()]}`,
+        revenue: hit?.revenue ?? 0,
+        ordersCount: hit?.ordersCount ?? 0,
+      });
+      cursor.setDate(cursor.getDate() + 7);
+    }
+    return series;
+  }
+
+  if (period === 'month') {
+    // Show at least last 12 months (up to 36 months if older data exists)
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const minDefaultStart = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+
+    let firstMonthStart = minDefaultStart;
+    if (rows.length > 0) {
+      const [y, m] = rows[0].bucketKey.split('-').map(Number);
+      const earliest = new Date(y, m - 1, 1);
+      if (earliest < firstMonthStart) {
+        const cap = new Date(now.getFullYear(), now.getMonth() - 35, 1);
+        firstMonthStart = earliest > cap ? earliest : cap;
+      }
+    }
+
+    const cursor = new Date(firstMonthStart);
+    while (cursor <= currentMonthStart) {
+      const key = toMonthKey(cursor);
+      const hit = map.get(key);
+      series.push({
+        label: `${monthNames[cursor.getMonth()]} ${String(cursor.getFullYear()).slice(-2)}`,
+        revenue: hit?.revenue ?? 0,
+        ordersCount: hit?.ordersCount ?? 0,
+      });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+    return series;
+  }
+
+  if (period === 'year') {
+    const currentYear = now.getFullYear();
+    let startYear = currentYear - 2;
+    if (rows.length > 0) {
+      const earliestYear = Number(rows[0].bucketKey);
+      if (Number.isFinite(earliestYear) && earliestYear < startYear) {
+        startYear = earliestYear;
+      }
+    }
+    for (let yr = startYear; yr <= currentYear; yr++) {
+      const hit = map.get(String(yr));
+      series.push({
+        label: String(yr),
+        revenue: hit?.revenue ?? 0,
+        ordersCount: hit?.ordersCount ?? 0,
+      });
+    }
+    return series;
+  }
+
+  // 'all' — daily history (at least last 14 days, up to 90 days if older data exists)
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const minDefaultDay = new Date(todayStart);
+  minDefaultDay.setDate(minDefaultDay.getDate() - 13);
+
+  let firstDay = minDefaultDay;
+  if (rows.length > 0) {
+    const [y, m, d] = rows[0].bucketKey.split('-').map(Number);
+    const earliest = new Date(y, m - 1, d);
+    if (earliest < firstDay) {
+      const cap = new Date(todayStart);
+      cap.setDate(cap.getDate() - 89);
+      firstDay = earliest > cap ? earliest : cap;
+    }
+  }
+
+  const cursor = new Date(firstDay);
+  while (cursor <= todayStart) {
+    const key = toDayKey(cursor);
+    const hit = map.get(key);
+    series.push({
+      label: `${cursor.getDate()} ${monthNames[cursor.getMonth()]}`,
+      revenue: hit?.revenue ?? 0,
+      ordersCount: hit?.ordersCount ?? 0,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return series;
+}
+
 export async function getAnalyticsSummary(req: Request, res: Response) {
+  const parsed = AnalyticsPeriodSchema.safeParse(req.query.period);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid period. Expected today, week, month, year, or all.' });
+  }
+  const period = parsed.data;
+
   // Return instantly from memory if cached within TTL
-  const cached = getCachedAnalytics();
+  const cached = getCachedAnalytics(period);
   if (cached) {
     return res.json(cached);
   }
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const startDate = getPeriodStartDate(period);
+  const orderDateFilter = startDate ? { createdAt: { gte: startDate } } : {};
+  const paymentDateFilter = startDate ? { paymentDate: { gte: startDate } } : {};
+  const topItemsDateClause = startDate
+    ? Prisma.sql`AND o."createdAt" >= ${startDate}`
+    : Prisma.empty;
+  const trendGranularity = getTrendGranularity(period);
+  const serverTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const localTsExpr = Prisma.sql`("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${serverTz}`;
+  const trendBucketExpr =
+    trendGranularity === 'hour'
+      ? Prisma.sql`to_char(${localTsExpr}, 'YYYY-MM-DD"T"HH24')`
+      : trendGranularity === 'week'
+      ? Prisma.sql`to_char(DATE_TRUNC('week', ${localTsExpr}), 'YYYY-MM-DD')`
+      : trendGranularity === 'month'
+      ? Prisma.sql`to_char(${localTsExpr}, 'YYYY-MM')`
+      : trendGranularity === 'year'
+      ? Prisma.sql`to_char(${localTsExpr}, 'YYYY')`
+      : Prisma.sql`to_char(${localTsExpr}, 'YYYY-MM-DD')`;
+  const trendDateClause =
+    period === 'today' && startDate
+      ? Prisma.sql`AND "createdAt" >= ${startDate}`
+      : Prisma.empty;
 
   // Parallelize database aggregates to minimize payload & latency over remote Neon DB
-  const [todayAgg, ingStatsRows, activeCashiersCount, activeShift] = await Promise.all([
+  const [
+    periodAgg,
+    ingStatsRows,
+    activeCashiersCount,
+    activeShift,
+    supplierPayableAgg,
+    vendorPaymentAgg,
+    topItemRows,
+    salesTrendRows,
+  ] = await Promise.all([
     prisma.order.aggregate({
       where: {
         status: 'PAID',
-        createdAt: { gte: startOfDay },
+        ...orderDateFilter,
       },
       _sum: {
         grandTotal: true,
         taxAmount: true,
+        discountAmount: true,
         amountPaidCash: true,
         amountPaidCard: true,
         amountPaidDigital: true,
@@ -164,45 +392,106 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
       },
       orderBy: { createdAt: 'desc' },
     }),
+    prisma.supplier.aggregate({
+      where: { isActive: true, currentBalance: { gt: 0 } },
+      _sum: { currentBalance: true },
+      _count: { _all: true },
+    }),
+    prisma.vendorPayment.aggregate({
+      where: paymentDateFilter,
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<
+      Array<{ productName: string; variantName: string; quantitySold: number; revenue: string | number }>
+    >(Prisma.sql`
+      SELECT
+        p.name AS "productName",
+        pv.name AS "variantName",
+        SUM(oi.quantity)::int AS "quantitySold",
+        COALESCE(SUM(oi.subtotal), 0)::numeric(12,2) AS "revenue"
+      FROM "OrderItem" oi
+      INNER JOIN "Order" o ON o.id = oi."orderId"
+      INNER JOIN "ProductVariant" pv ON pv.id = oi."productVariantId"
+      INNER JOIN "Product" p ON p.id = pv."productId"
+      WHERE o.status = 'PAID'
+        ${topItemsDateClause}
+      GROUP BY p.id, p.name, pv.id, pv.name
+      ORDER BY "quantitySold" DESC, "revenue" DESC
+      LIMIT 5
+    `),
+    prisma.$queryRaw<
+      Array<{ bucketKey: string; revenue: string | number; ordersCount: number }>
+    >(Prisma.sql`
+      SELECT
+        ${trendBucketExpr} AS "bucketKey",
+        COALESCE(SUM("grandTotal"), 0)::numeric(12,2) AS "revenue",
+        COUNT(*)::int AS "ordersCount"
+      FROM "Order"
+      WHERE status = 'PAID'
+        ${trendDateClause}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
   ]);
 
   const activeShiftAgg = activeShift
     ? await prisma.order.aggregate({
-        where: { shiftId: activeShift.id, status: 'PAID' },
-        _sum: { grandTotal: true },
-        _count: { _all: true },
-      })
+      where: { shiftId: activeShift.id, status: 'PAID' },
+      _sum: { grandTotal: true },
+      _count: { _all: true },
+    })
     : null;
 
   const ingStats = ingStatsRows[0] || { total: 0, low_stock: 0, negative_stock: 0 };
 
   const formattedShift = activeShift
     ? {
-        id: activeShift.id,
-        cashierName: activeShift.user.name,
-        cashierUsername: activeShift.user.username,
-        startTime: activeShift.startTime,
-        openingFloat: Number(activeShift.openingFloat),
-        totalSales: Number(activeShiftAgg?._sum.grandTotal || 0),
-        ordersCount: activeShiftAgg?._count._all ?? 0,
-      }
+      id: activeShift.id,
+      cashierName: activeShift.user.name,
+      cashierUsername: activeShift.user.username,
+      startTime: activeShift.startTime,
+      openingFloat: Number(activeShift.openingFloat),
+      totalSales: Number(activeShiftAgg?._sum.grandTotal || 0),
+      ordersCount: activeShiftAgg?._count._all ?? 0,
+    }
     : null;
 
+  const totalRevenue = round2(Number(periodAgg._sum.grandTotal || 0));
+  const taxCollected = round2(Number(periodAgg._sum.taxAmount || 0));
+  const netSales = round2(Math.max(0, totalRevenue - taxCollected));
+
   const summary = {
-    totalRevenue: Number(todayAgg._sum.grandTotal || 0),
-    todayTaxCollected: Math.round(Number(todayAgg._sum.taxAmount || 0) * 100) / 100,
-    totalCash: Number(todayAgg._sum.amountPaidCash || 0),
-    totalCard: Number(todayAgg._sum.amountPaidCard || 0),
-    totalDigital: Number(todayAgg._sum.amountPaidDigital || 0),
-    todayOrdersCount: todayAgg._count._all,
+    period,
+    totalRevenue,
+    netSales,
+    taxCollected,
+    todayTaxCollected: taxCollected,
+    totalDiscounts: round2(Number(periodAgg._sum.discountAmount || 0)),
+    totalCash: round2(Number(periodAgg._sum.amountPaidCash || 0)),
+    totalCard: round2(Number(periodAgg._sum.amountPaidCard || 0)),
+    totalDigital: round2(Number(periodAgg._sum.amountPaidDigital || 0)),
+    ordersCount: periodAgg._count._all,
+    todayOrdersCount: periodAgg._count._all,
     lowStockCount: Number(ingStats.low_stock || 0),
     negativeStockCount: Number(ingStats.negative_stock || 0),
     activeCashiersCount,
     totalIngredientsCount: Number(ingStats.total || 0),
+    vendorPayable: round2(Number(supplierPayableAgg._sum.currentBalance || 0)),
+    payableVendorsCount: supplierPayableAgg._count._all,
+    vendorPaid: round2(Number(vendorPaymentAgg._sum.amount || 0)),
+    vendorPaymentsCount: vendorPaymentAgg._count._all,
+    topItems: topItemRows.map((row) => ({
+      productName: row.productName,
+      variantName: row.variantName,
+      quantitySold: Number(row.quantitySold),
+      revenue: round2(Number(row.revenue || 0)),
+    })),
+    salesTrend: buildSalesTrendSeries(period, salesTrendRows, startDate),
     activeShift: formattedShift,
   };
 
-  setCachedAnalytics(summary);
+  setCachedAnalytics(summary, period);
 
   return res.json(summary);
 }
@@ -339,11 +628,11 @@ export async function adjustInventory(req: Request, res: Response) {
         const nextCost =
           type === 'RESTOCK_PURCHASE' && unitCost !== null && unitCost !== undefined
             ? RecipeDeductionService.calculateWeightedAverageCost({
-                existingStock: Number(ingredient.currentStock),
-                existingCost: Number(ingredient.costPerBaseUnit),
-                incomingQty: delta,
-                incomingCost: unitCost,
-              })
+              existingStock: Number(ingredient.currentStock),
+              existingCost: Number(ingredient.costPerBaseUnit),
+              incomingQty: delta,
+              incomingCost: unitCost,
+            })
             : null;
 
         let purchaseInvoiceSummary: {
@@ -368,10 +657,10 @@ export async function adjustInventory(req: Request, res: Response) {
             applied >= totalAmount - 0.005 && totalAmount > 0
               ? 'PAID'
               : applied > 0
-              ? 'PARTIAL'
-              : totalAmount === 0
-              ? 'PAID'
-              : 'UNPAID';
+                ? 'PARTIAL'
+                : totalAmount === 0
+                  ? 'PAID'
+                  : 'UNPAID';
 
           const invoiceNumber = await getNextVendorDocNumber(tx, 'PURCHASE_INVOICE', 'PUR');
 

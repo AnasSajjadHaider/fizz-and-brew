@@ -75,8 +75,8 @@ export const ShiftsTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        <div className="relative w-full lg:flex-1 lg:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -87,7 +87,7 @@ export const ShiftsTab: React.FC = () => {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           <select
             value={varianceType}
             onChange={(e) => setVarianceType(e.target.value as 'ALL' | 'SHORT' | 'OVER')}
@@ -145,8 +145,121 @@ export const ShiftsTab: React.FC = () => {
         </div>
       )}
 
-      {/* Shifts Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      {/* Shifts: Mobile Vertical Cards (< md) + Desktop Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredShifts.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey font-medium">
+            {loading ? 'Loading...' : 'No shifts.'}
+          </div>
+        ) : (
+          filteredShifts.map((s) => {
+            const isShort = s.variance !== null && s.variance < 0;
+            const isOver = s.variance !== null && s.variance > 0;
+            const isBalanced = s.variance !== null && s.variance === 0;
+            const isWithinTolerance = s.variance !== null && Math.abs(s.variance) < tolerance;
+
+            return (
+              <div
+                key={s.id}
+                className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock size={14} className="text-cafe-grey shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-cafe-black truncate">{s.cashierName}</div>
+                      <div className="text-[10px] text-cafe-grey font-mono">@{s.cashierUsername}</div>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${s.status === 'OPEN'
+                      ? 'bg-blue-100 text-blue-900 animate-pulse'
+                      : 'bg-zinc-100 text-zinc-800'
+                      }`}
+                  >
+                    {s.status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-cafe-grey tabular-nums">
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest block">Opened</span>
+                    <span className="font-semibold text-cafe-black">
+                      {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>{' '}
+                    <span className="text-[10px]">{new Date(s.startTime).toLocaleDateString()}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest block">Closed</span>
+                    {s.endTime ? (
+                      <>
+                        <span className="font-semibold text-cafe-black">
+                          {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>{' '}
+                        <span className="text-[10px]">{new Date(s.endTime).toLocaleDateString()}</span>
+                      </>
+                    ) : (
+                      <span className="font-semibold text-cafe-black">Active</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 bg-cafe-bg/40 p-2.5 rounded-xl border border-cafe-border/60">
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Float</span>
+                    <span className="font-mono tabular-nums font-medium">Rs. {s.openingFloat.toLocaleString()}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Cash</span>
+                    <span className="font-mono tabular-nums font-medium text-green-700">Rs. {s.cashSales.toLocaleString()}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Counted</span>
+                    <span className="font-mono tabular-nums font-bold">
+                      {s.countedCash !== null ? `Rs. ${s.countedCash.toLocaleString()}` : '---'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div>
+                    {s.variance !== null ? (
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-bold ${isBalanced
+                          ? 'bg-green-100 text-green-800'
+                          : isWithinTolerance
+                            ? 'bg-zinc-100 text-zinc-700'
+                            : isShort
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                      >
+                        {isShort && `Short: -Rs. ${Math.abs(s.variance).toLocaleString()}`}
+                        {isOver && `Over: +Rs. ${s.variance.toLocaleString()}`}
+                        {isBalanced && 'Balanced: Rs. 0'}
+                      </span>
+                    ) : (
+                      <span className="text-cafe-grey font-mono">---</span>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => handleOpenDetail(s)}
+                    title="Audit"
+                    aria-label="View Shift Audit"
+                    className="w-9 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <Eye size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Shifts Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -213,12 +326,12 @@ export const ShiftsTab: React.FC = () => {
                         {s.variance !== null ? (
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-bold ${isBalanced
-                                ? 'bg-green-100 text-green-800'
-                                : isWithinTolerance
-                                  ? 'bg-zinc-100 text-zinc-700'
-                                  : isShort
-                                    ? 'bg-red-100 text-red-800'
-                                    : 'bg-amber-100 text-amber-800'
+                              ? 'bg-green-100 text-green-800'
+                              : isWithinTolerance
+                                ? 'bg-zinc-100 text-zinc-700'
+                                : isShort
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-amber-100 text-amber-800'
                               }`}
                           >
                             {isShort && `Short: -Rs. ${Math.abs(s.variance).toLocaleString()}`}
@@ -232,8 +345,8 @@ export const ShiftsTab: React.FC = () => {
                       <td className="py-3 px-4">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${s.status === 'OPEN'
-                              ? 'bg-blue-100 text-blue-900 animate-pulse'
-                              : 'bg-zinc-100 text-zinc-800'
+                            ? 'bg-blue-100 text-blue-900 animate-pulse'
+                            : 'bg-zinc-100 text-zinc-800'
                             }`}
                         >
                           {s.status}

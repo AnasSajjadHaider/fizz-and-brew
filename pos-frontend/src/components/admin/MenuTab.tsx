@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid, ClipboardList, Trash2 } from 'lucide-react';
+import { Search, RefreshCw, Check, X, Camera, Plus, Layers, Edit3, LayoutGrid, ClipboardList, Trash2, Sparkles } from 'lucide-react';
+import { ModifiersManagerModal } from './ModifiersManagerModal';
 import { EditProductImageModal } from './EditProductImageModal';
 import { AddCategoryModal } from './AddCategoryModal';
 import { AddProductModal } from './AddProductModal';
@@ -52,6 +53,7 @@ export const MenuTab: React.FC = () => {
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [isManageTablesOpen, setIsManageTablesOpen] = useState(false);
+  const [isModifiersOpen, setIsModifiersOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [recipeVariant, setRecipeVariant] = useState<RecipeVariantTarget | null>(null);
   const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null);
@@ -157,8 +159,8 @@ export const MenuTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Search & Category Filter */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5">
+        <div className="relative w-full sm:flex-1 sm:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -169,7 +171,7 @@ export const MenuTab: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <button
             type="button"
             onClick={() => setIsManageTablesOpen(true)}
@@ -186,6 +188,15 @@ export const MenuTab: React.FC = () => {
           >
             <Layers size={14} />
             <span>+ Category</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsModifiersOpen(true)}
+            className="h-9 px-3.5 rounded-xl border border-amber-500/50 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Sparkles size={14} />
+            <span>Add-ons & Toppings</span>
           </button>
 
           <button
@@ -355,7 +366,7 @@ export const MenuTab: React.FC = () => {
                     {p.variants.map((v) => (
                       <div
                         key={v.id}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-cafe-bg/60 border border-cafe-border/50 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 sm:py-1.5 rounded-xl bg-cafe-bg/60 border border-cafe-border/50 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="font-bold text-cafe-black truncate">{v.name}</span>
@@ -431,6 +442,15 @@ export const MenuTab: React.FC = () => {
               return next;
             });
           }}
+        />
+      )}
+
+      {/* Add-ons & Toppings Manager Modal */}
+      {isModifiersOpen && (
+        <ModifiersManagerModal
+          categories={categories}
+          onClose={() => setIsModifiersOpen(false)}
+          onUpdated={() => fetchMenu(true)}
         />
       )}
 

@@ -70,17 +70,43 @@ export interface ShiftHistoryItem {
   ordersCount: number;
 }
 
+export type AnalyticsPeriod = 'today' | 'week' | 'month' | 'year' | 'all';
+
+export interface TopSellingItem {
+  productName: string;
+  variantName: string;
+  quantitySold: number;
+  revenue: number;
+}
+
+export interface SalesTrendPoint {
+  label: string;
+  revenue: number;
+  ordersCount: number;
+}
+
 export interface AnalyticsSummary {
+  period?: AnalyticsPeriod;
   totalRevenue: number;
+  netSales?: number;
+  taxCollected?: number;
   todayTaxCollected?: number;
+  totalDiscounts?: number;
   totalCash: number;
   totalCard: number;
   totalDigital?: number;
+  ordersCount?: number;
   todayOrdersCount: number;
   lowStockCount: number;
   negativeStockCount: number;
   activeCashiersCount: number;
   totalIngredientsCount: number;
+  vendorPayable?: number;
+  payableVendorsCount?: number;
+  vendorPaid?: number;
+  vendorPaymentsCount?: number;
+  topItems?: TopSellingItem[];
+  salesTrend?: SalesTrendPoint[];
   activeShift?: {
     id: string;
     cashierName: string;
@@ -305,7 +331,8 @@ export const adminApi = {
 
   getShiftHistory: () => adminRequest<{ shifts: ShiftHistoryItem[] }>('/admin/shifts/history'),
 
-  getAnalyticsSummary: () => adminRequest<AnalyticsSummary>('/admin/analytics/summary'),
+  getAnalyticsSummary: (period: AnalyticsPeriod = 'today') =>
+    adminRequest<AnalyticsSummary>(`/admin/analytics/summary?period=${encodeURIComponent(period)}`),
 
   adjustStock: (payload: StockAdjustmentPayload) =>
     adminRequest<{ success: boolean; ingredient: any }>('/admin/inventory/adjust', {

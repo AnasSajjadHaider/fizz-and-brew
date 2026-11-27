@@ -254,10 +254,10 @@ export const OrdersTab: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Focused Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 flex-1 min-w-0">
           {/* Search */}
-          <div className="relative flex-1 max-w-xs">
+          <div className="relative w-full sm:flex-1 sm:max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
             <input
               type="text"
@@ -271,75 +271,79 @@ export const OrdersTab: React.FC = () => {
             />
           </div>
 
-          {/* Date Scope */}
-          <div className="flex items-center rounded-xl border border-cafe-border bg-cafe-surface p-0.5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => handleDateChange('today')}
-              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${dateFilter === 'today' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
-                }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDateChange('all')}
-              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${dateFilter === 'all' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
-                }`}
-            >
-              All
-            </button>
-          </div>
-
-          {/* Status Filter */}
-          <div className="flex items-center rounded-xl border border-cafe-border bg-cafe-surface p-0.5 text-xs font-bold">
-            {['ALL', 'PAID', 'PUNCHED', 'CANCELLED'].map((st) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Date Scope */}
+            <div className="flex items-center rounded-xl border border-cafe-border bg-cafe-surface p-0.5 text-xs font-bold">
               <button
-                key={st}
                 type="button"
-                onClick={() => handleFilterChange(st)}
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${statusFilter === st ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
+                onClick={() => handleDateChange('today')}
+                className={`px-2.5 py-1.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${dateFilter === 'today' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
                   }`}
               >
-                {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
+                Today
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => handleDateChange('all')}
+                className={`px-2.5 py-1.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${dateFilter === 'all' ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
+                  }`}
+              >
+                All
+              </button>
+            </div>
+
+            {/* Status Filter */}
+            <div className="flex items-center rounded-xl border border-cafe-border bg-cafe-surface p-0.5 text-xs font-bold flex-1 sm:flex-initial justify-between sm:justify-start">
+              {['ALL', 'PAID', 'PUNCHED', 'CANCELLED'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => handleFilterChange(st)}
+                  className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg transition-colors cursor-pointer ${statusFilter === st ? 'bg-cafe-black text-cafe-bg' : 'text-cafe-grey hover:text-cafe-black'
+                    }`}
+                >
+                  {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Order Type Filter */}
-          <select
-            value={orderTypeFilter}
-            onChange={(e) => {
-              setOrderTypeFilter(e.target.value);
-              setPage(1);
-            }}
-            className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
-          >
-            <option value="ALL">Type: All</option>
-            <option value="DINE_IN">Dine-In</option>
-            <option value="TAKEAWAY">Takeaway</option>
-            <option value="ONLINE">Online</option>
-          </select>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            {/* Order Type Filter */}
+            <select
+              value={orderTypeFilter}
+              onChange={(e) => {
+                setOrderTypeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full sm:w-auto h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
+            >
+              <option value="ALL">Type: All</option>
+              <option value="DINE_IN">Dine-In</option>
+              <option value="TAKEAWAY">Takeaway</option>
+              <option value="ONLINE">Online</option>
+            </select>
 
-          {/* Payment Method Filter */}
-          <select
-            value={paymentMethodFilter}
-            onChange={(e) => {
-              setPaymentMethodFilter(e.target.value);
-              setPage(1);
-            }}
-            className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
-          >
-            <option value="ALL">Pay: All</option>
-            <option value="CASH">Cash</option>
-            <option value="CARD">Card</option>
-            <option value="DIGITAL">Digital</option>
-            <option value="SPLIT">Split</option>
-          </select>
+            {/* Payment Method Filter */}
+            <select
+              value={paymentMethodFilter}
+              onChange={(e) => {
+                setPaymentMethodFilter(e.target.value);
+                setPage(1);
+              }}
+              className="w-full sm:w-auto h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold text-cafe-black focus:outline-hidden cursor-pointer"
+            >
+              <option value="ALL">Pay: All</option>
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+              <option value="DIGITAL">Digital</option>
+              <option value="SPLIT">Split</option>
+            </select>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold tabular-nums text-cafe-grey px-2.5 py-1 rounded-xl bg-cafe-surface border border-cafe-border">
+        <div className="flex items-center justify-between sm:justify-end gap-2">
+          <span className="text-[11px] font-bold tabular-nums text-cafe-grey px-2.5 py-1.5 rounded-xl bg-cafe-surface border border-cafe-border">
             {totalCount} {totalCount === 1 ? 'Order' : 'Orders'}
           </span>
           <button
@@ -360,8 +364,305 @@ export const OrdersTab: React.FC = () => {
         </div>
       )}
 
-      {/* Orders Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
+      {/* Orders: Mobile Vertical Cards (< md) + Desktop Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {orders.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey font-medium">
+            {loading ? 'Loading...' : 'No orders.'}
+          </div>
+        ) : (
+          orders.map((order) => {
+            const isExpanded = expandedOrderId === order.id;
+            const firstItem = order.items[0];
+            const extraCount = order.items.length - 1;
+
+            return (
+              <div
+                key={order.id}
+                onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                className="rounded-2xl border border-cafe-border bg-cafe-surface p-3.5 shadow-xs space-y-2.5 cursor-pointer transition-colors hover:bg-cafe-bg/30"
+              >
+                {/* Card Top: Bill + Token + Status + Chevron */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-cafe-grey shrink-0">
+                      {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    </span>
+                    <span className="font-mono tabular-nums font-extrabold text-xs text-cafe-black truncate">
+                      {order.invoiceNumber}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-cafe-bg border border-cafe-border/80 font-mono tabular-nums text-[10px] font-bold text-cafe-mocha shrink-0">
+                      #{order.dailyTokenNumber}
+                    </span>
+                  </div>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase shrink-0 ${getStatusStyle(
+                      order.status
+                    )}`}
+                  >
+                    {order.status}
+                  </span>
+                </div>
+
+                {/* Card Middle: Date/Time + Customer */}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <div className="min-w-0">
+                    {order.customerName ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <User size={12} className="text-cafe-grey shrink-0" />
+                        <span className="font-bold text-cafe-black truncate">{order.customerName}</span>
+                        {order.customerPhone && (
+                          <span className="text-[10px] text-cafe-grey font-mono tabular-nums shrink-0">
+                            {order.customerPhone}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-cafe-grey">Walk-in</span>
+                    )}
+                  </div>
+                  <div className="text-cafe-grey font-mono tabular-nums shrink-0">
+                    {formatDate(order.createdAt)} · {formatTime(order.createdAt)}
+                  </div>
+                </div>
+
+                {/* Card Summary: Items + Total */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-cafe-border/60 text-xs">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {firstItem ? (
+                      <>
+                        <span className="font-semibold text-cafe-black truncate">
+                          {firstItem.quantity}x {firstItem.productVariant.product.name}
+                        </span>
+                        {extraCount > 0 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cafe-bg border border-cafe-border/60 text-cafe-grey shrink-0 tabular-nums">
+                            +{extraCount}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-cafe-grey">-</span>
+                    )}
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <div className="font-mono tabular-nums font-extrabold text-cafe-black">
+                      Rs. {Number(order.grandTotal).toLocaleString()}
+                    </div>
+                    {order.paymentMethod && (
+                      <div className="text-[10px] font-bold text-cafe-grey">{order.paymentMethod}</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Card Actions */}
+                <div className="flex items-center justify-end gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => setSlipOrder(order)}
+                    title="Receipt"
+                    aria-label="View & Re-print Receipt"
+                    className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {order.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelOrderTarget(order);
+                        setCancelReason('');
+                        setCancelPassword('');
+                        setCancelError('');
+                      }}
+                      title="Cancel"
+                      aria-label="Cancel Order"
+                      className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-red-600 hover:text-white hover:border-red-600 inline-flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Expanded Mobile Order Details */}
+                {isExpanded && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="pt-3 border-t border-dashed border-cafe-border space-y-3 text-xs"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-widest text-cafe-grey">
+                        Items
+                      </div>
+                      <div className="divide-y divide-cafe-border/60 border border-cafe-border rounded-xl bg-cafe-bg/35 overflow-hidden">
+                        {order.items.map((item) => (
+                          <div key={item.id} className="px-3 py-2 flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <span className="font-bold text-cafe-black">
+                                {item.quantity}x {item.productVariant.product.name}
+                              </span>{' '}
+                              <span className="text-cafe-grey">({item.productVariant.name})</span>
+                              {item.modifiers && item.modifiers.length > 0 && (
+                                <div className="text-[11px] text-cafe-grey pl-3">
+                                  + {item.modifiers.map((m) => m.modifier.name).join(', ')}
+                                </div>
+                              )}
+                              {item.notes && (
+                                <div className="text-[11px] italic text-cafe-mocha pl-3">
+                                  Note: {item.notes}
+                                </div>
+                              )}
+                            </div>
+                            <div className="font-mono tabular-nums font-bold text-cafe-black shrink-0">
+                              Rs. {Number(item.subtotal).toLocaleString()}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {order.auditLogs && order.auditLogs.length > 0 && (
+                      <div className="p-2.5 rounded-xl border border-red-200 bg-red-50/70 space-y-1 text-[11px]">
+                        <div className="text-[10px] font-extrabold uppercase tracking-widest text-red-800">
+                          Audit Log
+                        </div>
+                        {order.auditLogs.map((log) => (
+                          <div key={log.id} className="text-red-900 flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <strong className="font-bold">{log.action.replace('_', ' ')}</strong>
+                              {log.reason ? `: ${log.reason}` : ''}
+                              {log.performedBy?.name ? ` · By ${log.performedBy.name}` : ''}
+                              {log.adminAuthorizedBy?.name ? ` · Approved by ${log.adminAuthorizedBy.name}` : ''}
+                            </span>
+                            <span className="font-mono text-[10px] text-red-700 tabular-nums">
+                              {formatTime(log.timestamp)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5 text-[11px] bg-cafe-bg/40 p-3 rounded-xl border border-cafe-border">
+                      <div className="flex justify-between">
+                        <span className="text-cafe-grey">Type</span>
+                        <span className="font-bold text-cafe-black">
+                          {order.orderType.replace('_', ' ')}
+                          {order.tableNumber ? ` (${order.tableNumber})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-cafe-grey">Cashier</span>
+                        <span className="font-bold text-cafe-black">{order.cashier?.name || order.createdByUser?.name || '-'}</span>
+                      </div>
+                      {order.kotPrintedAt && (
+                        <div className="flex justify-between">
+                          <span className="text-cafe-grey">KOT</span>
+                          <span className="font-mono tabular-nums text-cafe-black">{formatTime(order.kotPrintedAt)}</span>
+                        </div>
+                      )}
+                      {order.paidAt && (
+                        <div className="flex justify-between">
+                          <span className="text-cafe-grey">Paid</span>
+                          <span className="font-mono tabular-nums text-cafe-black">{formatTime(order.paidAt)}</span>
+                        </div>
+                      )}
+                      <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-cafe-grey">Subtotal</span>
+                          <span className="font-mono tabular-nums font-semibold text-cafe-black">
+                            Rs. {Number(order.subtotal).toLocaleString()}
+                          </span>
+                        </div>
+                        {Number(order.discountAmount || 0) > 0 && (
+                          <div className="flex justify-between text-emerald-700">
+                            <span>Discount</span>
+                            <span className="font-mono tabular-nums font-semibold">
+                              -Rs. {Number(order.discountAmount).toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                        {Number(order.taxAmount || 0) > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-cafe-grey">
+                              Tax{Number(order.taxRate || 0) > 0 ? ` (${Number(order.taxRate)}%)` : ''}
+                            </span>
+                            <span className="font-mono tabular-nums font-semibold text-cafe-black">
+                              Rs. {Number(order.taxAmount).toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex justify-between border-t border-cafe-border pt-1.5 mt-1.5">
+                        <span className="text-cafe-grey font-bold">Total</span>
+                        <span className="font-mono tabular-nums font-extrabold text-cafe-black">Rs. {Number(order.grandTotal).toLocaleString()}</span>
+                      </div>
+                      {(Number(order.amountPaidCash || 0) > 0 ||
+                        Number(order.amountPaidCard || 0) > 0 ||
+                        Number(order.amountPaidDigital || 0) > 0) && (
+                          <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-0.5 text-[10px] text-cafe-grey">
+                            {Number(order.amountPaidCash || 0) > 0 && (
+                              <div className="flex justify-between">
+                                <span>Cash</span>
+                                <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCash).toLocaleString()}</span>
+                              </div>
+                            )}
+                            {Number(order.amountPaidCard || 0) > 0 && (
+                              <div className="flex justify-between">
+                                <span>Card</span>
+                                <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCard).toLocaleString()}</span>
+                              </div>
+                            )}
+                            {Number(order.amountPaidDigital || 0) > 0 && (
+                              <div className="flex justify-between">
+                                <span>Digital</span>
+                                <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidDigital).toLocaleString()}</span>
+                              </div>
+                            )}
+                            {Number(order.changeDue || 0) > 0 && (
+                              <div className="flex justify-between text-cafe-black font-semibold">
+                                <span>Change</span>
+                                <span className="font-mono tabular-nums">Rs. {Number(order.changeDue).toLocaleString()}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+
+        {totalPages > 1 && (
+          <div className="px-4 py-2.5 rounded-2xl border border-cafe-border bg-cafe-surface flex items-center justify-between text-xs shadow-xs">
+            <span className="text-cafe-grey font-medium tabular-nums">
+              {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 px-3 rounded-lg border border-cafe-border bg-cafe-bg/50 hover:bg-cafe-hover disabled:opacity-40 font-bold cursor-pointer transition-colors"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-8 px-3 rounded-lg border border-cafe-border bg-cafe-bg/50 hover:bg-cafe-hover disabled:opacity-40 font-bold cursor-pointer transition-colors"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Orders Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -635,33 +936,33 @@ export const OrdersTab: React.FC = () => {
                                 {(Number(order.amountPaidCash || 0) > 0 ||
                                   Number(order.amountPaidCard || 0) > 0 ||
                                   Number(order.amountPaidDigital || 0) > 0) && (
-                                  <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-0.5 text-[10px] text-cafe-grey">
-                                    {Number(order.amountPaidCash || 0) > 0 && (
-                                      <div className="flex justify-between">
-                                        <span>Cash</span>
-                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCash).toLocaleString()}</span>
-                                      </div>
-                                    )}
-                                    {Number(order.amountPaidCard || 0) > 0 && (
-                                      <div className="flex justify-between">
-                                        <span>Card</span>
-                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCard).toLocaleString()}</span>
-                                      </div>
-                                    )}
-                                    {Number(order.amountPaidDigital || 0) > 0 && (
-                                      <div className="flex justify-between">
-                                        <span>Digital</span>
-                                        <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidDigital).toLocaleString()}</span>
-                                      </div>
-                                    )}
-                                    {Number(order.changeDue || 0) > 0 && (
-                                      <div className="flex justify-between text-cafe-black font-semibold">
-                                        <span>Change</span>
-                                        <span className="font-mono tabular-nums">Rs. {Number(order.changeDue).toLocaleString()}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
+                                    <div className="border-t border-cafe-border/70 pt-1.5 mt-1.5 space-y-0.5 text-[10px] text-cafe-grey">
+                                      {Number(order.amountPaidCash || 0) > 0 && (
+                                        <div className="flex justify-between">
+                                          <span>Cash</span>
+                                          <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCash).toLocaleString()}</span>
+                                        </div>
+                                      )}
+                                      {Number(order.amountPaidCard || 0) > 0 && (
+                                        <div className="flex justify-between">
+                                          <span>Card</span>
+                                          <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidCard).toLocaleString()}</span>
+                                        </div>
+                                      )}
+                                      {Number(order.amountPaidDigital || 0) > 0 && (
+                                        <div className="flex justify-between">
+                                          <span>Digital</span>
+                                          <span className="font-mono tabular-nums">Rs. {Number(order.amountPaidDigital).toLocaleString()}</span>
+                                        </div>
+                                      )}
+                                      {Number(order.changeDue || 0) > 0 && (
+                                        <div className="flex justify-between text-cafe-black font-semibold">
+                                          <span>Change</span>
+                                          <span className="font-mono tabular-nums">Rs. {Number(order.changeDue).toLocaleString()}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
                               </div>
                             </div>
                           </td>

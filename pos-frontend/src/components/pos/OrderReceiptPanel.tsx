@@ -47,6 +47,7 @@ interface OrderReceiptPanelProps {
   items: CartItem[];
   onUpdateQuantity: (index: number, delta: number) => void;
   onRemoveItem: (index: number) => void;
+  onToggleModifier?: (index: number, modifier: { id: string; name: string; extraPrice: number }) => void;
   subtotal: number;
   discount: number;
   taxRate?: number;
@@ -86,6 +87,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   items,
   onUpdateQuantity,
   onRemoveItem,
+  onToggleModifier,
   subtotal,
   discount,
   taxRate = 0,
@@ -320,6 +322,31 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                       <FileText size={9} />
                       <span className="truncate max-w-[120px]">{item.notes}</span>
                     </span>
+                  )}
+
+                  {onToggleModifier && item.modifierGroups && item.modifierGroups.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {item.modifierGroups.flatMap((mg) =>
+                        mg.modifiers.map((mod) => {
+                          const isSelected = item.modifiers.some((m) => m.id === mod.id);
+                          return (
+                            <button
+                              key={mod.id}
+                              type="button"
+                              onClick={() => onToggleModifier(idx, mod)}
+                              className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-amber-500/15 border-amber-500 text-amber-800'
+                                  : 'bg-cafe-surface border-cafe-border/70 text-cafe-grey hover:text-cafe-black hover:border-cafe-black/40'
+                              }`}
+                            >
+                              {isSelected ? '✓ ' : '+ '}
+                              {mod.name} (+Rs.{mod.extraPrice})
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   )}
                 </div>
 

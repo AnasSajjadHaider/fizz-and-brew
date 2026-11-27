@@ -50,6 +50,14 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  getModifierGroups,
+  createModifierGroup,
+  updateModifierGroup,
+  deleteModifierGroup,
+  createModifier,
+  updateModifier,
+  deleteModifier,
+  assignModifierGroupToCategories,
 } from '../controllers/menuController.js';
 import {
   getTables,
@@ -147,6 +155,16 @@ router.delete('/menu/categories/:id', requireAuth, requireRole([UserRole.SUPER_A
 router.post('/menu/products', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createProduct);
 router.put('/menu/products/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateProduct);
 router.delete('/menu/products/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteProduct);
+
+// Modifier Groups & Modifiers (Add-ons & Toppings)
+router.get('/menu/modifier-groups', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getModifierGroups);
+router.post('/menu/modifier-groups', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createModifierGroup);
+router.put('/menu/modifier-groups/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateModifierGroup);
+router.delete('/menu/modifier-groups/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteModifierGroup);
+router.post('/menu/modifier-groups/:id/modifiers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createModifier);
+router.put('/menu/modifiers/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateModifier);
+router.delete('/menu/modifiers/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteModifier);
+router.put('/menu/modifier-groups/:id/assign', requireAuth, requireRole([UserRole.SUPER_ADMIN]), assignModifierGroupToCategories);
 
 // --- Dining Tables Management ---
 router.get('/tables', requireAuth, getTables);

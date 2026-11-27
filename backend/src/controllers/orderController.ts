@@ -243,7 +243,11 @@ export async function createOrder(req: Request, res: Response) {
       return res.status(400).json({ error: `Variant not found: ${item.productVariantId}` });
     }
 
-    const unitPrice = Number(variant.price);
+    const modifiersExtra = item.modifierIds.reduce(
+      (sum, modId) => sum + Number(modifierMap.get(modId)?.extraPrice || 0),
+      0
+    );
+    const unitPrice = Number(variant.price) + modifiersExtra;
     const itemSubtotal = unitPrice * item.quantity;
     subtotal += itemSubtotal;
 

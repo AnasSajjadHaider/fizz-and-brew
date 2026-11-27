@@ -78,7 +78,8 @@ export const printService = {
   },
 
   /**
-   * Print Customer Receipt AND Barista KOT together in one action
+   * Print Customer Receipt AND Barista KOT as two separate print jobs
+   * so thermal printers auto-cut cleanly between the Customer Slip and KOT.
    */
   async printReceiptWithKOT(orderId: string, width: PaperWidth = 80): Promise<{ success: boolean; message: string }> {
     try {
@@ -87,14 +88,18 @@ export const printService = {
         api.getOrderKOTPrint(orderId, width),
       ]);
 
-      const combinedSections = [receiptData.text, kotData.text];
-
       if (window.electronAPI) {
-        const res = await window.electronAPI.printSilent({
-          html: buildSlipHtml(combinedSections, width, false),
+        const res1 = await window.electronAPI.printSilent({
+          html: buildSlipHtml(receiptData.text, width, false),
+          data: receiptData.escposBase64,
           width,
         });
-        if (res.success) {
+        const res2 = await window.electronAPI.printSilent({
+          html: buildSlipHtml(kotData.text, width, false),
+          data: kotData.escposBase64,
+          width,
+        });
+        if (res1.success && res2.success) {
           return {
             success: true,
             message: `Receipt ${receiptData.printData.invoiceNumber} & KOT #${kotData.printData.dailyTokenNumber} printed.`,
@@ -102,7 +107,12 @@ export const printService = {
         }
       }
 
-      this.printViaIframe(combinedSections, width);
+      // Print Receipt first, then KOT as a separate job so the thermal cutter cuts between them
+      this.printViaIframe(receiptData.text, width);
+      setTimeout(() => {
+        this.printViaIframe(kotData.text, width);
+      }, 600);
+
       return {
         success: true,
         message: `Receipt ${receiptData.printData.invoiceNumber} & KOT #${kotData.printData.dailyTokenNumber} sent to printer.`,
@@ -119,10 +129,11 @@ export const printService = {
   printViaIframe(textOrSections: string | string[], width: PaperWidth = 80) {
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.left = '-9999px';
+    iframe.style.top = '0';
+    iframe.style.width = width === 58 ? '58mm' : '80mm';
+    iframe.style.height = 'auto';
+    iframe.style.visibility = 'hidden';
     iframe.style.border = '0';
     document.body.appendChild(iframe);
 
@@ -178,14 +189,16 @@ function buildSlipHtml(
             }
             .slip-logo {
               display: block;
-              height: 36px;
+              height: 72px;
               width: auto;
-              margin: 0 auto 3px;
+              margin: 0 auto 4px;
               filter: grayscale(1) contrast(1.4);
             }
             .slip-divider {
               border-top: 1px dashed #666;
               margin: 5px 0;
+              page-break-after: always;
+              break-after: page;
             }
             pre {
               margin: 0;
@@ -223,9 +236,9 @@ function buildSlipHtml(
               }
               .slip-logo {
                 display: block;
-                height: 36px;
+                height: 72px;
                 width: auto;
-                margin: 0 auto 3px;
+                margin: 0 auto 4px;
                 filter: grayscale(1) contrast(1.4);
               }
               .slip-divider {

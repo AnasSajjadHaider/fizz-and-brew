@@ -231,8 +231,8 @@ export const VendorPaymentsTab: React.FC = () => {
       )}
 
       {/* Sub-view switcher & Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1 p-1 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setSubView('BILLS')}
@@ -253,47 +253,49 @@ export const VendorPaymentsTab: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={vendorFilter}
-            onChange={(e) => setVendorFilter(e.target.value)}
-            className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
-          >
-            <option value="">All Vendors</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-
-          {subView === 'BILLS' ? (
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
+              value={vendorFilter}
+              onChange={(e) => setVendorFilter(e.target.value)}
+              className="w-full sm:w-auto h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
             >
-              <option value="ALL">Status: All</option>
-              <option value="UNPAID">Unpaid</option>
-              <option value="PARTIAL">Partial</option>
-              <option value="PAID">Paid</option>
-              <option value="VOIDED">Voided</option>
+              <option value="">All Vendors</option>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
             </select>
-          ) : (
-            <select
-              value={methodFilter}
-              onChange={(e) => setMethodFilter(e.target.value)}
-              className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
-            >
-              <option value="ALL">Mode: All</option>
-              <option value="CASH_DRAWER">Cash Drawer</option>
-              <option value="BANK_TRANSFER">Bank</option>
-              <option value="DIGITAL_WALLET">Wallet</option>
-              <option value="OWNER_CASH">Owner</option>
-            </select>
-          )}
 
-          <div className="relative w-52">
+            {subView === 'BILLS' ? (
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full sm:w-auto h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
+              >
+                <option value="ALL">Status: All</option>
+                <option value="UNPAID">Unpaid</option>
+                <option value="PARTIAL">Partial</option>
+                <option value="PAID">Paid</option>
+                <option value="VOIDED">Voided</option>
+              </select>
+            ) : (
+              <select
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+                className="w-full sm:w-auto h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold focus:outline-hidden"
+              >
+                <option value="ALL">Mode: All</option>
+                <option value="CASH_DRAWER">Cash Drawer</option>
+                <option value="BANK_TRANSFER">Bank</option>
+                <option value="DIGITAL_WALLET">Wallet</option>
+                <option value="OWNER_CASH">Owner</option>
+              </select>
+            )}
+          </div>
+
+          <div className="relative w-full sm:w-52">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
             <input
               type="text"
@@ -312,8 +314,142 @@ export const VendorPaymentsTab: React.FC = () => {
         </div>
       )}
 
-      {/* Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
+      {/* Mobile Vertical Cards (< md) */}
+      <div className="md:hidden space-y-2.5">
+        {subView === 'BILLS' ? (
+          loading && bills.length === 0 ? (
+            <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">Loading purchase bills...</div>
+          ) : bills.length === 0 ? (
+            <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">No purchase bills found.</div>
+          ) : (
+            bills.map((b) => (
+              <div
+                key={b.id}
+                className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono font-extrabold text-xs text-cafe-black">{b.invoiceNumber}</div>
+                    {b.vendorBillNo && <div className="text-[10px] text-cafe-grey font-mono">{b.vendorBillNo}</div>}
+                    <div className="font-bold text-sm text-cafe-black mt-0.5 truncate">{b.supplierName}</div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${
+                        b.status === 'PAID'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : b.status === 'PARTIAL'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : b.status === 'VOIDED'
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : 'bg-zinc-100 text-zinc-700 border-zinc-200'
+                      }`}
+                    >
+                      {b.status}
+                    </span>
+                    {(b.returnedAmount || 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono tabular-nums">
+                        Ret Rs. {(b.returnedAmount || 0).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-cafe-grey line-clamp-2">
+                  {b.items.map((it) => `${it.ingredientName} ${it.quantity} ${it.unitLabel}`).join(', ')}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs bg-cafe-bg/40 p-2.5 rounded-xl border border-cafe-border/60">
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Total</span>
+                    <span className="font-mono tabular-nums font-bold text-cafe-black">Rs. {b.totalAmount.toLocaleString()}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Due</span>
+                    <span className="font-mono tabular-nums font-bold text-amber-800">
+                      {b.status === 'VOIDED' ? '—' : b.balanceDue > 0 ? `Rs. ${b.balanceDue.toLocaleString()}` : 'Rs. 0'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[10px] font-mono tabular-nums text-cafe-grey">{fmtDateTime(b.invoiceDate)}</span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => downloadPurchaseBillPdf(b)}
+                      title="Download A4 Bill PDF"
+                      className="h-9 px-2.5 rounded-xl border border-cafe-border bg-cafe-bg/60 hover:bg-cafe-hover text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <FileDown size={13} />
+                      <span>PDF</span>
+                    </button>
+                    {(b.status === 'UNPAID' || b.status === 'PARTIAL') && (
+                      <button
+                        type="button"
+                        onClick={() => setPayState({ isOpen: true, vendorId: b.supplierId, invoice: b })}
+                        className="h-9 px-3 rounded-xl bg-cafe-black text-cafe-bg text-xs font-bold cursor-pointer"
+                      >
+                        Pay
+                      </button>
+                    )}
+                    {b.status !== 'VOIDED' && b.paidAmount === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoidTarget(b);
+                          setVoidReason('');
+                          setVoidPassword('');
+                        }}
+                        title="Void Bill"
+                        className="w-9 h-9 rounded-xl border border-cafe-border hover:bg-red-600 hover:text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Ban size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          )
+        ) : loading && payments.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">Loading payments...</div>
+        ) : payments.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">No vendor payments found.</div>
+        ) : (
+          payments.map((p) => (
+            <div
+              key={p.id}
+              className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono font-extrabold text-xs text-cafe-black">{p.paymentNumber}</div>
+                  <div className="font-bold text-sm text-cafe-black truncate">{p.supplierName}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-mono tabular-nums font-black text-sm text-emerald-700">
+                    Rs. {p.amount.toLocaleString()}
+                  </div>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border text-[10px] font-bold">
+                    {methodBadge(p.paymentMethod)}
+                  </span>
+                </div>
+              </div>
+              <div className="text-[11px] font-mono text-cafe-grey truncate">
+                {[p.invoiceNumber, p.referenceNo, p.notes].filter(Boolean).join(' · ') || 'On Account'}
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-cafe-grey pt-1 border-t border-cafe-border/60">
+                <span className="font-mono tabular-nums">{fmtDateTime(p.paymentDate)}</span>
+                <span>{p.createdByName}</span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
         {subView === 'BILLS' ? (
           loading && bills.length === 0 ? (
             <div className="p-10 text-center text-xs text-cafe-grey">Loading purchase bills...</div>

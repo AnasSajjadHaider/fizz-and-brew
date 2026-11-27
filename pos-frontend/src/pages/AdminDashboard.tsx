@@ -195,7 +195,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   ];
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-cafe-bg text-cafe-black select-none overflow-hidden font-sans relative">
+    <div className="h-[100dvh] w-full flex flex-col bg-cafe-bg text-cafe-black select-none overflow-hidden font-sans relative">
       {/* Background Watermark Logo */}
       <div className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
         <img
@@ -295,7 +295,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       key={tab.id}
                       onClick={() => selectTab(tab.id)}
-                      className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition-all cursor-pointer text-left ${
+                      className={`w-full h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition-all cursor-pointer text-left ${
                         isActive
                           ? 'bg-cafe-black text-cafe-bg shadow-sm'
                           : 'text-cafe-grey hover:bg-cafe-bg/70 hover:text-cafe-black'
@@ -324,8 +324,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {/* Main Tab Content Area */}
-        <main className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6">
-          <div className="max-w-7xl w-full mx-auto space-y-5">
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-10 sm:p-5 sm:pb-6 lg:p-6">
+          <div className="max-w-7xl w-full mx-auto space-y-4 sm:space-y-5">
             {/* Global Admin Search Bar */}
             <div className="relative">
               <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-cafe-grey" />
@@ -399,7 +399,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               selectTab('shifts');
                               setGlobalSearch('');
                             }}
-                            className="w-full px-3 py-2 rounded-lg hover:bg-cafe-bg/70 text-left text-xs flex items-center justify-between cursor-pointer transition-colors"
+                            className="w-full px-3 py-2.5 rounded-lg hover:bg-cafe-bg/70 text-left text-xs flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors"
                           >
                             <div>
                               <span className="font-bold text-cafe-black">{s.cashierName}</span>

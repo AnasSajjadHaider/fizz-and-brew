@@ -206,7 +206,7 @@ export const VendorsTab: React.FC = () => {
           ))}
         </div>
 
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-64">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -224,8 +224,95 @@ export const VendorsTab: React.FC = () => {
         </div>
       )}
 
-      {/* Vendor Accounts Table */}
-      <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
+      {/* Vendor Accounts: Mobile Vertical Cards (< md) + Desktop Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {loading && vendors.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">Loading accounts...</div>
+        ) : filtered.length === 0 ? (
+          <div className="p-10 rounded-2xl border border-cafe-border bg-cafe-surface text-center text-xs text-cafe-grey">No vendors match your filter.</div>
+        ) : (
+          filtered.map((v) => (
+            <div
+              key={v.id}
+              onClick={() => setDrawerVendor(v)}
+              className="p-3.5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-2.5 cursor-pointer hover:bg-cafe-bg/30 transition-colors"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-cafe-black truncate">{v.name}</div>
+                  {v.address && <div className="text-[11px] text-cafe-grey truncate">{v.address}</div>}
+                </div>
+                <div className="font-mono tabular-nums font-extrabold text-[11px] shrink-0">
+                  {v.currentBalance > 0 ? (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900">
+                      Pay Rs. {v.currentBalance.toLocaleString()}
+                    </span>
+                  ) : v.currentBalance < 0 ? (
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800">
+                      Adv Rs. {Math.abs(v.currentBalance).toLocaleString()}
+                    </span>
+                  ) : (
+                    <span className="text-cafe-grey">Settled</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono tabular-nums text-cafe-black">{v.phone || '—'}</span>
+                {v.email && <span className="text-cafe-grey font-mono truncate">{v.email}</span>}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-xs bg-cafe-bg/40 p-2.5 rounded-xl border border-cafe-border/60">
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Open Bills</span>
+                  <span className="font-bold tabular-nums text-cafe-black">{v.unpaidBillsCount}</span>
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Billed</span>
+                  <span className="font-mono tabular-nums text-cafe-grey font-semibold">Rs. {v.totalPurchased.toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-cafe-grey block">Paid</span>
+                  <span className="font-mono tabular-nums text-emerald-700 font-semibold">Rs. {v.totalPaid.toLocaleString()}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setPurchaseModal({ isOpen: true, vendorId: v.id })}
+                  title="Buy Stock"
+                  className="h-9 px-2 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <ShoppingCart size={12} />
+                  <span>Buy</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayModal({ isOpen: true, vendorId: v.id })}
+                  title="Pay Vendor"
+                  className="h-9 px-2 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Banknote size={12} />
+                  <span>Pay</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDrawerVendor(v)}
+                  title="Open Vendor Ledger"
+                  className="h-9 px-2 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <BookOpen size={12} />
+                  <span>Ledger</span>
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Vendor Accounts Table (Desktop md+) */}
+      <div className="hidden md:block rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
         {loading && vendors.length === 0 ? (
           <div className="p-10 text-center text-xs text-cafe-grey">Loading accounts...</div>
         ) : filtered.length === 0 ? (

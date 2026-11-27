@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { api, setAuthToken } from '../services/api.js';
+import { Footer } from '../components/Footer';
 
 interface LoginProps {
   onLoginSuccess: (user: any) => void;
@@ -47,7 +48,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden select-none flex items-center justify-center md:justify-end p-4 md:pr-12 lg:pr-20 xl:pr-28 bg-[#EAE1D5]">
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden overflow-y-auto select-none flex flex-col justify-between bg-[#EAE1D5]">
       {/* Full-Screen Storefront Background */}
       <img
         src="/shop-front.jpg"
@@ -56,8 +57,9 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
 
-      {/* Staff Authentication Card (positioned in the open right area on desktop) */}
-      <div className="relative z-10 w-full max-w-[380px] rounded-2xl border border-cafe-border bg-white p-7 sm:p-8 shadow-2xl space-y-6">
+      <div className="relative z-10 flex-1 flex items-center justify-center md:justify-end p-4 md:pr-24 lg:pr-32 xl:pr-40">
+        {/* Staff Authentication Card (positioned in the open right area on desktop) */}
+        <div className="w-full max-w-[380px] rounded-2xl border border-cafe-border bg-white p-7 sm:p-8 shadow-2xl space-y-6">
         {/* Brand Header */}
         <div className="flex items-center gap-3.5">
           <img
@@ -88,11 +90,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                   key={role.id}
                   type="button"
                   onClick={() => handleQuickSelect(role.id)}
-                  className={`h-8 rounded-md text-xs font-bold transition-colors ${
-                    isActive
+                  className={`h-8 rounded-md text-xs font-bold transition-colors ${isActive
                       ? 'bg-cafe-black text-cafe-bg shadow-sm'
                       : 'text-cafe-grey hover:text-cafe-black'
-                  }`}
+                    }`}
                 >
                   {role.label}
                 </button>
@@ -168,7 +169,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             {!loading && <ArrowRight size={15} />}
           </button>
         </form>
+        </div>
       </div>
+
+      <Footer className="relative z-10" />
     </div>
   );
 };

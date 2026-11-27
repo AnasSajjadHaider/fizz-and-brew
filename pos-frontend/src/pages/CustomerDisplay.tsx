@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Coffee, CheckCircle } from 'lucide-react';
 import { displaySync, DisplayPayload } from '../services/displayChannel.js';
+import { Footer } from '../components/Footer';
 
 export const CustomerDisplay: React.FC = () => {
   const [data, setData] = useState<DisplayPayload>({ type: 'IDLE' });
@@ -124,14 +125,17 @@ export const CustomerDisplay: React.FC = () => {
 
   // IDLE State
   return (
-    <div className="h-screen w-screen bg-cafe-bg text-cafe-black flex flex-col items-center justify-center p-8 select-none">
-      <div className="text-center space-y-4">
-        <div className="w-20 h-20 mx-auto rounded-2xl bg-cafe-black text-cafe-bg flex items-center justify-center shadow-lg">
-          <Coffee size={40} />
+    <div className="h-[100dvh] w-full bg-cafe-bg text-cafe-black flex flex-col justify-between select-none">
+      <div className="flex-1 flex flex-col items-center justify-center p-8">
+        <div className="text-center space-y-4">
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-cafe-black text-cafe-bg flex items-center justify-center shadow-lg">
+            <Coffee size={40} />
+          </div>
+          <h1 className="text-4xl font-extrabold tracking-tight">Fizz & Brew</h1>
+          <p className="text-cafe-grey text-base font-medium">Specialty Coffee & Refreshing Sodas</p>
         </div>
-        <h1 className="text-4xl font-extrabold tracking-tight">Fizz & Brew</h1>
-        <p className="text-cafe-grey text-base font-medium">Specialty Coffee & Refreshing Sodas</p>
       </div>
+      <Footer />
     </div>
   );
 };

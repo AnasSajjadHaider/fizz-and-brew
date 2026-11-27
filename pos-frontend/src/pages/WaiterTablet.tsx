@@ -17,6 +17,7 @@ import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { Product, ProductVariant } from '../components/pos/ProductCard';
 import type { Category } from './CashierPOS';
 import { CartItem } from '../components/CartSidebar';
+import { Footer } from '../components/Footer';
 import { getProductImage } from '../services/beveragePlaceholders';
 import { api } from '../services/api';
 
@@ -776,7 +777,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   );
 
   return (
-    <div className="h-screen w-screen bg-cafe-bg p-3 sm:p-4 flex flex-col gap-3 overflow-hidden font-sans select-none relative">
+    <div className="h-[100dvh] w-full bg-cafe-bg p-3 sm:p-4 pb-0 sm:pb-0 flex flex-col gap-3 overflow-hidden font-sans select-none relative">
       {/* 1. FULL-WIDTH TOP HEADER BAR (Matches CashierPOS) */}
       <header className="h-14 flex items-center justify-between shrink-0 px-1 relative z-10">
         <div className="flex items-center gap-3.5">
@@ -1283,6 +1284,8 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
           </div>
         </div>
       )}
+
+      <Footer className="-mx-3 sm:-mx-4 w-[calc(100%+1.5rem)] sm:w-[calc(100%+2rem)]" />
     </div>
   );
 };

@@ -61,7 +61,7 @@ export const CustomersTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2">
           <Users size={17} className="text-cafe-black" />
           <h2 className="text-lg font-black tracking-tight text-cafe-black">Customers</h2>
@@ -70,7 +70,7 @@ export const CustomersTab: React.FC = () => {
           </span>
         </div>
 
-        <div className="relative w-60">
+        <div className="relative w-full sm:w-60">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
           <input
             type="text"
@@ -88,6 +88,7 @@ export const CustomersTab: React.FC = () => {
         </div>
       )}
 
+      {/* Customers Table (Mobile & Desktop) */}
       <div className="rounded-2xl border border-cafe-border bg-cafe-surface overflow-x-auto shadow-xs">
         {loading ? (
           <div className="p-10 text-center text-xs text-cafe-grey">Loading...</div>
@@ -96,16 +97,16 @@ export const CustomersTab: React.FC = () => {
         ) : (
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey uppercase tracking-widest text-[10px]">
-                <th className="py-3 px-3 w-8"></th>
-                <th className="py-3 px-4 font-bold">Phone</th>
-                <th className="py-3 px-4 font-bold">Name</th>
-                <th className="py-3 px-4 font-bold">Loyalty</th>
-                <th className="py-3 px-4 font-bold">Orders</th>
-                <th className="py-3 px-4 font-bold">Spent</th>
-                <th className="py-3 px-4 font-bold">Rewards</th>
-                <th className="py-3 px-4 font-bold">Last</th>
-                <th className="py-3 px-4 font-bold">Joined</th>
+              <tr className="border-b border-cafe-border bg-cafe-bg/50 text-cafe-grey uppercase tracking-widest text-[10px] whitespace-nowrap">
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-3 w-8 border-r border-cafe-border/60"></th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Phone</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Name</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Loyalty</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Orders</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Spent</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Rewards</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold border-r border-cafe-border/60">Last</th>
+                <th className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-bold">Joined</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cafe-border/80">
@@ -116,41 +117,41 @@ export const CustomersTab: React.FC = () => {
                   <React.Fragment key={cust.id}>
                     <tr
                       onClick={() => setExpandedId(isExpanded ? null : cust.id)}
-                      className="hover:bg-cafe-bg/45 transition-colors cursor-pointer"
+                      className="hover:bg-cafe-bg/45 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <td className="py-3 px-3 text-cafe-grey">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-3 text-cafe-grey border-r border-cafe-border/60">
                         {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-mono tabular-nums font-bold text-cafe-black border-r border-cafe-border/60">
                         {cust.phone || '—'}
                       </td>
-                      <td className="py-3 px-4 font-semibold text-cafe-black">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-semibold text-cafe-black border-r border-cafe-border/60">
                         {cust.name || '—'}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 border-r border-cafe-border/60">
                         <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-bold text-cafe-black">
                           {cust.loyaltyPoints} / {targetOrders}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-mono tabular-nums font-bold text-cafe-black border-r border-cafe-border/60">
                         {cust.totalVisits}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-cafe-black">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-mono tabular-nums font-bold text-cafe-black border-r border-cafe-border/60">
                         Rs. {(cust.totalSpent ?? 0).toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-cafe-grey">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 font-mono tabular-nums font-semibold text-cafe-grey border-r border-cafe-border/60">
                         {cust.rewardsRedeemed}x
                       </td>
-                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 text-cafe-grey tabular-nums border-r border-cafe-border/60">
                         {formatDate(cust.lastOrderAt)}
                       </td>
-                      <td className="py-3 px-4 text-cafe-grey tabular-nums">
+                      <td className="py-2.5 px-2.5 sm:py-3 sm:px-4 text-cafe-grey tabular-nums">
                         {formatDate(cust.createdAt)}
                       </td>
                     </tr>
                     {isExpanded && (
                       <tr className="bg-cafe-bg/45">
-                        <td colSpan={9} className="px-5 py-3 border-t border-dashed border-cafe-border">
+                        <td colSpan={9} className="px-4 sm:px-5 py-3 border-t border-dashed border-cafe-border">
                           <div className="text-[10px] font-extrabold uppercase tracking-widest text-cafe-grey mb-1.5">
                             Bills ({invoices.length})
                           </div>
