@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
@@ -7,6 +8,8 @@ import { DiscountService } from '../services/DiscountService.js';
 import { EscPosGenerator, PaperWidth } from '../services/EscPosGenerator.js';
 import { normalizePhone, getOrCreateLoyaltyConfig } from './loyaltyController.js';
 import { getOrCreateTaxConfig, calculateTaxForPayment } from './taxController.js';
+import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
+import { bumpActiveShiftVersion } from './shiftController.js';
 import { CreateOrderSchema, AddOrderItemsSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
 
 // Ephemeral in-memory store for live "Ready to Serve" & "Collected" floor notifications (no DB bloat)
@@ -18,67 +21,145 @@ const bumpActiveOrdersVersion = () => {
   activeOrdersVersion += 1;
 };
 
+const ORDER_ITEMS_RESPONSE_SELECT = {
+  items: {
+    select: {
+      id: true,
+      orderId: true,
+      productVariantId: true,
+      quantity: true,
+      unitPrice: true,
+      subtotal: true,
+      notes: true,
+      productVariant: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          product: {
+            select: {
+              id: true,
+              name: true,
+              isKitchenItem: true,
+            },
+          },
+        },
+      },
+      modifiers: {
+        select: {
+          id: true,
+          modifierId: true,
+          extraPrice: true,
+          modifier: {
+            select: {
+              id: true,
+              name: true,
+              extraPrice: true,
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+async function batchUpdateIngredientStocks(
+  tx: Prisma.TransactionClient,
+  deltas: Map<string, number>,
+  sign: 1 | -1
+): Promise<void> {
+  if (deltas.size === 0) return;
+  const payload = Array.from(deltas.entries()).map(([id, qty]) => ({
+    id,
+    delta: sign * qty,
+  }));
+  await tx.$executeRaw`
+    UPDATE "Ingredient" i
+    SET "currentStock" = i."currentStock" + v.delta,
+        "updatedAt" = NOW()
+    FROM jsonb_to_recordset(${JSON.stringify(payload)}::jsonb) AS v(id text, delta numeric)
+    WHERE i.id = v.id
+  `;
+}
+
+async function applyCustomerLoyaltyInTx(
+  tx: Prisma.TransactionClient,
+  customerId: string | null
+): Promise<{ loyaltyPoints: number; targetOrders: number; completed: boolean } | null> {
+  if (!customerId) return null;
+
+  const loyaltyCfg = await getOrCreateLoyaltyConfig(tx);
+  if (!loyaltyCfg.isEnabled) {
+    await tx.$executeRaw`
+      UPDATE "Customer"
+      SET "totalVisits" = "totalVisits" + 1, "updatedAt" = NOW()
+      WHERE id = ${customerId}
+    `;
+    return null;
+  }
+
+  const target = loyaltyCfg.targetOrders;
+  const rows = await tx.$queryRaw<Array<{ nextPoints: number; completed: boolean }>>`
+    UPDATE "Customer"
+    SET
+      "totalVisits" = "totalVisits" + 1,
+      "loyaltyPoints" = CASE WHEN "loyaltyPoints" + 1 >= ${target} THEN 0 ELSE "loyaltyPoints" + 1 END,
+      "rewardsRedeemed" = CASE WHEN "loyaltyPoints" + 1 >= ${target} THEN "rewardsRedeemed" + 1 ELSE "rewardsRedeemed" END,
+      "updatedAt" = NOW()
+    WHERE id = ${customerId}
+    RETURNING
+      CASE WHEN "loyaltyPoints" = 0 THEN ${target} ELSE "loyaltyPoints" END AS "nextPoints",
+      ("loyaltyPoints" = 0) AS "completed"
+  `;
+
+  if (rows.length === 0) return null;
+  return {
+    loyaltyPoints: Number(rows[0].nextPoints),
+    targetOrders: target,
+    completed: Boolean(rows[0].completed),
+  };
+}
+
+async function syncOrderInvoiceCounter(): Promise<void> {
+  const maxRows = await prisma.$queryRaw<Array<{ maxSeq: number }>>`
+    SELECT COALESCE(MAX(SUBSTRING("invoiceNumber" FROM 4)::int), 1000)::int AS "maxSeq"
+    FROM "Order"
+    WHERE "invoiceNumber" ~ '^FB-[0-9]+$'
+  `;
+  const maxSeq = Math.max(1000, Number(maxRows[0]?.maxSeq ?? 1000));
+  await prisma.$executeRaw`
+    INSERT INTO "SystemCounter" (id, value, "updatedAt")
+    VALUES ('ORDER_INVOICE', ${maxSeq}, NOW())
+    ON CONFLICT (id) DO UPDATE
+    SET value = GREATEST("SystemCounter".value, ${maxSeq}), "updatedAt" = NOW()
+  `;
+}
+
 async function getNextInvoiceNumber(tx: Prisma.TransactionClient): Promise<string> {
-  const counterId = 'ORDER_INVOICE';
-  let nextVal: number;
-
-  try {
-    const updated = await tx.systemCounter.update({
-      where: { id: counterId },
-      data: { value: { increment: 1 } },
-      select: { value: true },
-    });
-    nextVal = updated.value;
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
-      const totalOrders = await tx.order.count();
-      const initialVal = 1000 + totalOrders + 1;
-      try {
-        const created = await tx.systemCounter.create({
-          data: { id: counterId, value: initialVal },
-          select: { value: true },
-        });
-        nextVal = created.value;
-      } catch (createErr) {
-        if (createErr instanceof Prisma.PrismaClientKnownRequestError && createErr.code === 'P2002') {
-          const updated = await tx.systemCounter.update({
-            where: { id: counterId },
-            data: { value: { increment: 1 } },
-            select: { value: true },
-          });
-          nextVal = updated.value;
-        } else {
-          throw createErr;
-        }
-      }
-    } else {
-      throw err;
-    }
+  const rows = await tx.$queryRaw<Array<{ value: number }>>`
+    UPDATE "SystemCounter"
+    SET value = value + 1, "updatedAt" = NOW()
+    WHERE id = 'ORDER_INVOICE'
+    RETURNING value
+  `;
+  if (rows.length > 0) {
+    return `FB-${rows[0].value}`;
   }
 
-  const collision = await tx.order.findUnique({
-    where: { invoiceNumber: `FB-${nextVal}` },
-    select: { id: true },
-  });
-
-  if (collision) {
-    const fbOrders = await tx.order.findMany({
-      where: { invoiceNumber: { startsWith: 'FB-' } },
-      select: { invoiceNumber: true },
-    });
-    const maxNum = fbOrders.reduce((max, o) => {
-      const n = Number(o.invoiceNumber.replace('FB-', ''));
-      return Number.isFinite(n) && n > max ? n : max;
-    }, nextVal);
-    nextVal = maxNum + 1;
-    await tx.systemCounter.upsert({
-      where: { id: counterId },
-      update: { value: nextVal },
-      create: { id: counterId, value: nextVal },
-    });
-  }
-
-  return `FB-${nextVal}`;
+  const maxRows = await tx.$queryRaw<Array<{ maxSeq: number }>>`
+    SELECT COALESCE(MAX(SUBSTRING("invoiceNumber" FROM 4)::int), 1000)::int AS "maxSeq"
+    FROM "Order"
+    WHERE "invoiceNumber" ~ '^FB-[0-9]+$'
+  `;
+  const initNext = Math.max(1000, Number(maxRows[0]?.maxSeq ?? 1000)) + 1;
+  const upserted = await tx.$queryRaw<Array<{ value: number }>>`
+    INSERT INTO "SystemCounter" (id, value, "updatedAt")
+    VALUES ('ORDER_INVOICE', ${initNext}, NOW())
+    ON CONFLICT (id) DO UPDATE
+    SET value = GREATEST("SystemCounter".value + 1, ${initNext}), "updatedAt" = NOW()
+    RETURNING value
+  `;
+  return `FB-${upserted[0].value}`;
 }
 
 export async function createOrder(req: Request, res: Response) {
@@ -104,17 +185,42 @@ export async function createOrder(req: Request, res: Response) {
     return res.status(403).json({ error: 'Only cashiers or admins can collect payments' });
   }
 
-  // Batch-fetch variants (with recipes if paying atomically) and modifiers in parallel
+  // Batch-fetch only required fields for variants (with recipes if paying atomically) and modifiers
   const uniqueVariantIds = [...new Set(items.map((i) => i.productVariantId))];
   const uniqueModifierIds = [...new Set(items.flatMap((i) => i.modifierIds))];
 
   const [variants, modifiers] = await Promise.all([
     prisma.productVariant.findMany({
       where: { id: { in: uniqueVariantIds } },
-      include: payment ? { recipes: { include: { items: true } } } : undefined,
+      select: {
+        id: true,
+        price: true,
+        ...(payment
+          ? {
+              recipes: {
+                take: 1,
+                select: {
+                  items: {
+                    select: {
+                      ingredientId: true,
+                      quantityRequired: true,
+                    },
+                  },
+                },
+              },
+            }
+          : {}),
+      },
     }),
     uniqueModifierIds.length > 0
-      ? prisma.modifier.findMany({ where: { id: { in: uniqueModifierIds } } })
+      ? prisma.modifier.findMany({
+          where: { id: { in: uniqueModifierIds } },
+          select: {
+            id: true,
+            extraPrice: true,
+            ...(payment ? { ingredientId: true, ingredientQuantity: true } : {}),
+          },
+        })
       : Promise.resolve([]),
   ]);
 
@@ -156,169 +262,219 @@ export async function createOrder(req: Request, res: Response) {
     });
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    // Find active cashier shift (Mandatory: orders cannot be created without an open register)
-    const activeShift = await tx.shift.findFirst({
-      where: { status: 'OPEN' },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!activeShift) {
-      return { noShift: true as const };
-    }
-
-    // Shift-scoped atomic token counter: resets to 1 only when a new shift opens,
-    // so cafes operating past midnight never reset mid-shift.
-    const updatedShift = await tx.shift.update({
-      where: { id: activeShift.id },
-      data: { tokenCounter: { increment: 1 } },
-      select: { tokenCounter: true },
-    });
-    const dailyTokenNumber = updatedShift.tokenCounter;
-
-    // Atomic sequential invoice number (FB-1001, FB-1002, ...)
-    const invoiceNumber = await getNextInvoiceNumber(tx);
-
-    // Calculate discount (either active Promotion OR manual Flat/% discount)
-    let discountAmount = 0;
-    let grandTotal = subtotal;
-    let appliedPromotionId: string | undefined = undefined;
-
-    if (promotionId) {
-      const promo = await tx.promotion.findUnique({ where: { id: promotionId } });
-      if (!promo || !promo.isActive) {
-        return { errorStatus: 400 as const, errorMessage: 'Coupon is invalid or disabled' };
+  const runOrderTx = () =>
+    prisma.$transaction(async (tx) => {
+      // Atomically locate open shift & increment token counter in 1 DB roundtrip
+      const shiftRows = await tx.$queryRaw<Array<{ id: string; tokenCounter: number }>>`
+        UPDATE "Shift"
+        SET "tokenCounter" = "tokenCounter" + 1
+        WHERE id = (
+          SELECT id FROM "Shift"
+          WHERE status = 'OPEN'
+          ORDER BY "createdAt" DESC
+          LIMIT 1
+        )
+        RETURNING id, "tokenCounter"
+      `;
+      const activeShift = shiftRows[0];
+      if (!activeShift) {
+        return { noShift: true as const };
       }
-      const minOrder = Number(promo.minOrderAmount);
-      if (minOrder > 0 && subtotal < minOrder) {
-        return { errorStatus: 400 as const, errorMessage: `Minimum order Rs. ${minOrder} required` };
-      }
-      const calc = DiscountService.calculateDiscount(subtotal, {
-        type: promo.type,
-        value: Number(promo.value),
-        minOrderAmount: minOrder,
-        isActive: promo.isActive,
-      });
-      discountAmount = calc.discountAmount;
-      grandTotal = calc.finalTotal;
-      appliedPromotionId = promo.id;
-    } else if (manualDiscountType && manualDiscountValue && manualDiscountValue > 0) {
-      const calc = DiscountService.calculateDiscount(subtotal, {
-        type: manualDiscountType,
-        value: manualDiscountValue,
-        minOrderAmount: 0,
-        isActive: true,
-      });
-      discountAmount = calc.discountAmount;
-      grandTotal = calc.finalTotal;
-    }
+      const dailyTokenNumber = Number(activeShift.tokenCounter);
 
-    // Handle optional customer registration/lookup (normalized phone as unique ID)
-    let customerId: string | undefined = undefined;
-    let resolvedCustomerName = customerName;
-    const cleanPhone = customerPhone ? normalizePhone(customerPhone) : '';
-    if (cleanPhone) {
-      let customer = await tx.customer.findUnique({ where: { phone: cleanPhone } });
-      if (customer) {
-        customerId = customer.id;
-        // Once a customer's name is saved, never overwrite it
-        if (customerName && !customer.name) {
-          await tx.customer.update({
-            where: { id: customer.id },
-            data: { name: customerName },
-          });
-        }
-        resolvedCustomerName = customer.name || customerName;
-      } else {
-        customer = await tx.customer.create({
-          data: {
-            phone: cleanPhone,
-            name: customerName || null,
-            totalVisits: 0,
-            loyaltyPoints: 0,
-            rewardsRedeemed: 0,
-          },
+      // Atomic sequential invoice number (FB-1001, FB-1002, ...)
+      const invoiceNumber = await getNextInvoiceNumber(tx);
+
+      // Calculate discount (either active Promotion OR manual Flat/% discount)
+      let discountAmount = 0;
+      let grandTotal = subtotal;
+      let appliedPromotionId: string | undefined = undefined;
+
+      if (promotionId) {
+        const promo = await tx.promotion.findUnique({
+          where: { id: promotionId },
+          select: { id: true, type: true, value: true, minOrderAmount: true, isActive: true },
         });
-        customerId = customer.id;
+        if (!promo || !promo.isActive) {
+          return { errorStatus: 400 as const, errorMessage: 'Coupon is invalid or disabled' };
+        }
+        const minOrder = Number(promo.minOrderAmount);
+        if (minOrder > 0 && subtotal < minOrder) {
+          return { errorStatus: 400 as const, errorMessage: `Minimum order Rs. ${minOrder} required` };
+        }
+        const calc = DiscountService.calculateDiscount(subtotal, {
+          type: promo.type,
+          value: Number(promo.value),
+          minOrderAmount: minOrder,
+          isActive: promo.isActive,
+        });
+        discountAmount = calc.discountAmount;
+        grandTotal = calc.finalTotal;
+        appliedPromotionId = promo.id;
+      } else if (manualDiscountType && manualDiscountValue && manualDiscountValue > 0) {
+        const calc = DiscountService.calculateDiscount(subtotal, {
+          type: manualDiscountType,
+          value: manualDiscountValue,
+          minOrderAmount: 0,
+          isActive: true,
+        });
+        discountAmount = calc.discountAmount;
+        grandTotal = calc.finalTotal;
       }
-    }
 
-    const order = await tx.order.create({
-      data: {
-        invoiceNumber,
-        dailyTokenNumber,
-        orderType,
-        tableNumber,
-        customerId,
-        customerName: resolvedCustomerName,
-        customerPhone: cleanPhone || undefined,
-        shiftId: activeShift.id,
-        createdByUserId: userId,
-        status: 'PUNCHED',
-        kotPrintedAt: new Date(),
-        subtotal,
-        discountAmount,
-        grandTotal,
-        promotionId: appliedPromotionId,
-        items: {
-          create: orderItemsData,
-        },
-      },
-      include: {
-        items: {
-          include: {
-            productVariant: { include: { product: true } },
-            modifiers: { include: { modifier: true } },
+      // Atomic customer upsert (1 query, never overwrites existing saved name)
+      let customerId: string | undefined = undefined;
+      let resolvedCustomerName = customerName;
+      const cleanPhone = customerPhone ? normalizePhone(customerPhone) : '';
+      if (cleanPhone) {
+        const custRows = await tx.$queryRaw<Array<{ id: string; name: string | null }>>`
+          INSERT INTO "Customer" (id, phone, name, "totalVisits", "loyaltyPoints", "rewardsRedeemed", "createdAt", "updatedAt")
+          VALUES (${randomUUID()}, ${cleanPhone}, ${customerName || null}, 0, 0, 0, NOW(), NOW())
+          ON CONFLICT (phone) DO UPDATE
+          SET name = COALESCE("Customer".name, EXCLUDED.name),
+              "updatedAt" = NOW()
+          RETURNING id, name
+        `;
+        if (custRows[0]) {
+          customerId = custRows[0].id;
+          resolvedCustomerName = custRows[0].name || customerName;
+        }
+      }
+
+      if (payment) {
+        const itemsForDeduction = items.map((item) => {
+          const variant = variantMap.get(item.productVariantId) as any;
+          return {
+            productVariantId: item.productVariantId,
+            quantity: item.quantity,
+            recipe: variant?.recipes?.[0]
+              ? {
+                  items: variant.recipes[0].items.map((r: any) => ({
+                    ingredientId: r.ingredientId,
+                    quantityRequired: Number(r.quantityRequired),
+                  })),
+                }
+              : null,
+            modifiers: item.modifierIds.map((modId) => {
+              const mod = modifierMap.get(modId) as any;
+              return {
+                modifierId: modId,
+                ingredientId: mod?.ingredientId ?? null,
+                ingredientQuantity: mod?.ingredientQuantity ? Number(mod.ingredientQuantity) : null,
+              };
+            }),
+          };
+        });
+
+        const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
+        const taxCfg = await getOrCreateTaxConfig(tx);
+        const netAmount = Math.max(0, subtotal - discountAmount);
+        const taxCalc = calculateTaxForPayment(
+          netAmount,
+          payment.paymentMethod,
+          {
+            isEnabled: taxCfg.isEnabled,
+            cashRate: Number(taxCfg.cashRate),
+            cardRate: Number(taxCfg.cardRate),
           },
-        },
-      },
-    });
+          payment.amountPaidCard,
+          payment.amountPaidCash
+        );
 
-    if (payment) {
-      const itemsForDeduction = items.map((item) => {
-        const variant = variantMap.get(item.productVariantId) as any;
-        return {
-          productVariantId: item.productVariantId,
-          quantity: item.quantity,
-          recipe: variant?.recipes?.[0]
-            ? {
-              items: variant.recipes[0].items.map((r: any) => ({
-                ingredientId: r.ingredientId,
-                quantityRequired: Number(r.quantityRequired),
-              })),
-            }
-            : null,
-          modifiers: item.modifierIds.map((modId) => {
-            const mod = modifierMap.get(modId);
-            return {
-              modifierId: modId,
-              ingredientId: mod?.ingredientId ?? null,
-              ingredientQuantity: mod?.ingredientQuantity ? Number(mod.ingredientQuantity) : null,
-            };
+        const finalCash = payment.paymentMethod === 'CASH' ? taxCalc.grandTotal : payment.amountPaidCash;
+        const finalCard = payment.paymentMethod === 'CARD' ? taxCalc.grandTotal : payment.amountPaidCard;
+        const finalChangeDue =
+          payment.cashTendered && payment.cashTendered > finalCash
+            ? Math.round((payment.cashTendered - finalCash) * 100) / 100
+            : 0;
+
+        const now = new Date();
+        const [, loyalty, order] = await Promise.all([
+          batchUpdateIngredientStocks(tx, deductions, -1),
+          applyCustomerLoyaltyInTx(tx, customerId ?? null),
+          tx.order.create({
+            data: {
+              invoiceNumber,
+              dailyTokenNumber,
+              orderType,
+              tableNumber,
+              customerId,
+              customerName: resolvedCustomerName,
+              customerPhone: cleanPhone || undefined,
+              shiftId: activeShift.id,
+              createdByUserId: userId,
+              cashierId: userId,
+              status: 'PAID',
+              kotPrintedAt: now,
+              paidAt: now,
+              subtotal,
+              discountAmount,
+              taxRate: taxCalc.taxRate,
+              taxAmount: taxCalc.taxAmount,
+              grandTotal: taxCalc.grandTotal,
+              promotionId: appliedPromotionId,
+              paymentMethod: payment.paymentMethod,
+              amountPaidCash: finalCash,
+              amountPaidCard: finalCard,
+              amountPaidDigital: payment.amountPaidDigital,
+              cashTendered: payment.cashTendered,
+              changeDue: finalChangeDue,
+              items: { create: orderItemsData },
+            },
+            include: ORDER_ITEMS_RESPONSE_SELECT,
           }),
+        ]);
+
+        return {
+          noShift: false as const,
+          wasPaid: true as const,
+          order,
+          loyalty,
+          deductions,
         };
+      }
+
+      const order = await tx.order.create({
+        data: {
+          invoiceNumber,
+          dailyTokenNumber,
+          orderType,
+          tableNumber,
+          customerId,
+          customerName: resolvedCustomerName,
+          customerPhone: cleanPhone || undefined,
+          shiftId: activeShift.id,
+          createdByUserId: userId,
+          status: 'PUNCHED',
+          kotPrintedAt: new Date(),
+          subtotal,
+          discountAmount,
+          grandTotal,
+          promotionId: appliedPromotionId,
+          items: { create: orderItemsData },
+        },
+        include: ORDER_ITEMS_RESPONSE_SELECT,
       });
 
-      const settled = await settleOrderInTx(tx, {
-        orderId: order.id,
-        orderSubtotal: subtotal,
-        orderDiscountAmount: discountAmount,
-        orderCustomerId: customerId ?? null,
-        itemsForDeduction,
-        cashierId: userId,
-        paymentData: payment,
-      });
+      return { noShift: false as const, wasPaid: false as const, order };
+    }, { maxWait: 10000, timeout: 15000 });
 
-      return {
-        noShift: false as const,
-        order: settled.paidOrder,
-        loyalty: settled.loyalty,
-        deductions: settled.deductions,
-      };
+  let result;
+  try {
+    result = await runOrderTx();
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === 'P2002' &&
+      Array.isArray(err.meta?.target) &&
+      err.meta.target.includes('invoiceNumber')
+    ) {
+      await syncOrderInvoiceCounter();
+      result = await runOrderTx();
+    } else {
+      throw err;
     }
-
-    return { noShift: false as const, order };
-  }, { maxWait: 10000, timeout: 15000 });
+  }
 
   if ('noShift' in result && result.noShift) {
     return res.status(403).json({
@@ -332,6 +488,10 @@ export async function createOrder(req: Request, res: Response) {
   }
 
   bumpActiveOrdersVersion();
+  bumpActiveShiftVersion();
+  if (result.wasPaid) {
+    invalidateAnalyticsCache();
+  }
 
   return res.status(201).json({
     order: result.order,
@@ -403,16 +563,6 @@ async function settleOrderInTx(
 
   const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
 
-  // A. Deduct inventory stock atomically
-  await Promise.all(
-    Array.from(deductions.entries()).map(([ingredientId, qtyToDeduct]) =>
-      tx.ingredient.update({
-        where: { id: ingredientId },
-        data: { currentStock: { decrement: qtyToDeduct } },
-      })
-    )
-  );
-
   // B. Calculate SRB Split Tax & Mark Order as PAID
   const taxCfg = await getOrCreateTaxConfig(tx);
   const netAmount = Math.max(0, orderSubtotal - orderDiscountAmount);
@@ -439,67 +589,28 @@ async function settleOrderInTx(
     select: { id: true },
   });
 
-  const paidOrder = await tx.order.update({
-    where: { id: orderId },
-    data: {
-      status: 'PAID',
-      ...(currentOpenShift ? { shiftId: currentOpenShift.id } : {}),
-      cashierId,
-      paymentMethod,
-      taxRate: taxCalc.taxRate,
-      taxAmount: taxCalc.taxAmount,
-      grandTotal: taxCalc.grandTotal,
-      amountPaidCash: finalCash,
-      amountPaidCard: finalCard,
-      amountPaidDigital,
-      cashTendered,
-      changeDue: finalChangeDue,
-      paidAt: new Date(),
-    },
-  });
-
-  // C. Award or reset Customer Loyalty points atomically on PAID order
-  let loyaltySummary: {
-    loyaltyPoints: number;
-    targetOrders: number;
-    completed: boolean;
-  } | null = null;
-
-  if (orderCustomerId) {
-    const loyaltyCfg = await getOrCreateLoyaltyConfig(tx);
-    const customer = await tx.customer.findUnique({
-      where: { id: orderCustomerId },
-      select: { id: true, loyaltyPoints: true },
-    });
-    if (customer) {
-      if (loyaltyCfg.isEnabled) {
-        const completesTarget = customer.loyaltyPoints + 1 >= loyaltyCfg.targetOrders;
-        await tx.customer.update({
-          where: { id: customer.id },
-          data: completesTarget
-            ? {
-              totalVisits: { increment: 1 },
-              loyaltyPoints: 0,
-              rewardsRedeemed: { increment: 1 },
-            }
-            : {
-              totalVisits: { increment: 1 },
-              loyaltyPoints: { increment: 1 },
-            },
-        });
-        loyaltySummary = {
-          loyaltyPoints: completesTarget ? loyaltyCfg.targetOrders : customer.loyaltyPoints + 1,
-          targetOrders: loyaltyCfg.targetOrders,
-          completed: completesTarget,
-        };
-      } else {
-        await tx.customer.update({
-          where: { id: customer.id },
-          data: { totalVisits: { increment: 1 } },
-        });
-      }
-    }
-  }
+  const [, paidOrder, loyaltySummary] = await Promise.all([
+    batchUpdateIngredientStocks(tx, deductions, -1),
+    tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: 'PAID',
+        ...(currentOpenShift ? { shiftId: currentOpenShift.id } : {}),
+        cashierId,
+        paymentMethod,
+        taxRate: taxCalc.taxRate,
+        taxAmount: taxCalc.taxAmount,
+        grandTotal: taxCalc.grandTotal,
+        amountPaidCash: finalCash,
+        amountPaidCard: finalCard,
+        amountPaidDigital,
+        cashTendered,
+        changeDue: finalChangeDue,
+        paidAt: new Date(),
+      },
+    }),
+    applyCustomerLoyaltyInTx(tx, orderCustomerId),
+  ]);
 
   return { paidOrder, loyalty: loyaltySummary, deductions };
 }
@@ -513,18 +624,41 @@ export async function collectPayment(req: Request, res: Response) {
 
   const order = await prisma.order.findUnique({
     where: { id },
-    include: {
+    select: {
+      id: true,
+      status: true,
+      subtotal: true,
+      discountAmount: true,
+      customerId: true,
       items: {
-        include: {
+        select: {
+          productVariantId: true,
+          quantity: true,
           productVariant: {
-            include: {
+            select: {
               recipes: {
-                include: { items: true },
+                take: 1,
+                select: {
+                  items: {
+                    select: {
+                      ingredientId: true,
+                      quantityRequired: true,
+                    },
+                  },
+                },
               },
             },
           },
           modifiers: {
-            include: { modifier: true },
+            select: {
+              modifierId: true,
+              modifier: {
+                select: {
+                  ingredientId: true,
+                  ingredientQuantity: true,
+                },
+              },
+            },
           },
         },
       },
@@ -538,17 +672,20 @@ export async function collectPayment(req: Request, res: Response) {
   if (order.status === 'PAID') {
     return res.status(400).json({ error: 'Order is already paid' });
   }
+  if (order.status === 'CANCELLED') {
+    return res.status(400).json({ error: 'Cannot pay a cancelled order' });
+  }
 
   const itemsForDeduction = order.items.map((item) => ({
     productVariantId: item.productVariantId,
     quantity: item.quantity,
     recipe: item.productVariant.recipes[0]
       ? {
-        items: item.productVariant.recipes[0].items.map((r) => ({
-          ingredientId: r.ingredientId,
-          quantityRequired: Number(r.quantityRequired),
-        })),
-      }
+          items: item.productVariant.recipes[0].items.map((r) => ({
+            ingredientId: r.ingredientId,
+            quantityRequired: Number(r.quantityRequired),
+          })),
+        }
       : null,
     modifiers: item.modifiers.map((m) => ({
       modifierId: m.modifierId,
@@ -558,8 +695,23 @@ export async function collectPayment(req: Request, res: Response) {
   }));
 
   const result = await prisma.$transaction(
-    (tx) =>
-      settleOrderInTx(tx, {
+    async (tx) => {
+      // Lock order row to guarantee idempotent single-settlement under concurrent requests
+      const locked = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
+      `;
+      const currentStatus = locked[0]?.status;
+      if (!currentStatus) {
+        return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+      }
+      if (currentStatus === 'PAID') {
+        return { errorStatus: 400 as const, errorMessage: 'Order is already paid' };
+      }
+      if (currentStatus === 'CANCELLED') {
+        return { errorStatus: 400 as const, errorMessage: 'Cannot pay a cancelled order' };
+      }
+
+      const settled = await settleOrderInTx(tx, {
         orderId: id,
         orderSubtotal: Number(order.subtotal),
         orderDiscountAmount: Number(order.discountAmount),
@@ -567,19 +719,28 @@ export async function collectPayment(req: Request, res: Response) {
         itemsForDeduction,
         cashierId: req.user!.userId,
         paymentData: parsed.data,
-      }),
+      });
+
+      return { errorStatus: null, settled };
+    },
     { maxWait: 10000, timeout: 15000 }
   );
+
+  if (result.errorStatus) {
+    return res.status(result.errorStatus).json({ error: result.errorMessage });
+  }
 
   readyOrderIds.delete(id);
   collectedOrderIds.delete(id);
   bumpActiveOrdersVersion();
+  bumpActiveShiftVersion();
+  invalidateAnalyticsCache();
 
   return res.json({
     success: true,
-    order: result.paidOrder,
-    loyalty: result.loyalty,
-    deductions: Object.fromEntries(result.deductions),
+    order: result.settled.paidOrder,
+    loyalty: result.settled.loyalty,
+    deductions: Object.fromEntries(result.settled.deductions),
   });
 }
 
@@ -752,6 +913,7 @@ export async function cancelOrder(req: Request, res: Response) {
   // Verify Admin password
   const admins = await prisma.user.findMany({
     where: { role: UserRole.SUPER_ADMIN, isActive: true },
+    select: { id: true, passwordHash: true },
   });
 
   let authorizedAdmin = null;
@@ -769,18 +931,39 @@ export async function cancelOrder(req: Request, res: Response) {
 
   const order = await prisma.order.findUnique({
     where: { id },
-    include: {
+    select: {
+      id: true,
+      status: true,
+      customerId: true,
       items: {
-        include: {
+        select: {
+          productVariantId: true,
+          quantity: true,
           productVariant: {
-            include: {
+            select: {
               recipes: {
-                include: { items: true },
+                take: 1,
+                select: {
+                  items: {
+                    select: {
+                      ingredientId: true,
+                      quantityRequired: true,
+                    },
+                  },
+                },
               },
             },
           },
           modifiers: {
-            include: { modifier: true },
+            select: {
+              modifierId: true,
+              modifier: {
+                select: {
+                  ingredientId: true,
+                  ingredientQuantity: true,
+                },
+              },
+            },
           },
         },
       },
@@ -797,78 +980,87 @@ export async function cancelOrder(req: Request, res: Response) {
   const wasPaid = order.status === 'PAID';
   const restorations = wasPaid
     ? RecipeDeductionService.calculateDeductions(
-      order.items.map((item) => ({
-        productVariantId: item.productVariantId,
-        quantity: item.quantity,
-        recipe: item.productVariant.recipes[0]
-          ? {
-            items: item.productVariant.recipes[0].items.map((r) => ({
-              ingredientId: r.ingredientId,
-              quantityRequired: Number(r.quantityRequired),
-            })),
-          }
-          : null,
-        modifiers: item.modifiers.map((m) => ({
-          modifierId: m.modifierId,
-          ingredientId: m.modifier.ingredientId,
-          ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
-        })),
-      }))
-    )
+        order.items.map((item) => ({
+          productVariantId: item.productVariantId,
+          quantity: item.quantity,
+          recipe: item.productVariant.recipes[0]
+            ? {
+                items: item.productVariant.recipes[0].items.map((r) => ({
+                  ingredientId: r.ingredientId,
+                  quantityRequired: Number(r.quantityRequired),
+                })),
+              }
+            : null,
+          modifiers: item.modifiers.map((m) => ({
+            modifierId: m.modifierId,
+            ingredientId: m.modifier.ingredientId,
+            ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
+          })),
+        }))
+      )
     : new Map<string, number>();
 
   // Update order status, reverse stock & loyalty if PAID, and log audit
-  const updated = await prisma.$transaction(async (tx) => {
-    if (wasPaid) {
-      await Promise.all(
-        Array.from(restorations.entries()).map(([ingredientId, qtyToRestore]) =>
-          tx.ingredient.update({
-            where: { id: ingredientId },
-            data: { currentStock: { increment: qtyToRestore } },
-          })
-        )
-      );
-
-      if (order.customerId) {
-        const cust = await tx.customer.findUnique({
-          where: { id: order.customerId },
-          select: { totalVisits: true, loyaltyPoints: true },
-        });
-        if (cust) {
-          await tx.customer.update({
-            where: { id: order.customerId },
-            data: {
-              totalVisits: Math.max(0, cust.totalVisits - 1),
-              loyaltyPoints: Math.max(0, cust.loyaltyPoints - 1),
-            },
-          });
-        }
-      }
+  const txResult = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ status: string }>>`
+      SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
+    `;
+    const currentStatus = locked[0]?.status;
+    if (!currentStatus) {
+      return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+    }
+    if (currentStatus === 'CANCELLED') {
+      return { errorStatus: 400 as const, errorMessage: 'Order is already cancelled' };
     }
 
-    const cancelled = await tx.order.update({
-      where: { id },
-      data: { status: 'CANCELLED' },
-    });
+    if (currentStatus === 'PAID') {
+      await Promise.all([
+        batchUpdateIngredientStocks(tx, restorations, 1),
+        order.customerId
+          ? tx.$executeRaw`
+              UPDATE "Customer"
+              SET
+                "totalVisits" = GREATEST(0, "totalVisits" - 1),
+                "loyaltyPoints" = GREATEST(0, "loyaltyPoints" - 1),
+                "updatedAt" = NOW()
+              WHERE id = ${order.customerId}
+            `
+          : Promise.resolve(),
+      ]);
+    }
 
-    await tx.orderAuditLog.create({
-      data: {
-        orderId: id,
-        action: 'ORDER_CANCELLED',
-        performedByUserId: req.user!.userId,
-        adminAuthorizedByUserId: authorizedAdmin.id,
-        reason,
-      },
-    });
+    const [cancelled] = await Promise.all([
+      tx.order.update({
+        where: { id },
+        data: { status: 'CANCELLED' },
+      }),
+      tx.orderAuditLog.create({
+        data: {
+          orderId: id,
+          action: 'ORDER_CANCELLED',
+          performedByUserId: req.user!.userId,
+          adminAuthorizedByUserId: authorizedAdmin.id,
+          reason,
+        },
+      }),
+    ]);
 
-    return cancelled;
+    return { errorStatus: null, cancelled };
   }, { maxWait: 10000, timeout: 15000 });
+
+  if (txResult.errorStatus) {
+    return res.status(txResult.errorStatus).json({ error: txResult.errorMessage });
+  }
 
   readyOrderIds.delete(id);
   collectedOrderIds.delete(id);
   bumpActiveOrdersVersion();
+  bumpActiveShiftVersion();
+  if (wasPaid) {
+    invalidateAnalyticsCache();
+  }
 
-  return res.json({ success: true, order: updated });
+  return res.json({ success: true, order: txResult.cancelled });
 }
 
 export async function getOrders(req: Request, res: Response) {
@@ -1015,13 +1207,21 @@ export async function getActiveOrders(req: Request, res: Response) {
     where: {
       status: 'PUNCHED',
     },
-    include: {
-      items: {
-        include: {
-          productVariant: { include: { product: true } },
-          modifiers: { include: { modifier: true } },
-        },
-      },
+    select: {
+      id: true,
+      invoiceNumber: true,
+      dailyTokenNumber: true,
+      orderType: true,
+      tableNumber: true,
+      customerName: true,
+      customerPhone: true,
+      status: true,
+      subtotal: true,
+      discountAmount: true,
+      grandTotal: true,
+      kotPrintedAt: true,
+      createdAt: true,
+      ...ORDER_ITEMS_RESPONSE_SELECT,
     },
     orderBy: { createdAt: 'desc' },
   });

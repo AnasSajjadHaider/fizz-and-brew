@@ -15,7 +15,9 @@ import {
   getCachedAnalytics,
   setCachedAnalytics,
   invalidateAnalyticsCache,
+  menuCache,
 } from '../services/analyticsCache.js';
+import { invalidateUserAuthCache } from '../middleware/auth.js';
 import {
   HttpError,
   handleControllerError,
@@ -47,36 +49,35 @@ export async function getShiftHistory(req: Request, res: Response) {
         },
         orderBy: { createdAt: 'desc' },
       },
-      orders: {
-        where: { status: 'PAID' },
-        select: {
-          grandTotal: true,
-          amountPaidCash: true,
-          amountPaidCard: true,
-          amountPaidDigital: true,
-        },
-      },
     },
     orderBy: { createdAt: 'desc' },
     take: 50,
   });
 
+  const shiftIds = shifts.map((s) => s.id);
+  const orderGroups =
+    shiftIds.length > 0
+      ? await prisma.order.groupBy({
+          by: ['shiftId'],
+          where: { shiftId: { in: shiftIds }, status: 'PAID' },
+          _sum: {
+            grandTotal: true,
+            amountPaidCash: true,
+            amountPaidCard: true,
+            amountPaidDigital: true,
+          },
+          _count: { _all: true },
+        })
+      : [];
+
+  const orderAggMap = new Map(orderGroups.map((g) => [g.shiftId, g]));
+
   const formatted = shifts.map((s) => {
-    const totalCashSales = ShiftAccountingService.extractTotalCashSales(
-      s.orders.map((o) => ({
-        paymentMethod: 'CASH',
-        amountPaidCash: Number(o.amountPaidCash),
-      }))
-    );
-    const totalCardSales = ShiftAccountingService.roundCurrency(
-      s.orders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0)
-    );
-    const totalDigitalSales = ShiftAccountingService.roundCurrency(
-      s.orders.reduce((sum, o) => sum + Number(o.amountPaidDigital), 0)
-    );
-    const totalSales = ShiftAccountingService.roundCurrency(
-      s.orders.reduce((sum, o) => sum + Number(o.grandTotal), 0)
-    );
+    const agg = orderAggMap.get(s.id);
+    const totalCashSales = ShiftAccountingService.roundCurrency(Number(agg?._sum.amountPaidCash || 0));
+    const totalCardSales = ShiftAccountingService.roundCurrency(Number(agg?._sum.amountPaidCard || 0));
+    const totalDigitalSales = ShiftAccountingService.roundCurrency(Number(agg?._sum.amountPaidDigital || 0));
+    const totalSales = ShiftAccountingService.roundCurrency(Number(agg?._sum.grandTotal || 0));
 
     const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
       s.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
@@ -109,7 +110,7 @@ export async function getShiftHistory(req: Request, res: Response) {
         userName: m.user?.name || 'Staff',
         createdAt: m.createdAt,
       })),
-      ordersCount: s.orders.length,
+      ordersCount: agg?._count._all ?? 0,
     };
   });
 
@@ -126,64 +127,54 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  // Parallelize database queries to minimize latency over remote Neon DB
-  const [todayOrders, ingredients, activeCashiersCount, activeShift] = await Promise.all([
-    prisma.order.findMany({
+  // Parallelize database aggregates to minimize payload & latency over remote Neon DB
+  const [todayAgg, ingStatsRows, activeCashiersCount, activeShift] = await Promise.all([
+    prisma.order.aggregate({
       where: {
         status: 'PAID',
         createdAt: { gte: startOfDay },
       },
-      select: {
+      _sum: {
         grandTotal: true,
         taxAmount: true,
         amountPaidCash: true,
         amountPaidCard: true,
         amountPaidDigital: true,
       },
+      _count: { _all: true },
     }),
-    prisma.ingredient.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        currentStock: true,
-        lowStockThreshold: true,
-      },
-    }),
+    prisma.$queryRaw<Array<{ total: number; low_stock: number; negative_stock: number }>>`
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE "currentStock" <= "lowStockThreshold")::int AS low_stock,
+        COUNT(*) FILTER (WHERE "currentStock" < 0)::int AS negative_stock
+      FROM "Ingredient"
+      WHERE "isActive" = true
+    `,
     prisma.shift.count({
       where: { status: 'OPEN' },
     }),
     prisma.shift.findFirst({
       where: { status: 'OPEN' },
-      include: {
-        user: { select: { id: true, name: true, username: true } },
-        orders: {
-          where: { status: 'PAID' },
-          select: { grandTotal: true },
-        },
+      select: {
+        id: true,
+        startTime: true,
+        openingFloat: true,
+        user: { select: { name: true, username: true } },
       },
       orderBy: { createdAt: 'desc' },
     }),
   ]);
 
-  const totalRevenue = todayOrders.reduce((sum, o) => sum + Number(o.grandTotal), 0);
-  const todayTaxCollected = todayOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
-  const totalCash = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCash), 0);
-  const totalCard = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidCard), 0);
-  const totalDigital = todayOrders.reduce((sum, o) => sum + Number(o.amountPaidDigital), 0);
+  const activeShiftAgg = activeShift
+    ? await prisma.order.aggregate({
+        where: { shiftId: activeShift.id, status: 'PAID' },
+        _sum: { grandTotal: true },
+        _count: { _all: true },
+      })
+    : null;
 
-  let lowStockCount = 0;
-  let negativeStockCount = 0;
-
-  for (const ing of ingredients) {
-    const cur = Number(ing.currentStock);
-    const thr = Number(ing.lowStockThreshold);
-    if (cur < 0) {
-      negativeStockCount++;
-      lowStockCount++;
-    } else if (cur <= thr) {
-      lowStockCount++;
-    }
-  }
+  const ingStats = ingStatsRows[0] || { total: 0, low_stock: 0, negative_stock: 0 };
 
   const formattedShift = activeShift
     ? {
@@ -192,22 +183,22 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
         cashierUsername: activeShift.user.username,
         startTime: activeShift.startTime,
         openingFloat: Number(activeShift.openingFloat),
-        totalSales: activeShift.orders.reduce((sum, o) => sum + Number(o.grandTotal), 0),
-        ordersCount: activeShift.orders.length,
+        totalSales: Number(activeShiftAgg?._sum.grandTotal || 0),
+        ordersCount: activeShiftAgg?._count._all ?? 0,
       }
     : null;
 
   const summary = {
-    totalRevenue,
-    todayTaxCollected: Math.round(todayTaxCollected * 100) / 100,
-    totalCash,
-    totalCard,
-    totalDigital,
-    todayOrdersCount: todayOrders.length,
-    lowStockCount,
-    negativeStockCount,
+    totalRevenue: Number(todayAgg._sum.grandTotal || 0),
+    todayTaxCollected: Math.round(Number(todayAgg._sum.taxAmount || 0) * 100) / 100,
+    totalCash: Number(todayAgg._sum.amountPaidCash || 0),
+    totalCard: Number(todayAgg._sum.amountPaidCard || 0),
+    totalDigital: Number(todayAgg._sum.amountPaidDigital || 0),
+    todayOrdersCount: todayAgg._count._all,
+    lowStockCount: Number(ingStats.low_stock || 0),
+    negativeStockCount: Number(ingStats.negative_stock || 0),
     activeCashiersCount,
-    totalIngredientsCount: ingredients.length,
+    totalIngredientsCount: Number(ingStats.total || 0),
     activeShift: formattedShift,
   };
 
@@ -266,6 +257,7 @@ export async function updateStaffUser(req: Request, res: Response) {
       createdAt: true,
     },
   });
+  invalidateUserAuthCache(id);
 
   return res.json({ success: true, user: updated });
 }
@@ -290,6 +282,7 @@ export async function toggleUserStatus(req: Request, res: Response) {
       isActive: true,
     },
   });
+  invalidateUserAuthCache(id);
 
   return res.json({ success: true, user: updated });
 }
@@ -933,5 +926,6 @@ export async function upsertVariantRecipe(req: Request, res: Response) {
     return res.status(result.status).json({ error: result.error });
   }
 
+  menuCache.invalidate();
   return res.json({ success: true, recipeId: result.recipeId, itemsCount: result.itemsCount });
 }

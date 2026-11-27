@@ -143,14 +143,18 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
   useEffect(() => {
     loadData();
-    api
-      .searchCustomers('')
-      .then((res) => {
-        setLoyaltyTarget(res.targetOrders || 5);
-        sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
-      })
-      .catch(() => {});
-    const interval = setInterval(() => {
+    if (!sessionStorage.getItem('fb_cache_customers')) {
+      api
+        .searchCustomers('')
+        .then((res) => {
+          setLoyaltyTarget(res.targetOrders || 5);
+          sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
+        })
+        .catch(() => {});
+    }
+
+    const syncOrders = () => {
+      if (document.visibilityState === 'hidden') return;
       api
         .getActiveOrders(activeOrdersVersionRef.current)
         .then((res) => {
@@ -160,8 +164,17 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
           }
         })
         .catch(() => {});
-    }, 4000);
-    return () => clearInterval(interval);
+    };
+
+    const interval = setInterval(syncOrders, 4000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncOrders();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   // Instant local cache match + fast DB customer search

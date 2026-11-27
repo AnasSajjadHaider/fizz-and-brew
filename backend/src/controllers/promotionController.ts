@@ -2,6 +2,11 @@ import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { CreatePromotionSchema, UpdatePromotionSchema } from '@fizz-and-brew/shared';
+import {
+  promotionsAllCache,
+  promotionsActiveCache,
+  invalidatePromotionsCache,
+} from '../services/analyticsCache.js';
 
 function serializePromotion(promo: {
   id: string;
@@ -27,11 +32,29 @@ function serializePromotion(promo: {
 
 export async function getPromotions(req: Request, res: Response) {
   const activeOnly = req.query.activeOnly === 'true';
+  const cache = activeOnly ? promotionsActiveCache : promotionsAllCache;
+  const cached = cache.get();
+  if (cached) {
+    return res.json({ promotions: cached });
+  }
+
   const promotions = await prisma.promotion.findMany({
     where: activeOnly ? { isActive: true } : undefined,
     orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      type: true,
+      value: true,
+      minOrderAmount: true,
+      isActive: true,
+      createdAt: true,
+    },
   });
-  return res.json({ promotions: promotions.map(serializePromotion) });
+  const serialized = promotions.map(serializePromotion);
+  cache.set(serialized);
+  return res.json({ promotions: serialized });
 }
 
 export async function createPromotion(req: Request, res: Response) {
@@ -58,6 +81,7 @@ export async function createPromotion(req: Request, res: Response) {
         isActive: isActive ?? true,
       },
     });
+    invalidatePromotionsCache();
     return res.status(201).json({ promotion: serializePromotion(promotion) });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -100,6 +124,7 @@ export async function updatePromotion(req: Request, res: Response) {
       where: { id },
       data,
     });
+    invalidatePromotionsCache();
     return res.json({ promotion: serializePromotion(promotion) });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -123,6 +148,7 @@ export async function deletePromotion(req: Request, res: Response) {
     });
     await tx.promotion.delete({ where: { id } });
   });
+  invalidatePromotionsCache();
 
   return res.json({ success: true });
 }

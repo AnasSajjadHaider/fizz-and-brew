@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db/prisma.js';
+import { tablesCache } from '../services/analyticsCache.js';
 
 const DEFAULT_TABLES = [
   { name: 'T-01', label: 'T-01 (Ground)', capacity: 4, sortOrder: 1 },
@@ -10,28 +11,53 @@ const DEFAULT_TABLES = [
   { name: 'T-06', label: 'T-06 (Balcony)', capacity: 2, sortOrder: 6 },
 ];
 
+const TABLE_SELECT = {
+  id: true,
+  name: true,
+  label: true,
+  capacity: true,
+  sortOrder: true,
+  isActive: true,
+} as const;
+
 export async function getTables(req: Request, res: Response) {
   try {
+    const cached = tablesCache.get();
+    if (cached) {
+      return res.json({ success: true, tables: cached });
+    }
+
     let tables = await prisma.diningTable.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
+      select: TABLE_SELECT,
     });
 
     // Auto-seed default tables if table directory is fresh
     if (tables.length === 0) {
-      for (const t of DEFAULT_TABLES) {
-        await prisma.diningTable.upsert({
-          where: { name: t.name },
-          update: { isActive: true },
-          create: { ...t, isActive: true },
-        });
-      }
+      await prisma.diningTable.createMany({
+        data: DEFAULT_TABLES.map((t) => ({ ...t, isActive: true })),
+        skipDuplicates: true,
+      });
       tables = await prisma.diningTable.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
+        select: TABLE_SELECT,
       });
+      if (tables.length === 0) {
+        await prisma.diningTable.updateMany({
+          where: { name: { in: DEFAULT_TABLES.map((t) => t.name) } },
+          data: { isActive: true },
+        });
+        tables = await prisma.diningTable.findMany({
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+          select: TABLE_SELECT,
+        });
+      }
     }
 
+    tablesCache.set(tables);
     return res.json({ success: true, tables });
   } catch (err: any) {
     console.error('Error in getTables:', err);
@@ -74,6 +100,7 @@ export async function createTable(req: Request, res: Response) {
         isActive: true,
       },
     });
+    tablesCache.invalidate();
 
     return res.status(201).json({ success: true, table });
   } catch (err: any) {
@@ -97,6 +124,7 @@ export async function updateTable(req: Request, res: Response) {
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
       },
     });
+    tablesCache.invalidate();
 
     return res.json({ success: true, table });
   } catch (err: any) {
@@ -113,6 +141,7 @@ export async function deleteTable(req: Request, res: Response) {
       where: { id },
       data: { isActive: false },
     });
+    tablesCache.invalidate();
 
     return res.json({ success: true, message: 'Table removed successfully' });
   } catch (err: any) {

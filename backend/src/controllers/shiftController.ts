@@ -2,33 +2,53 @@ import { Request, Response } from 'express';
 import { prisma } from '../db/prisma.js';
 import { ShiftAccountingService } from '../services/ShiftAccountingService.js';
 import { OpenShiftSchema, CashMovementSchema, CloseShiftSchema } from '@fizz-and-brew/shared';
+import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
+
+let activeShiftVersion = 1;
+export function bumpActiveShiftVersion() {
+  activeShiftVersion += 1;
+}
+
+export interface ShiftOrderTotals {
+  cashSales: number;
+  cardSales: number;
+  digitalSales: number;
+  ordersCount: number;
+}
 
 /**
  * Standardizes the Active Shift payload across openShift, getActiveShift, and login.
  * Guarantees UTC ISO timestamps and computes stale shift telemetry.
  */
-export function formatActiveShift(shift: any) {
+export function formatActiveShift(shift: any, orderTotals?: ShiftOrderTotals) {
   if (!shift) return null;
 
   const orders = shift.orders || [];
   const movements = shift.movements || [];
 
-  const cashSales = ShiftAccountingService.extractTotalCashSales(
-    orders.map((o: any) => ({
-      paymentMethod: o.paymentMethod || 'CASH',
-      amountPaidCash: Number(o.amountPaidCash || 0),
-      amountPaidCard: Number(o.amountPaidCard || 0),
-      amountPaidDigital: Number(o.amountPaidDigital || 0),
-    }))
-  );
+  const cashSales = orderTotals
+    ? ShiftAccountingService.roundCurrency(orderTotals.cashSales)
+    : ShiftAccountingService.extractTotalCashSales(
+        orders.map((o: any) => ({
+          paymentMethod: o.paymentMethod || 'CASH',
+          amountPaidCash: Number(o.amountPaidCash || 0),
+          amountPaidCard: Number(o.amountPaidCard || 0),
+          amountPaidDigital: Number(o.amountPaidDigital || 0),
+        }))
+      );
 
-  const cardSales = ShiftAccountingService.roundCurrency(
-    orders.reduce((sum: number, o: any) => sum + Number(o.amountPaidCard || 0), 0)
-  );
-  const digitalSales = ShiftAccountingService.roundCurrency(
-    orders.reduce((sum: number, o: any) => sum + Number(o.amountPaidDigital || 0), 0)
-  );
+  const cardSales = orderTotals
+    ? ShiftAccountingService.roundCurrency(orderTotals.cardSales)
+    : ShiftAccountingService.roundCurrency(
+        orders.reduce((sum: number, o: any) => sum + Number(o.amountPaidCard || 0), 0)
+      );
+  const digitalSales = orderTotals
+    ? ShiftAccountingService.roundCurrency(orderTotals.digitalSales)
+    : ShiftAccountingService.roundCurrency(
+        orders.reduce((sum: number, o: any) => sum + Number(o.amountPaidDigital || 0), 0)
+      );
   const totalSales = ShiftAccountingService.roundCurrency(cashSales + cardSales + digitalSales);
+  const ordersCount = orderTotals ? orderTotals.ordersCount : orders.length;
 
   const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(movements);
 
@@ -64,7 +84,7 @@ export function formatActiveShift(shift: any) {
     cardSales,
     digitalSales,
     totalSales,
-    ordersCount: orders.length,
+    ordersCount,
     nextTokenNumber: (shift.tokenCounter ?? 0) + 1,
     cashIn,
     cashOut,
@@ -76,24 +96,40 @@ export function formatActiveShift(shift: any) {
   };
 }
 
+export async function getShiftPaidOrderTotals(shiftId: string): Promise<ShiftOrderTotals> {
+  const agg = await prisma.order.aggregate({
+    where: { shiftId, status: 'PAID' },
+    _sum: {
+      amountPaidCash: true,
+      amountPaidCard: true,
+      amountPaidDigital: true,
+    },
+    _count: { _all: true },
+  });
+  return {
+    cashSales: Number(agg._sum.amountPaidCash || 0),
+    cardSales: Number(agg._sum.amountPaidCard || 0),
+    digitalSales: Number(agg._sum.amountPaidDigital || 0),
+    ordersCount: agg._count._all,
+  };
+}
+
 export async function getNextInvoicePreview(): Promise<string> {
-  const [counter, fbOrders] = await Promise.all([
-    prisma.systemCounter.findUnique({
-      where: { id: 'ORDER_INVOICE' },
-      select: { value: true },
-    }),
-    prisma.order.findMany({
-      where: { invoiceNumber: { startsWith: 'FB-' } },
-      select: { invoiceNumber: true },
-    }),
-  ]);
-  const maxExisting = fbOrders.reduce((max, o) => {
-    const n = Number(o.invoiceNumber.replace('FB-', ''));
-    return Number.isFinite(n) && n > max ? n : max;
-  }, 1000);
-  const counterNext = counter ? counter.value + 1 : 1001;
-  const nextSeq = Math.max(counterNext, maxExisting + 1);
-  return `FB-${nextSeq}`;
+  const counter = await prisma.systemCounter.findUnique({
+    where: { id: 'ORDER_INVOICE' },
+    select: { value: true },
+  });
+  if (counter) {
+    return `FB-${counter.value + 1}`;
+  }
+
+  const rows = await prisma.$queryRaw<Array<{ maxSeq: number }>>`
+    SELECT COALESCE(MAX(SUBSTRING("invoiceNumber" FROM 4)::int), 1000)::int AS "maxSeq"
+    FROM "Order"
+    WHERE "invoiceNumber" ~ '^FB-[0-9]+$'
+  `;
+  const maxExisting = Number(rows[0]?.maxSeq ?? 1000);
+  return `FB-${Math.max(1000, maxExisting) + 1}`;
 }
 
 export async function openShift(req: Request, res: Response) {
@@ -108,7 +144,7 @@ export async function openShift(req: Request, res: Response) {
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.shift.findFirst({
       where: { status: 'OPEN' },
-      include: { user: { select: { name: true } } },
+      select: { id: true, userId: true, user: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
     });
     if (existing) {
@@ -130,16 +166,6 @@ export async function openShift(req: Request, res: Response) {
       },
       include: {
         user: { select: { id: true, name: true, username: true } },
-        movements: true,
-        orders: {
-          where: { status: 'PAID' },
-          select: {
-            paymentMethod: true,
-            amountPaidCash: true,
-            amountPaidCard: true,
-            amountPaidDigital: true,
-          },
-        },
       },
     });
 
@@ -150,15 +176,26 @@ export async function openShift(req: Request, res: Response) {
     return res.status(400).json({ error: result.message, shiftId: result.shiftId });
   }
 
+  bumpActiveShiftVersion();
+  invalidateAnalyticsCache();
+
   const nextInvoiceNumber = await getNextInvoicePreview();
   const formatted = {
-    ...formatActiveShift(result.shift),
+    ...formatActiveShift(
+      { ...result.shift, movements: [] },
+      { cashSales: 0, cardSales: 0, digitalSales: 0, ordersCount: 0 }
+    ),
     nextInvoiceNumber,
   };
-  return res.status(201).json({ shift: formatted, activeShift: formatted });
+  return res.status(201).json({ shift: formatted, activeShift: formatted, version: activeShiftVersion });
 }
 
 export async function getActiveShift(req: Request, res: Response) {
+  const sinceVersion = Number(req.query.sinceVersion);
+  if (Number.isFinite(sinceVersion) && sinceVersion === activeShiftVersion) {
+    return res.json({ unchanged: true, version: activeShiftVersion });
+  }
+
   const userId = req.user!.userId;
 
   const shift = await prisma.shift.findFirst({
@@ -168,31 +205,25 @@ export async function getActiveShift(req: Request, res: Response) {
     },
     include: {
       user: { select: { id: true, name: true, username: true } },
-      movements: true,
-      orders: {
-        where: { status: 'PAID' },
-        select: {
-          paymentMethod: true,
-          amountPaidCash: true,
-          amountPaidCard: true,
-          amountPaidDigital: true,
-        },
-      },
+      movements: { orderBy: { createdAt: 'desc' } },
     },
     orderBy: { createdAt: 'desc' },
   });
 
   if (!shift) {
-    return res.json({ activeShift: null });
+    return res.json({ unchanged: false, version: activeShiftVersion, activeShift: null });
   }
 
-  const nextInvoiceNumber = await getNextInvoicePreview();
+  const [orderTotals, nextInvoiceNumber] = await Promise.all([
+    getShiftPaidOrderTotals(shift.id),
+    getNextInvoicePreview(),
+  ]);
 
   const formatted = {
-    ...formatActiveShift(shift),
+    ...formatActiveShift(shift, orderTotals),
     nextInvoiceNumber,
   };
-  return res.json({ activeShift: formatted });
+  return res.json({ unchanged: false, version: activeShiftVersion, activeShift: formatted });
 }
 
 export async function recordCashMovement(req: Request, res: Response) {
@@ -216,15 +247,6 @@ export async function recordCashMovement(req: Request, res: Response) {
       include: {
         user: { select: { id: true, name: true, username: true } },
         movements: true,
-        orders: {
-          where: { status: 'PAID' },
-          select: {
-            paymentMethod: true,
-            amountPaidCash: true,
-            amountPaidCard: true,
-            amountPaidDigital: true,
-          },
-        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -233,20 +255,29 @@ export async function recordCashMovement(req: Request, res: Response) {
       return { error: 'No active shift found to record cash movement', status: 400 as const };
     }
 
-    const cashSales = ShiftAccountingService.extractTotalCashSales(
-      activeShift.orders.map((o) => ({
-        paymentMethod: o.paymentMethod || 'CASH',
-        amountPaidCash: Number(o.amountPaidCash || 0),
-        amountPaidCard: Number(o.amountPaidCard || 0),
-        amountPaidDigital: Number(o.amountPaidDigital || 0),
-      }))
-    );
+    const orderAgg = await tx.order.aggregate({
+      where: { shiftId: activeShift.id, status: 'PAID' },
+      _sum: {
+        amountPaidCash: true,
+        amountPaidCard: true,
+        amountPaidDigital: true,
+      },
+      _count: { _all: true },
+    });
+
+    const orderTotals: ShiftOrderTotals = {
+      cashSales: Number(orderAgg._sum.amountPaidCash || 0),
+      cardSales: Number(orderAgg._sum.amountPaidCard || 0),
+      digitalSales: Number(orderAgg._sum.amountPaidDigital || 0),
+      ordersCount: orderAgg._count._all,
+    };
+
     const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
       activeShift.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
     );
     const currentExpectedCash = ShiftAccountingService.calculateExpectedCash({
       openingFloat: ShiftAccountingService.roundCurrency(Number(activeShift.openingFloat || 0)),
-      cashSales,
+      cashSales: ShiftAccountingService.roundCurrency(orderTotals.cashSales),
       cashIn,
       cashOut,
     });
@@ -276,13 +307,15 @@ export async function recordCashMovement(req: Request, res: Response) {
     return {
       status: 201 as const,
       movement,
-      activeShift: formatActiveShift(updatedShift),
+      activeShift: formatActiveShift(updatedShift, orderTotals),
     };
   });
 
   if ('error' in result) {
     return res.status(result.status).json({ error: result.error });
   }
+
+  bumpActiveShiftVersion();
 
   const nextInvoiceNumber = await getNextInvoicePreview();
   return res.status(201).json({
@@ -307,16 +340,7 @@ export async function closeShift(req: Request, res: Response) {
         ...(req.user!.role === 'SUPER_ADMIN' ? {} : { userId }),
       },
       include: {
-        movements: true,
-        orders: {
-          where: { status: 'PAID' },
-          select: {
-            paymentMethod: true,
-            amountPaidCash: true,
-            amountPaidCard: true,
-            amountPaidDigital: true,
-          },
-        },
+        movements: { select: { type: true, amount: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -325,15 +349,13 @@ export async function closeShift(req: Request, res: Response) {
       return { error: 'No active shift found to close', status: 400 as const };
     }
 
+    const orderAgg = await tx.order.aggregate({
+      where: { shiftId: shift.id, status: 'PAID' },
+      _sum: { amountPaidCash: true },
+    });
+
     const openingFloat = ShiftAccountingService.roundCurrency(Number(shift.openingFloat || 0));
-    const cashSales = ShiftAccountingService.extractTotalCashSales(
-      shift.orders.map((o) => ({
-        paymentMethod: o.paymentMethod || 'CASH',
-        amountPaidCash: Number(o.amountPaidCash),
-        amountPaidCard: Number(o.amountPaidCard),
-        amountPaidDigital: Number(o.amountPaidDigital),
-      }))
-    );
+    const cashSales = ShiftAccountingService.roundCurrency(Number(orderAgg._sum.amountPaidCash || 0));
 
     const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
       shift.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
@@ -383,6 +405,9 @@ export async function closeShift(req: Request, res: Response) {
   if ('error' in result) {
     return res.status(result.status).json({ error: result.error });
   }
+
+  bumpActiveShiftVersion();
+  invalidateAnalyticsCache();
 
   return res.json({ summary: result.summary });
 }

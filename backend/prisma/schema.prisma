@@ -107,6 +107,7 @@ model User {
   vendorPayments   VendorPayment[]
   vendorReturns    VendorReturn[]
   vendorLedgers    VendorLedgerEntry[]
+  @@index([role, isActive])
 }
 
 model Shift {
@@ -128,6 +129,10 @@ model Shift {
   orders             Order[]
   vendorPayments     VendorPayment[]
   vendorReturns      VendorReturn[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([userId, status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model CashMovement {
@@ -141,6 +146,8 @@ model CashMovement {
 
   shift     Shift            @relation(fields: [shiftId], references: [id])
   user      User             @relation(fields: [userId], references: [id])
+
+  @@index([shiftId, createdAt(sort: Desc)])
 }
 
 model Unit {
@@ -181,6 +188,7 @@ model Ingredient {
 
   @@index([type])
   @@index([supplierId])
+  @@index([isActive, name])
 }
 
 model Supplier {
@@ -223,7 +231,7 @@ model StockLog {
   supplier      Supplier?    @relation(fields: [supplierId], references: [id])
   user          User         @relation(fields: [userId], references: [id])
 
-  @@index([ingredientId, createdAt])
+  @@index([ingredientId, createdAt(sort: Desc)])
   @@index([supplierId, createdAt(sort: Desc)])
 }
 
@@ -388,6 +396,8 @@ model Category {
   createdAt DateTime  @default(now())
 
   products  Product[]
+
+  @@index([isActive, sortOrder])
 }
 
 model Product {
@@ -405,6 +415,8 @@ model Product {
   category       Category        @relation(fields: [categoryId], references: [id])
   variants       ProductVariant[]
   modifierGroups ProductModifierGroup[]
+
+  @@index([isActive, categoryId])
 }
 
 model ProductVariant {
@@ -420,6 +432,8 @@ model ProductVariant {
   product     Product      @relation(fields: [productId], references: [id])
   recipes     Recipe[]
   orderItems  OrderItem[]
+
+  @@index([productId, isActive])
 }
 
 model Recipe {
@@ -430,6 +444,8 @@ model Recipe {
 
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
   items            RecipeItem[]
+
+  @@index([productVariantId])
 }
 
 model RecipeItem {
@@ -440,6 +456,8 @@ model RecipeItem {
 
   recipe           Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   ingredient       Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@index([recipeId])
 }
 
 model ModifierGroup {
@@ -464,6 +482,8 @@ model Modifier {
   modifierGroup      ModifierGroup  @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
   ingredient         Ingredient?    @relation(fields: [ingredientId], references: [id])
   orderItemModifiers OrderItemModifier[]
+
+  @@index([modifierGroupId])
 }
 
 model ProductModifierGroup {
@@ -548,6 +568,7 @@ model Order {
 
   @@index([createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
+  @@index([shiftId, status])
   @@index([customerId])
 }
 
@@ -596,6 +617,7 @@ model Promotion {
   createdAt      DateTime     @default(now())
 
   orders         Order[]
+  @@index([isActive, createdAt(sort: Desc)])
 }
 
 model OrderAuditLog {
@@ -610,6 +632,8 @@ model OrderAuditLog {
   order                 Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   performedBy           User     @relation("AuditPerformer", fields: [performedByUserId], references: [id])
   adminAuthorizedBy     User?    @relation("AuditApprover", fields: [adminAuthorizedByUserId], references: [id])
+
+  @@index([orderId, timestamp(sort: Desc)])
 }
 
 model DiningTable {
@@ -621,6 +645,8 @@ model DiningTable {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
 }
 
 

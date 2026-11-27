@@ -2,12 +2,16 @@ import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { UpdateLoyaltyConfigSchema } from '@fizz-and-brew/shared';
+import { loyaltyConfigCache } from '../services/analyticsCache.js';
 
 export function normalizePhone(raw: string): string {
   return raw.replace(/[\s-]+/g, '').trim();
 }
 
 export async function getOrCreateLoyaltyConfig(tx: Prisma.TransactionClient | typeof prisma = prisma) {
+  const cached = loyaltyConfigCache.get();
+  if (cached) return cached;
+
   let config = await tx.loyaltyConfig.findUnique({ where: { id: 'DEFAULT' } });
   if (!config) {
     try {
@@ -27,7 +31,7 @@ export async function getOrCreateLoyaltyConfig(tx: Prisma.TransactionClient | ty
       }
     }
   }
-  return config!;
+  return loyaltyConfigCache.set(config!);
 }
 
 export async function getLoyaltyConfig(_req: Request, res: Response) {
@@ -63,6 +67,7 @@ export async function updateLoyaltyConfig(req: Request, res: Response) {
       isEnabled: isEnabled ?? true,
     },
   });
+  loyaltyConfigCache.set(config);
 
   return res.json({
     config: {
@@ -114,29 +119,56 @@ export async function getCustomers(req: Request, res: Response) {
     });
   }
 
-  const [config, totalCustomers, customers] = await Promise.all([
+  const [config, customers] = await Promise.all([
     getOrCreateLoyaltyConfig(),
-    prisma.customer.count(),
     prisma.customer.findMany({
       where,
       orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
       take: 200,
-      include: {
-        orders: {
-          orderBy: { createdAt: 'desc' },
-          select: { invoiceNumber: true, grandTotal: true, status: true, createdAt: true },
-        },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        totalVisits: true,
+        loyaltyPoints: true,
+        rewardsRedeemed: true,
+        createdAt: true,
       },
     }),
   ]);
+
+  const customerIds = customers.map((c) => c.id);
+  const [totalCustomers, orderAggRows] = await Promise.all([
+    !search && customers.length < 200 ? Promise.resolve(customers.length) : prisma.customer.count(),
+    customerIds.length > 0
+      ? prisma.$queryRaw<
+          Array<{
+            customerId: string;
+            totalSpent: Prisma.Decimal;
+            lastOrderAt: Date | null;
+            invoiceNumbers: string[];
+          }>
+        >`
+          SELECT
+            "customerId",
+            COALESCE(SUM(CASE WHEN status = 'PAID' THEN "grandTotal" ELSE 0 END), 0) AS "totalSpent",
+            MAX("createdAt") AS "lastOrderAt",
+            ARRAY_AGG("invoiceNumber" ORDER BY "createdAt" DESC) AS "invoiceNumbers"
+          FROM "Order"
+          WHERE "customerId" = ANY(${customerIds}::text[])
+          GROUP BY "customerId"
+        `
+      : Promise.resolve([]),
+  ]);
+
+  const statsMap = new Map(orderAggRows.map((r) => [r.customerId, r]));
 
   return res.json({
     totalCustomers,
     targetOrders: config.targetOrders,
     prizeName: config.prizeName,
     customers: customers.map((c) => {
-      const paidOrders = c.orders.filter((o) => o.status === 'PAID');
-      const totalSpent = paidOrders.reduce((sum, o) => sum + Number(o.grandTotal), 0);
+      const stats = statsMap.get(c.id);
       return {
         id: c.id,
         name: c.name,
@@ -144,10 +176,10 @@ export async function getCustomers(req: Request, res: Response) {
         totalVisits: c.totalVisits,
         loyaltyPoints: c.loyaltyPoints,
         rewardsRedeemed: c.rewardsRedeemed,
-        totalSpent: Math.round(totalSpent * 100) / 100,
+        totalSpent: Math.round(Number(stats?.totalSpent || 0) * 100) / 100,
         createdAt: c.createdAt.toISOString(),
-        lastOrderAt: c.orders[0]?.createdAt ? c.orders[0].createdAt.toISOString() : null,
-        invoiceNumbers: c.orders.map((o) => o.invoiceNumber),
+        lastOrderAt: stats?.lastOrderAt ? new Date(stats.lastOrderAt).toISOString() : null,
+        invoiceNumbers: stats?.invoiceNumbers || [],
       };
     }),
   });

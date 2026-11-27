@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import { generateToken } from '../middleware/auth.js';
-import { formatActiveShift, getNextInvoicePreview } from './shiftController.js';
+import { formatActiveShift, getNextInvoicePreview, getShiftPaidOrderTotals } from './shiftController.js';
 import { LoginSchema, VerifyAdminPasswordSchema, UserRole } from '@fizz-and-brew/shared';
 
 const CreateStaffSchema = z.object({
@@ -52,23 +52,17 @@ export async function login(req: Request, res: Response) {
       where: { userId: user.id, status: 'OPEN' },
       include: {
         user: { select: { id: true, name: true, username: true } },
-        movements: true,
-        orders: {
-          where: { status: 'PAID' },
-          select: {
-            paymentMethod: true,
-            amountPaidCash: true,
-            amountPaidCard: true,
-            amountPaidDigital: true,
-          },
-        },
+        movements: { orderBy: { createdAt: 'desc' } },
       },
       orderBy: { createdAt: 'desc' },
     });
     if (openShift) {
-      const nextInvoiceNumber = await getNextInvoicePreview();
+      const [orderTotals, nextInvoiceNumber] = await Promise.all([
+        getShiftPaidOrderTotals(openShift.id),
+        getNextInvoicePreview(),
+      ]);
       activeShift = {
-        ...formatActiveShift(openShift),
+        ...formatActiveShift(openShift, orderTotals),
         nextInvoiceNumber,
       };
     }
@@ -92,6 +86,7 @@ export async function verifyAdminPassword(req: Request, res: Response) {
   // Find any active SUPER_ADMIN
   const admins = await prisma.user.findMany({
     where: { role: UserRole.SUPER_ADMIN, isActive: true },
+    select: { id: true, name: true, passwordHash: true },
   });
 
   for (const admin of admins) {

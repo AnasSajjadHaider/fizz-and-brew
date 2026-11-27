@@ -26,11 +26,17 @@ export const CustomersTab: React.FC = () => {
     }
   };
 
+  const didMountSearchRef = React.useRef(false);
+
   useEffect(() => {
     loadCustomers();
   }, []);
 
   useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
     const timer = setTimeout(() => {
       adminApi
         .getCustomers(search)

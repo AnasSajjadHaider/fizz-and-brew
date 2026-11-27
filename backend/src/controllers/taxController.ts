@@ -2,8 +2,12 @@ import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { UpdateTaxConfigSchema } from '@fizz-and-brew/shared';
+import { taxConfigCache } from '../services/analyticsCache.js';
 
 export async function getOrCreateTaxConfig(tx: Prisma.TransactionClient | typeof prisma = prisma) {
+  const cached = taxConfigCache.get();
+  if (cached) return cached;
+
   let config = await tx.taxConfig.findUnique({ where: { id: 'DEFAULT' } });
   if (!config) {
     try {
@@ -24,7 +28,7 @@ export async function getOrCreateTaxConfig(tx: Prisma.TransactionClient | typeof
       }
     }
   }
-  return config!;
+  return taxConfigCache.set(config!);
 }
 
 export function serializeTaxConfig(cfg: {
@@ -96,6 +100,7 @@ export async function updateTaxConfig(req: Request, res: Response) {
     },
   });
 
+  taxConfigCache.set(config);
   return res.json({ config: serializeTaxConfig(config) });
 }
 

@@ -235,17 +235,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
   useEffect(() => {
     loadInitialData();
-    // Preload top customers in background for 0ms instant typeahead suggestions
-    api
-      .searchCustomers('')
-      .then((res) => {
-        setLoyaltyTarget(res.targetOrders || 5);
-        sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
-      })
-      .catch(() => { });
+    // Preload top customers only if not already cached in this browser session
+    if (!sessionStorage.getItem('fb_cache_customers')) {
+      api
+        .searchCustomers('')
+        .then((res) => {
+          setLoyaltyTarget(res.targetOrders || 5);
+          sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
+        })
+        .catch(() => { });
+    }
 
-    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 4s
-    const syncInterval = setInterval(() => {
+    const syncOrders = () => {
+      if (document.visibilityState === 'hidden') return;
       api
         .getActiveOrders(activeOrdersVersionRef.current)
         .then((res) => {
@@ -255,9 +257,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           }
         })
         .catch(() => { });
-    }, 4000);
+    };
 
-    return () => clearInterval(syncInterval);
+    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 4s (paused when tab hidden)
+    const syncInterval = setInterval(syncOrders, 4000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncOrders();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(syncInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   // Instant local cache match + fast sub-second DB customer search

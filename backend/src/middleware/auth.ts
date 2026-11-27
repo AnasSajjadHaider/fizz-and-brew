@@ -8,8 +8,12 @@ if (!JWT_SECRET) {
   throw new Error('FATAL: JWT_SECRET environment variable is required');
 }
 
-const AUTH_CACHE_TTL_MS = 10_000;
+const AUTH_CACHE_TTL_MS = 60_000;
 const userStatusCache = new Map<string, { isActive: boolean; role: UserRole; expiresAt: number }>();
+
+export function invalidateUserAuthCache(userId: string) {
+  userStatusCache.delete(userId);
+}
 
 export interface AuthUser {
   userId: string;

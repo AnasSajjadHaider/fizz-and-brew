@@ -20,6 +20,7 @@ import { PurchaseAccountingService } from '../services/PurchaseAccountingService
 import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
 import { ShiftAccountingService } from '../services/ShiftAccountingService.js';
 import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
+import { bumpActiveShiftVersion } from './shiftController.js';
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const round4 = (v: number) => Math.round((v + Number.EPSILON) * 10000) / 10000;
@@ -156,14 +157,17 @@ export async function updateSupplierAccountingStats(
     supplierId: string;
     addPurchased?: number;
     addPaid?: number;
+    nextBalance?: number;
     txDate: Date;
   }
 ) {
   const purInc = round2(params.addPurchased || 0);
   const payInc = round2(params.addPaid || 0);
+  const nextBal = params.nextBalance !== undefined ? round2(params.nextBalance) : null;
   await tx.$executeRaw`
     UPDATE "Supplier"
     SET
+      "currentBalance" = COALESCE(${nextBal}::numeric, "currentBalance"),
       "totalPurchased" = "totalPurchased" + ${purInc},
       "totalPaid" = "totalPaid" + ${payInc},
       "lastTransactionAt" = GREATEST(COALESCE("lastTransactionAt", ${params.txDate}), ${params.txDate}),
@@ -188,19 +192,26 @@ export async function appendVendorLedgerEntry(
     vendorReturnId?: string | null;
     idempotencyKey?: string | null;
     createdByUserId: string;
+    knownSupplierBalance?: number;
+    skipSupplierBalanceUpdate?: boolean;
   }
 ) {
-  const lockedRows = await tx.$queryRaw<Array<{ id: string; currentBalance: Prisma.Decimal }>>`
-    SELECT id, "currentBalance"
-    FROM "Supplier"
-    WHERE id = ${params.supplierId}
-    FOR UPDATE
-  `;
-  if (!lockedRows || lockedRows.length === 0) {
-    throw new HttpError(404, 'Vendor not found');
+  let currentBalance: number;
+  if (params.knownSupplierBalance !== undefined) {
+    currentBalance = params.knownSupplierBalance;
+  } else {
+    const lockedRows = await tx.$queryRaw<Array<{ id: string; currentBalance: Prisma.Decimal }>>`
+      SELECT id, "currentBalance"
+      FROM "Supplier"
+      WHERE id = ${params.supplierId}
+      FOR UPDATE
+    `;
+    if (!lockedRows || lockedRows.length === 0) {
+      throw new HttpError(404, 'Vendor not found');
+    }
+    currentBalance = Number(lockedRows[0].currentBalance);
   }
 
-  const currentBalance = Number(lockedRows[0].currentBalance);
   const cleanDebit = round2(Math.max(0, params.debit));
   const cleanCredit = round2(Math.max(0, params.credit));
 
@@ -245,10 +256,12 @@ export async function appendVendorLedgerEntry(
       },
     });
 
-    await tx.supplier.update({
-      where: { id: params.supplierId },
-      data: { currentBalance: nextBalance },
-    });
+    if (!params.skipSupplierBalanceUpdate) {
+      await tx.supplier.update({
+        where: { id: params.supplierId },
+        data: { currentBalance: nextBalance },
+      });
+    }
 
     return { ...created, currentSupplierBalance: nextBalance };
   }
@@ -308,10 +321,12 @@ export async function appendVendorLedgerEntry(
   });
 
   const finalBalance = finalLatest ? Number(finalLatest.balanceAfter) : 0;
-  await tx.supplier.update({
-    where: { id: params.supplierId },
-    data: { currentBalance: finalBalance },
-  });
+  if (!params.skipSupplierBalanceUpdate) {
+    await tx.supplier.update({
+      where: { id: params.supplierId },
+      data: { currentBalance: finalBalance },
+    });
+  }
 
   return {
     ...created,
@@ -346,30 +361,18 @@ export async function assertAndRecordCashDrawerMovement(
   }
 
   if (params.direction === 'OUT') {
-    const [movements, paidOrders] = await Promise.all([
+    const [movements, paidOrderAgg] = await Promise.all([
       tx.cashMovement.findMany({
         where: { shiftId: activeShift.id },
         select: { type: true, amount: true },
       }),
-      tx.order.findMany({
+      tx.order.aggregate({
         where: { shiftId: activeShift.id, status: 'PAID' },
-        select: {
-          paymentMethod: true,
-          amountPaidCash: true,
-          amountPaidCard: true,
-          amountPaidDigital: true,
-        },
+        _sum: { amountPaidCash: true },
       }),
     ]);
 
-    const cashSales = ShiftAccountingService.extractTotalCashSales(
-      paidOrders.map((o) => ({
-        paymentMethod: o.paymentMethod || 'CASH',
-        amountPaidCash: Number(o.amountPaidCash || 0),
-        amountPaidCard: Number(o.amountPaidCard || 0),
-        amountPaidDigital: Number(o.amountPaidDigital || 0),
-      }))
-    );
+    const cashSales = ShiftAccountingService.roundCurrency(Number(paidOrderAgg._sum.amountPaidCash || 0));
     const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
       movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
     );
@@ -395,6 +398,7 @@ export async function assertAndRecordCashDrawerMovement(
     },
     select: { id: true },
   });
+  bumpActiveShiftVersion();
 
   return { shiftId: activeShift.id, cashMovementId: movement.id };
 }
@@ -663,12 +667,12 @@ export async function createPurchaseInvoice(req: Request, res: Response) {
             });
           }
 
-          await batchAdjustIngredientStock(tx, ingUpdates);
-          if (stockLogsToCreate.length > 0) {
-            await tx.stockLog.createMany({ data: stockLogsToCreate });
-          }
+          await Promise.all([
+            batchAdjustIngredientStock(tx, ingUpdates),
+            stockLogsToCreate.length > 0 ? tx.stockLog.createMany({ data: stockLogsToCreate }) : Promise.resolve(),
+          ]);
 
-          // 1. Append CREDIT ledger entry for the bill
+          // 1. Append CREDIT ledger entry for the bill (reuses locked supplier balance, skips redundant lock & update)
           const narration = VendorNarrationService.formatPurchase({
             invoiceNumber,
             vendorBillNo: data.vendorBillNo,
@@ -677,7 +681,7 @@ export async function createPurchaseInvoice(req: Request, res: Response) {
             paidAmount: 0,
           });
 
-          await appendVendorLedgerEntry(tx, {
+          const purLedger = await appendVendorLedgerEntry(tx, {
             supplierId: data.supplierId,
             entryDate: invoiceDate,
             type: 'PURCHASE',
@@ -687,7 +691,10 @@ export async function createPurchaseInvoice(req: Request, res: Response) {
             credit: totals.totalAmount,
             purchaseInvoiceId: createdInvoice.id,
             createdByUserId: userId,
+            knownSupplierBalance: Number(supplier.currentBalance),
+            skipSupplierBalanceUpdate: true,
           });
+          let latestBalance = purLedger.currentSupplierBalance;
 
           // 2. Optional immediate payment (+1ms strictly orders PAYMENT after PURCHASE)
           let createdPayment: any = null;
@@ -726,7 +733,7 @@ export async function createPurchaseInvoice(req: Request, res: Response) {
               isAdvance: paidAmount > totals.totalAmount,
             });
 
-            await appendVendorLedgerEntry(tx, {
+            const payLedger = await appendVendorLedgerEntry(tx, {
               supplierId: data.supplierId,
               entryDate: paymentDate,
               type: 'PAYMENT',
@@ -738,13 +745,17 @@ export async function createPurchaseInvoice(req: Request, res: Response) {
               purchaseInvoiceId: createdInvoice.id,
               vendorPaymentId: createdPayment.id,
               createdByUserId: userId,
+              knownSupplierBalance: latestBalance,
+              skipSupplierBalanceUpdate: true,
             });
+            latestBalance = payLedger.currentSupplierBalance;
           }
 
           await updateSupplierAccountingStats(tx, {
             supplierId: data.supplierId,
             addPurchased: totals.totalAmount,
             addPaid: paidAmount,
+            nextBalance: latestBalance,
             txDate: paidAmount > 0 ? paymentDate : invoiceDate,
           });
 
@@ -933,7 +944,7 @@ export async function voidPurchaseInvoice(req: Request, res: Response) {
           throw new HttpError(400, 'Cannot void a bill with applied payments or returns.');
         }
 
-        await lockActiveSupplier(tx, invoice.supplierId);
+        const sup = await lockActiveSupplier(tx, invoice.supplierId);
 
         const ingReversals = new Map<string, number>();
         for (const item of invoice.items) {
@@ -954,10 +965,6 @@ export async function voidPurchaseInvoice(req: Request, res: Response) {
             reason: `Void #${invoice.invoiceNumber}: ${reason}`,
           });
         }
-        await batchAdjustIngredientStock(tx, ingUpdates);
-        if (logs.length > 0) {
-          await tx.stockLog.createMany({ data: logs });
-        }
 
         const totalAmount = Number(invoice.totalAmount);
         const narration = VendorNarrationService.formatVoid({
@@ -965,33 +972,43 @@ export async function voidPurchaseInvoice(req: Request, res: Response) {
           reason,
         });
 
-        await appendVendorLedgerEntry(tx, {
-          supplierId: invoice.supplierId,
-          entryDate: new Date(),
-          type: 'VOID',
-          refNumber: invoice.invoiceNumber,
-          narration,
-          debit: totalAmount,
-          credit: 0,
-          purchaseInvoiceId: invoice.id,
-          createdByUserId: req.user!.userId,
-        });
+        const [, , ledgerEntry] = await Promise.all([
+          batchAdjustIngredientStock(tx, ingUpdates),
+          logs.length > 0 ? tx.stockLog.createMany({ data: logs }) : Promise.resolve(),
+          appendVendorLedgerEntry(tx, {
+            supplierId: invoice.supplierId,
+            entryDate: new Date(),
+            type: 'VOID',
+            refNumber: invoice.invoiceNumber,
+            narration,
+            debit: totalAmount,
+            credit: 0,
+            purchaseInvoiceId: invoice.id,
+            createdByUserId: req.user!.userId,
+            knownSupplierBalance: Number(sup.currentBalance),
+            skipSupplierBalanceUpdate: true,
+          }),
+        ]);
 
-        const voided = await tx.purchaseInvoice.update({
-          where: { id: invoice.id },
-          data: {
-            status: 'VOIDED',
-            voidReason: reason,
-            voidedAt: new Date(),
-            voidedByUserId: authorizedAdmin!.id,
-          },
-          select: PURCHASE_INVOICE_SELECT,
-        });
-
-        await tx.supplier.update({
-          where: { id: invoice.supplierId },
-          data: { totalPurchased: { decrement: totalAmount } },
-        });
+        const [voided] = await Promise.all([
+          tx.purchaseInvoice.update({
+            where: { id: invoice.id },
+            data: {
+              status: 'VOIDED',
+              voidReason: reason,
+              voidedAt: new Date(),
+              voidedByUserId: authorizedAdmin!.id,
+            },
+            select: PURCHASE_INVOICE_SELECT,
+          }),
+          tx.supplier.update({
+            where: { id: invoice.supplierId },
+            data: {
+              currentBalance: ledgerEntry.currentSupplierBalance,
+              totalPurchased: { decrement: totalAmount },
+            },
+          }),
+        ]);
 
         return voided;
       },
@@ -1187,11 +1204,14 @@ export async function recordVendorPayment(req: Request, res: Response) {
             purchaseInvoiceId: data.purchaseInvoiceId || allocations[0]?.invoiceId || null,
             vendorPaymentId: payment.id,
             createdByUserId: userId,
+            knownSupplierBalance: Number(supplier.currentBalance),
+            skipSupplierBalanceUpdate: true,
           });
 
           await updateSupplierAccountingStats(tx, {
             supplierId,
             addPaid: amount,
+            nextBalance: ledgerEntry.currentSupplierBalance,
             txDate: paymentDate,
           });
 
@@ -1442,6 +1462,8 @@ export async function createPurchaseReturn(req: Request, res: Response) {
             purchaseInvoiceId: data.purchaseInvoiceId || null,
             vendorReturnId: vendorReturn.id,
             createdByUserId: userId,
+            knownSupplierBalance: Number(supplier.currentBalance),
+            skipSupplierBalanceUpdate: true,
           });
 
           if (data.refundToCashDrawer && totalAmount > 0) {
@@ -1457,11 +1479,14 @@ export async function createPurchaseReturn(req: Request, res: Response) {
               purchaseInvoiceId: data.purchaseInvoiceId || null,
               vendorReturnId: vendorReturn.id,
               createdByUserId: userId,
+              knownSupplierBalance: latestEntry.currentSupplierBalance,
+              skipSupplierBalanceUpdate: true,
             });
           }
 
           await updateSupplierAccountingStats(tx, {
             supplierId,
+            nextBalance: latestEntry.currentSupplierBalance,
             txDate: data.refundToCashDrawer ? new Date(returnDate.getTime() + 1) : returnDate,
           });
 
@@ -1612,23 +1637,7 @@ export async function getVendorAccountsSummary(req: Request, res: Response) {
     const includeInactive = req.query.includeInactive === 'true';
     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-    const [summaryRows, pur30d, pay30d, vendors] = await Promise.all([
-      prisma.$queryRaw<
-        Array<{
-          total_payable: Prisma.Decimal | null;
-          payable_count: bigint;
-          total_receivable: Prisma.Decimal | null;
-          receivable_count: bigint;
-        }>
-      >`
-        SELECT
-          COALESCE(SUM(CASE WHEN "currentBalance" > 0 THEN "currentBalance" ELSE 0 END), 0) AS total_payable,
-          COUNT(*) FILTER (WHERE "currentBalance" > 0) AS payable_count,
-          COALESCE(SUM(CASE WHEN "currentBalance" < 0 THEN ABS("currentBalance") ELSE 0 END), 0) AS total_receivable,
-          COUNT(*) FILTER (WHERE "currentBalance" < 0) AS receivable_count
-        FROM "Supplier"
-        WHERE "isActive" = true
-      `,
+    const [pur30d, pay30d, vendors] = await Promise.all([
       prisma.purchaseInvoice.aggregate({
         where: { status: { not: 'VOIDED' }, invoiceDate: { gte: since30d } },
         _sum: { totalAmount: true },
@@ -1662,16 +1671,30 @@ export async function getVendorAccountsSummary(req: Request, res: Response) {
       }),
     ]);
 
-    const s = summaryRows[0];
-    const totalPayable = round2(Number(s?.total_payable || 0));
-    const totalReceivable = round2(Number(s?.total_receivable || 0));
+    let totalPayableRaw = 0;
+    let payableVendorsCount = 0;
+    let totalReceivableRaw = 0;
+    let receivableVendorsCount = 0;
+    for (const v of vendors) {
+      if (!v.isActive) continue;
+      const bal = Number(v.currentBalance);
+      if (bal > 0) {
+        totalPayableRaw += bal;
+        payableVendorsCount += 1;
+      } else if (bal < 0) {
+        totalReceivableRaw += Math.abs(bal);
+        receivableVendorsCount += 1;
+      }
+    }
+    const totalPayable = round2(totalPayableRaw);
+    const totalReceivable = round2(totalReceivableRaw);
 
     return res.json({
       summary: {
         totalPayable,
-        payableVendorsCount: Number(s?.payable_count || 0),
+        payableVendorsCount,
         totalReceivable,
-        receivableVendorsCount: Number(s?.receivable_count || 0),
+        receivableVendorsCount,
         netPosition: round2(totalPayable - totalReceivable),
         totalPurchased30d: round2(Number(pur30d._sum.totalAmount || 0)),
         totalPaid30d: round2(Number(pay30d._sum.amount || 0)),
@@ -1806,7 +1829,7 @@ export async function setVendorOpeningBalance(req: Request, res: Response) {
 
     const entry = await prisma.$transaction(
       async (tx) => {
-        await lockActiveSupplier(tx, supplierId);
+        const sup = await lockActiveSupplier(tx, supplierId);
 
         const created = await appendVendorLedgerEntry(tx, {
           supplierId,
@@ -1818,10 +1841,13 @@ export async function setVendorOpeningBalance(req: Request, res: Response) {
           credit,
           idempotencyKey: idempotencyKey || null,
           createdByUserId: req.user!.userId,
+          knownSupplierBalance: Number(sup.currentBalance),
+          skipSupplierBalanceUpdate: true,
         });
 
         await updateSupplierAccountingStats(tx, {
           supplierId,
+          nextBalance: created.currentSupplierBalance,
           txDate: entryDate,
         });
 

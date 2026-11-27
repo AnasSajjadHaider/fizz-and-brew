@@ -9,6 +9,7 @@ import {
   CreateProductSchema,
   UpdateProductSchema,
 } from '@fizz-and-brew/shared';
+import { menuCache } from '../services/analyticsCache.js';
 
 const uploadDir = path.resolve(process.cwd(), 'backend/uploads/products');
 
@@ -27,15 +28,37 @@ function safeUnlink(relativeUrl?: string | null) {
 
 export async function getMenu(req: Request, res: Response) {
   try {
+    const cached = menuCache.get();
+    if (cached) {
+      return res.json({ categories: cached });
+    }
+
     const categories = await prisma.category.findMany({
       where: { isActive: true },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        sortOrder: true,
         products: {
           where: { isActive: true },
-          include: {
+          select: {
+            id: true,
+            categoryId: true,
+            name: true,
+            description: true,
+            imageUrl: true,
+            isKitchenItem: true,
+            isAvailable: true,
             variants: {
               where: { isActive: true },
-              include: {
+              select: {
+                id: true,
+                productId: true,
+                name: true,
+                price: true,
+                costPrice: true,
+                isDefault: true,
+                isAvailable: true,
                 recipes: {
                   select: {
                     id: true,
@@ -45,10 +68,22 @@ export async function getMenu(req: Request, res: Response) {
               },
             },
             modifierGroups: {
-              include: {
+              select: {
                 modifierGroup: {
-                  include: {
-                    modifiers: true,
+                  select: {
+                    id: true,
+                    name: true,
+                    isRequired: true,
+                    minSelection: true,
+                    maxSelection: true,
+                    modifiers: {
+                      select: {
+                        id: true,
+                        modifierGroupId: true,
+                        name: true,
+                        extraPrice: true,
+                      },
+                    },
                   },
                 },
               },
@@ -59,6 +94,7 @@ export async function getMenu(req: Request, res: Response) {
       orderBy: { sortOrder: 'asc' },
     });
 
+    menuCache.set(categories);
     return res.json({ categories });
   } catch (err: any) {
     console.error('Error in getMenu:', err);
@@ -80,12 +116,14 @@ export async function toggleAvailability(req: Request, res: Response) {
         where: { id: targetId },
         data: { isAvailable },
       });
+      menuCache.invalidate();
       return res.json({ success: true, product: updated });
     } else {
       const updated = await prisma.productVariant.update({
         where: { id: targetId },
         data: { isAvailable },
       });
+      menuCache.invalidate();
       return res.json({ success: true, variant: updated });
     }
   } catch (err: any) {
@@ -183,6 +221,7 @@ export async function uploadProductImage(req: Request, res: Response) {
       where: { id },
       data: { imageUrl },
     });
+    menuCache.invalidate();
 
     return res.json({ success: true, product: updated });
   } catch (err: any) {
@@ -206,6 +245,7 @@ export async function removeProductImage(req: Request, res: Response) {
       where: { id },
       data: { imageUrl: null },
     });
+    menuCache.invalidate();
 
     return res.json({ success: true, product: updated });
   } catch (err: any) {
@@ -240,6 +280,7 @@ export async function createCategory(req: Request, res: Response) {
         isActive: true,
       },
     });
+    menuCache.invalidate();
 
     return res.status(201).json({ success: true, category });
   } catch (err: any) {
@@ -260,6 +301,7 @@ export async function updateCategory(req: Request, res: Response) {
       where: { id },
       data: parsed.data,
     });
+    menuCache.invalidate();
 
     return res.json({ success: true, category });
   } catch (err: any) {
@@ -282,6 +324,7 @@ export async function deleteCategory(req: Request, res: Response) {
         data: { isActive: false },
       }),
     ]);
+    menuCache.invalidate();
 
     return res.json({ success: true, message: 'Category deleted successfully' });
   } catch (err: any) {
@@ -334,6 +377,7 @@ export async function createProduct(req: Request, res: Response) {
         variants: createdVariants,
       };
     });
+    menuCache.invalidate();
 
     return res.status(201).json({ success: true, product });
   } catch (err: any) {
@@ -420,6 +464,7 @@ export async function updateProduct(req: Request, res: Response) {
 
       return refreshed;
     });
+    menuCache.invalidate();
 
     return res.json({ success: true, product });
   } catch (err: any) {
@@ -442,6 +487,7 @@ export async function deleteProduct(req: Request, res: Response) {
         data: { isActive: false },
       }),
     ]);
+    menuCache.invalidate();
 
     return res.json({ success: true, message: 'Product deleted successfully' });
   } catch (err: any) {

@@ -88,19 +88,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   });
 
+  const activeShiftVersionRef = React.useRef<number | undefined>(undefined);
+
   useEffect(() => {
-    const fetchActiveShift = async () => {
+    const fetchActiveShift = async (useVersion = true) => {
+      if (useVersion && document.visibilityState === 'hidden') return;
       try {
-        const res = await api.getActiveShift();
-        setActiveShift(res.activeShift);
-        sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(res.activeShift));
+        const res = await api.getActiveShift(useVersion ? activeShiftVersionRef.current : undefined);
+        if (res.unchanged) return;
+        activeShiftVersionRef.current = res.version;
+        setActiveShift(res.activeShift ?? null);
+        sessionStorage.setItem('fb_cache_active_shift', JSON.stringify(res.activeShift ?? null));
       } catch (err) {
         console.error('Failed to load active shift in admin', err);
       }
     };
-    fetchActiveShift();
-    const interval = setInterval(fetchActiveShift, 15000);
-    return () => clearInterval(interval);
+    fetchActiveShift(false);
+    const interval = setInterval(() => fetchActiveShift(true), 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchActiveShift(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   const selectTab = (tab: TabType) => {

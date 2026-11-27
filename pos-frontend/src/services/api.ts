@@ -62,7 +62,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getActiveShift: () => request<{ activeShift: any }>('/shifts/active'),
+  getActiveShift: (sinceVersion?: number) =>
+    request<{ activeShift?: any; unchanged?: boolean; version?: number }>(
+      sinceVersion !== undefined ? `/shifts/active?sinceVersion=${sinceVersion}` : '/shifts/active'
+    ),
 
   recordCashMovement: (payload: { type: 'CASH_IN' | 'CASH_OUT'; amount: number; reason: string }) =>
     request<{ movement: any; activeShift?: any }>('/shifts/cash-movement', {

@@ -84,9 +84,8 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           } else {
             const res = await api.getOrderReceiptPrint(orderId, width);
             setSlipText(res.text);
-            if (includeKot) {
-              const kotRes = await api.getOrderKOTPrint(orderId, width);
-              setKotText(kotRes.text);
+            if (includeKot && res.printData) {
+              setKotText(getKotSection(res.printData));
             } else {
               setKotText('');
             }
@@ -215,11 +214,10 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
             type="button"
             onClick={handlePrint}
             disabled={isPrinting || (!orderId && !slipText)}
-            className={`flex-1 h-10 px-4 rounded text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${
-              printedSuccess
+            className={`flex-1 h-10 px-4 rounded text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 ${printedSuccess
                 ? 'bg-green-600 text-white'
                 : 'bg-cafe-black text-cafe-bg hover:opacity-90 active:scale-[0.99]'
-            }`}
+              }`}
           >
             {printedSuccess ? (
               <>
@@ -238,4 +236,5 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     </div>
   );
 };
+
 
