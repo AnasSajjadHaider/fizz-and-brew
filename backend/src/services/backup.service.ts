@@ -1,0 +1,369 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { prisma } from '../db/prisma';
+
+export type BackupTrigger = 'MANUAL' | 'SCHEDULED' | 'STARTUP_CATCHUP';
+
+export function formatBackupFilename(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  const mm = pad(date.getMonth() + 1);
+  const dd = pad(date.getDate());
+  const hh = pad(date.getHours());
+  const min = pad(date.getMinutes());
+  const ss = pad(date.getSeconds());
+  return `fizz-brew-backup-${yyyy}-${mm}-${dd}_${hh}-${min}-${ss}.json`;
+}
+
+export function isCatchupNeeded(
+  scheduleTime: string,
+  lastBackupAt: Date | null,
+  now: Date = new Date()
+): boolean {
+  const [hourStr, minStr] = scheduleTime.split(':');
+  const hour = Number(hourStr);
+  const minute = Number(minStr);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return false;
+
+  const todayScheduled = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute,
+    0,
+    0
+  );
+
+  if (now < todayScheduled) return false;
+  if (!lastBackupAt) return true;
+  return lastBackupAt < todayScheduled;
+}
+
+export async function saveLocalBackup(
+  filename: string,
+  content: string,
+  dir: string
+): Promise<{ filePath: string; sizeBytes: number }> {
+  const resolvedDir = path.resolve(dir);
+  await fs.mkdir(resolvedDir, { recursive: true });
+  const filePath = path.join(resolvedDir, filename);
+  await fs.writeFile(filePath, content, 'utf8');
+  const stat = await fs.stat(filePath);
+  return { filePath, sizeBytes: stat.size };
+}
+
+export async function exportDatabaseSnapshot(): Promise<string> {
+  const [
+    users,
+    shifts,
+    cashMovements,
+    units,
+    ingredients,
+    suppliers,
+    stockLogs,
+    purchaseInvoices,
+    purchaseInvoiceItems,
+    vendorPayments,
+    vendorReturns,
+    vendorReturnItems,
+    vendorLedgerEntries,
+    categories,
+    products,
+    productVariants,
+    recipes,
+    recipeItems,
+    modifierGroups,
+    modifiers,
+    productModifierGroups,
+    customers,
+    loyaltyConfig,
+    taxConfig,
+    orders,
+    orderItems,
+    orderItemModifiers,
+    systemCounters,
+    promotions,
+    orderAuditLogs,
+    diningTables,
+  ] = await Promise.all([
+    prisma.user.findMany(),
+    prisma.shift.findMany(),
+    prisma.cashMovement.findMany(),
+    prisma.unit.findMany(),
+    prisma.ingredient.findMany(),
+    prisma.supplier.findMany(),
+    prisma.stockLog.findMany(),
+    prisma.purchaseInvoice.findMany(),
+    prisma.purchaseInvoiceItem.findMany(),
+    prisma.vendorPayment.findMany(),
+    prisma.vendorReturn.findMany(),
+    prisma.vendorReturnItem.findMany(),
+    prisma.vendorLedgerEntry.findMany(),
+    prisma.category.findMany(),
+    prisma.product.findMany(),
+    prisma.productVariant.findMany(),
+    prisma.recipe.findMany(),
+    prisma.recipeItem.findMany(),
+    prisma.modifierGroup.findMany(),
+    prisma.modifier.findMany(),
+    prisma.productModifierGroup.findMany(),
+    prisma.customer.findMany(),
+    prisma.loyaltyConfig.findMany(),
+    prisma.taxConfig.findMany(),
+    prisma.order.findMany(),
+    prisma.orderItem.findMany(),
+    prisma.orderItemModifier.findMany(),
+    prisma.systemCounter.findMany(),
+    prisma.promotion.findMany(),
+    prisma.orderAuditLog.findMany(),
+    prisma.diningTable.findMany(),
+  ]);
+
+  const snapshot = {
+    meta: {
+      app: 'Fizz & Brew POS',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+    },
+    data: {
+      users,
+      shifts,
+      cashMovements,
+      units,
+      ingredients,
+      suppliers,
+      stockLogs,
+      purchaseInvoices,
+      purchaseInvoiceItems,
+      vendorPayments,
+      vendorReturns,
+      vendorReturnItems,
+      vendorLedgerEntries,
+      categories,
+      products,
+      productVariants,
+      recipes,
+      recipeItems,
+      modifierGroups,
+      modifiers,
+      productModifierGroups,
+      customers,
+      loyaltyConfig,
+      taxConfig,
+      orders,
+      orderItems,
+      orderItemModifiers,
+      systemCounters,
+      promotions,
+      orderAuditLogs,
+      diningTables,
+    },
+  };
+
+  return JSON.stringify(snapshot, null, 2);
+}
+
+interface GoogleDriveConfig {
+  gdriveFolderId: string | null;
+  gdriveClientId: string | null;
+  gdriveClientSecret: string | null;
+  gdriveRefreshToken: string | null;
+}
+
+export async function uploadToGoogleDrive(
+  filename: string,
+  content: string,
+  config: GoogleDriveConfig
+): Promise<string> {
+  if (!config.gdriveClientId || !config.gdriveClientSecret || !config.gdriveRefreshToken) {
+    throw new Error('Google Drive OAuth2 credentials are incomplete');
+  }
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: config.gdriveClientId,
+      client_secret: config.gdriveClientSecret,
+      refresh_token: config.gdriveRefreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    const errText = await tokenRes.text();
+    throw new Error(`Google OAuth token error: ${tokenRes.status} ${errText}`);
+  }
+
+  const tokenData = (await tokenRes.json()) as { access_token?: string };
+  if (!tokenData.access_token) {
+    throw new Error('Google OAuth did not return an access_token');
+  }
+
+  const boundary = `fizz_brew_boundary_${Date.now()}`;
+  const metadata: Record<string, unknown> = {
+    name: filename,
+    mimeType: 'application/json',
+  };
+  if (config.gdriveFolderId) {
+    metadata.parents = [config.gdriveFolderId];
+  }
+
+  const multipartBody =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/json\r\n\r\n` +
+    `${content}\r\n` +
+    `--${boundary}--`;
+
+  const uploadRes = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
+    }
+  );
+
+  if (!uploadRes.ok) {
+    const errText = await uploadRes.text();
+    throw new Error(`Google Drive upload error: ${uploadRes.status} ${errText}`);
+  }
+
+  const uploadData = (await uploadRes.json()) as { id?: string };
+  return uploadData.id || 'uploaded';
+}
+
+export async function getOrCreateBackupConfig() {
+  return prisma.backupConfig.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      scheduleTime: '23:00',
+      localEnabled: true,
+      localDir: 'backups',
+      gdriveEnabled: false,
+    },
+  });
+}
+
+let isBackupRunning = false;
+
+export async function runBackup(trigger: BackupTrigger) {
+  if (isBackupRunning) {
+    throw new Error('A backup is already in progress');
+  }
+
+  isBackupRunning = true;
+  const now = new Date();
+  const filename = formatBackupFilename(now);
+
+  try {
+    const config = await getOrCreateBackupConfig();
+    const content = await exportDatabaseSnapshot();
+    const sizeBytes = Buffer.byteLength(content, 'utf8');
+
+    const errors: string[] = [];
+    let localOk = false;
+    let gdriveOk = false;
+
+    if (config.localEnabled) {
+      try {
+        await saveLocalBackup(filename, content, config.localDir || 'backups');
+        localOk = true;
+      } catch (err) {
+        errors.push(`Local: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (config.gdriveEnabled) {
+      try {
+        await uploadToGoogleDrive(filename, content, config);
+        gdriveOk = true;
+      } catch (err) {
+        errors.push(`Google Drive: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    const target =
+      config.localEnabled && config.gdriveEnabled
+        ? 'BOTH'
+        : config.gdriveEnabled
+        ? 'GDRIVE'
+        : 'LOCAL';
+
+    const anyOk = localOk || gdriveOk;
+    const status = errors.length === 0 ? 'SUCCESS' : anyOk ? 'PARTIAL' : 'FAILED';
+
+    const log = await prisma.backupLog.create({
+      data: {
+        filename,
+        sizeBytes,
+        target,
+        status,
+        trigger,
+        error: errors.length > 0 ? errors.join(' | ') : null,
+      },
+    });
+
+    if (anyOk) {
+      await prisma.backupConfig.update({
+        where: { id: 1 },
+        data: { lastBackupAt: now },
+      });
+    }
+
+    return log;
+  } finally {
+    isBackupRunning = false;
+  }
+}
+
+export async function checkAndRunCatchupBackup(): Promise<void> {
+  try {
+    const config = await getOrCreateBackupConfig();
+    if (!config.localEnabled && !config.gdriveEnabled) return;
+
+    if (isCatchupNeeded(config.scheduleTime, config.lastBackupAt, new Date())) {
+      console.log('[Backup] Missed scheduled backup detected — running silent startup catch-up...');
+      await runBackup('STARTUP_CATCHUP');
+      console.log('[Backup] Silent startup catch-up completed.');
+    }
+  } catch (err) {
+    console.error('[Backup] Startup catch-up failed:', err);
+  }
+}
+
+let schedulerTimer: NodeJS.Timeout | null = null;
+
+export function startBackupScheduler(): void {
+  if (schedulerTimer) return;
+
+  // Run silent catch-up check shortly after server boot
+  setTimeout(() => {
+    void checkAndRunCatchupBackup();
+  }, 3000);
+
+  // Check every 60 seconds if scheduled time has arrived
+  schedulerTimer = setInterval(async () => {
+    try {
+      const config = await getOrCreateBackupConfig();
+      if (!config.localEnabled && !config.gdriveEnabled) return;
+      if (isCatchupNeeded(config.scheduleTime, config.lastBackupAt, new Date())) {
+        console.log('[Backup] Running scheduled daily backup...');
+        await runBackup('SCHEDULED');
+        console.log('[Backup] Scheduled daily backup completed.');
+      }
+    } catch (err) {
+      console.error('[Backup] Scheduled backup failed:', err);
+    }
+  }, 60_000);
+}
+

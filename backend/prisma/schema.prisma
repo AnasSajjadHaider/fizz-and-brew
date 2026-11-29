@@ -649,4 +649,32 @@ model DiningTable {
   @@index([isActive, sortOrder])
 }
 
+model BackupConfig {
+  id                 Int       @id @default(1)
+  scheduleTime       String    @default("23:00")
+  localEnabled       Boolean   @default(true)
+  localDir           String    @default("backups")
+  gdriveEnabled      Boolean   @default(false)
+  gdriveFolderId     String?
+  gdriveClientId     String?
+  gdriveClientSecret String?
+  gdriveRefreshToken String?
+  lastBackupAt       DateTime?
+  updatedAt          DateTime  @updatedAt
+}
+
+model BackupLog {
+  id        String   @id @default(uuid())
+  filename  String
+  sizeBytes Int
+  target    String   // LOCAL | GDRIVE | BOTH
+  status    String   // SUCCESS | PARTIAL | FAILED
+  trigger   String   // MANUAL | SCHEDULED | STARTUP_CATCHUP
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}
+
+
 

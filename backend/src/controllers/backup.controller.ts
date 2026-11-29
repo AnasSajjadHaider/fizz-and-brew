@@ -1,0 +1,114 @@
+import { Request, Response } from 'express';
+import { z } from 'zod';
+import { prisma } from '../db/prisma';
+import {
+  exportDatabaseSnapshot,
+  formatBackupFilename,
+  getOrCreateBackupConfig,
+  runBackup,
+} from '../services/backup.service';
+
+const updateBackupConfigSchema = z.object({
+  scheduleTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Schedule time must be in HH:mm (24-hour) format')
+    .optional(),
+  localEnabled: z.boolean().optional(),
+  localDir: z.string().min(1).max(260).optional(),
+  gdriveEnabled: z.boolean().optional(),
+  gdriveFolderId: z.string().max(200).nullable().optional(),
+  gdriveClientId: z.string().max(300).nullable().optional(),
+  gdriveClientSecret: z.string().max(300).nullable().optional(),
+  gdriveRefreshToken: z.string().max(500).nullable().optional(),
+});
+
+function maskConfig(config: Awaited<ReturnType<typeof getOrCreateBackupConfig>>) {
+  return {
+    id: config.id,
+    scheduleTime: config.scheduleTime,
+    localEnabled: config.localEnabled,
+    localDir: config.localDir,
+    gdriveEnabled: config.gdriveEnabled,
+    gdriveFolderId: config.gdriveFolderId,
+    gdriveClientId: config.gdriveClientId,
+    hasGdriveClientSecret: Boolean(config.gdriveClientSecret),
+    hasGdriveRefreshToken: Boolean(config.gdriveRefreshToken),
+    lastBackupAt: config.lastBackupAt,
+    updatedAt: config.updatedAt,
+  };
+}
+
+export async function getBackupConfig(_req: Request, res: Response): Promise<void> {
+  try {
+    const config = await getOrCreateBackupConfig();
+    res.json(maskConfig(config));
+  } catch (err) {
+    console.error('getBackupConfig error:', err);
+    res.status(500).json({ error: 'Failed to load backup configuration' });
+  }
+}
+
+export async function updateBackupConfig(req: Request, res: Response): Promise<void> {
+  try {
+    const parsed = updateBackupConfigSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid backup config' });
+      return;
+    }
+
+    await getOrCreateBackupConfig();
+    const data = { ...parsed.data };
+    // Preserve existing secrets if empty string is sent
+    if (data.gdriveClientSecret === '') delete data.gdriveClientSecret;
+    if (data.gdriveRefreshToken === '') delete data.gdriveRefreshToken;
+
+    const updated = await prisma.backupConfig.update({
+      where: { id: 1 },
+      data,
+    });
+
+    res.json(maskConfig(updated));
+  } catch (err) {
+    console.error('updateBackupConfig error:', err);
+    res.status(500).json({ error: 'Failed to update backup configuration' });
+  }
+}
+
+export async function triggerManualBackup(_req: Request, res: Response): Promise<void> {
+  try {
+    const log = await runBackup('MANUAL');
+    res.json(log);
+  } catch (err) {
+    console.error('triggerManualBackup error:', err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to run backup',
+    });
+  }
+}
+
+export async function downloadBackup(_req: Request, res: Response): Promise<void> {
+  try {
+    const content = await exportDatabaseSnapshot();
+    const filename = formatBackupFilename(new Date());
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(content);
+  } catch (err) {
+    console.error('downloadBackup error:', err);
+    res.status(500).json({ error: 'Failed to export database backup' });
+  }
+}
+
+export async function getBackupHistory(_req: Request, res: Response): Promise<void> {
+  try {
+    const logs = await prisma.backupLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    res.json(logs);
+  } catch (err) {
+    console.error('getBackupHistory error:', err);
+    res.status(500).json({ error: 'Failed to load backup history' });
+  }
+}
+

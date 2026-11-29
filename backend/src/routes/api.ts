@@ -178,6 +178,14 @@ router.post('/promotions', requireAuth, requireRole([UserRole.SUPER_ADMIN]), cre
 router.put('/promotions/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updatePromotion);
 router.delete('/promotions/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deletePromotion);
 
+import {
+  getBackupConfig,
+  updateBackupConfig,
+  triggerManualBackup,
+  downloadBackup,
+  getBackupHistory,
+} from '../controllers/backup.controller.js';
+
 // --- Customer Loyalty & Lookup Routes ---
 router.get('/loyalty/config', requireAuth, getLoyaltyConfig);
 router.put('/loyalty/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateLoyaltyConfig);
@@ -201,6 +209,13 @@ router.post('/orders/:id/ready', requireAuth, requireRole([UserRole.COUNTER, Use
 router.post('/orders/:id/collect', requireAuth, markOrderCollected);
 router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), collectPayment);
 router.post('/orders/:id/cancel', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), cancelOrder);
+
+// --- Database Backup Routes ---
+router.get('/admin/backup/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getBackupConfig);
+router.put('/admin/backup/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateBackupConfig);
+router.post('/admin/backup/run', requireAuth, requireRole([UserRole.SUPER_ADMIN]), triggerManualBackup);
+router.get('/admin/backup/download', requireAuth, requireRole([UserRole.SUPER_ADMIN]), downloadBackup);
+router.get('/admin/backup/history', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getBackupHistory);
 
 export default router;
 
