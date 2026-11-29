@@ -25,8 +25,10 @@ interface BackupLog {
   createdAt: string;
 }
 
+const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:5000/api' : '/api';
+
 function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem('fb_token');
   return token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
 }
 
@@ -52,8 +54,8 @@ export const BackupSettingsPanel: React.FC = () => {
     setLoading(true);
     try {
       const [cfgRes, histRes] = await Promise.all([
-        fetch('/api/admin/backup/config', { headers: getAuthHeaders() }),
-        fetch('/api/admin/backup/history', { headers: getAuthHeaders() }),
+        fetch(`${API_BASE}/admin/backup/config`, { headers: getAuthHeaders() }),
+        fetch(`${API_BASE}/admin/backup/history`, { headers: getAuthHeaders() }),
       ]);
       if (cfgRes.ok) {
         const cfg: BackupConfig = await cfgRes.json();
@@ -95,7 +97,7 @@ export const BackupSettingsPanel: React.FC = () => {
       if (gdriveClientSecret.trim()) payload.gdriveClientSecret = gdriveClientSecret.trim();
       if (gdriveRefreshToken.trim()) payload.gdriveRefreshToken = gdriveRefreshToken.trim();
 
-      const res = await fetch('/api/admin/backup/config', {
+      const res = await fetch(`${API_BASE}/admin/backup/config`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify(payload),
@@ -117,7 +119,7 @@ export const BackupSettingsPanel: React.FC = () => {
     setRunning(true);
     setMessage(null);
     try {
-      const res = await fetch('/api/admin/backup/run', {
+      const res = await fetch(`${API_BASE}/admin/backup/run`, {
         method: 'POST',
         headers: getAuthHeaders(),
       });
@@ -141,8 +143,8 @@ export const BackupSettingsPanel: React.FC = () => {
   const handleDownload = async () => {
     setMessage(null);
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch('/api/admin/backup/download', {
+      const token = localStorage.getItem('fb_token');
+      const res = await fetch(`${API_BASE}/admin/backup/download`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('Download failed');

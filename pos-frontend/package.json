@@ -7,7 +7,63 @@
   "scripts": {
     "dev": "node ../node_modules/vite/bin/vite.js",
     "build": "node ../node_modules/typescript/bin/tsc && node ../node_modules/vite/bin/vite.js build",
-    "preview": "node ../node_modules/vite/bin/vite.js preview"
+    "preview": "node ../node_modules/vite/bin/vite.js preview",
+    "electron:build": "npm run build && node ../node_modules/electron-builder/out/cli/cli.js --win"
+  },
+  "build": {
+    "appId": "com.fizzandbrew.pos",
+    "productName": "Fizz & Brew POS",
+    "compression": "normal",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/bundle/server.cjs",
+        "to": "backend/server.cjs"
+      },
+      {
+        "from": "../backend/bundle/schema.sql",
+        "to": "backend/schema.sql"
+      },
+      {
+        "from": "../backend/bundle/seed.cjs",
+        "to": "backend/seed.cjs"
+      },
+      {
+        "from": "../backend/bundle/seed-menu.cjs",
+        "to": "backend/seed-menu.cjs"
+      },
+      {
+        "from": "../backend/.env",
+        "to": "backend/.env"
+      },
+      {
+        "from": "../node_modules/@prisma/client",
+        "to": "backend/node_modules/@prisma/client"
+      },
+      {
+        "from": "../node_modules/.prisma",
+        "to": "backend/node_modules/.prisma"
+      },
+      {
+        "from": "pgsql",
+        "to": "pgsql"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "dependencies": {
     "@fizz-and-brew/shared": "*",
@@ -21,6 +77,8 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.20",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.11",
     "typescript": "^5.5.4",

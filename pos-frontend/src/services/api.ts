@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:5000/api' : '/api';
 
 export function getAuthToken(): string | null {
   return localStorage.getItem('fb_token');
