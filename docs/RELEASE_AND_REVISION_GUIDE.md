@@ -52,3 +52,4 @@ This guide documents how to build, update, and ship new revisions of the **All-i
 ## Security Note Before Sharing `.exe` Externally
 - `main.cjs` overrides `DATABASE_URL` with `postgresql://postgres@127.0.0.1:5433/fizzbrew` at runtime, so shops never share a database.
 - Before distributing to external shops, ensure `backend/.env` does not contain any private cloud `DATABASE_URL` credentials (only `JWT_SECRET` is needed).
+
