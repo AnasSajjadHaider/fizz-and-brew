@@ -9,6 +9,14 @@ const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
   : ['http://localhost:3000', 'http://localhost:5173'];
 
+const corsOriginCheck = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+  if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.tmp.now')) {
+    callback(null, true);
+  } else {
+    callback(null, false);
+  }
+};
+
 export const app = express();
 
 app.disable('x-powered-by');
@@ -18,7 +26,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
 });
-app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(cors({ origin: corsOriginCheck, credentials: true }));
 app.use(express.json());
 
 // Serve uploaded static assets from backend/uploads regardless of cwd

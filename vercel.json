@@ -2,7 +2,6 @@
   "buildCommand": "npx prisma generate --schema=backend/prisma/schema.prisma && npm run build --workspace=shared && npm run build --workspace=pos-frontend",
   "outputDirectory": "pos-frontend/dist",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
