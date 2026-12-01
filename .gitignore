@@ -17,3 +17,5 @@ graphify-out/cache/
 pos-frontend/pgsql/
 pos-frontend/release/
 backend/bundle/
+
+.vercel

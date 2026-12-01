@@ -217,7 +217,10 @@ export async function uploadProductImage(req: Request, res: Response) {
     // Delete previous physical file to avoid disk waste (Decision Q2)
     safeUnlink(product.imageUrl);
 
-    const imageUrl = `/uploads/products/${req.file.filename}`;
+    // On serverless (memoryStorage), persist as base64 data URI in DB since disk is ephemeral/read-only
+    const imageUrl = req.file.buffer
+      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+      : `/uploads/products/${req.file.filename}`;
     const updated = await prisma.product.update({
       where: { id },
       data: { imageUrl },

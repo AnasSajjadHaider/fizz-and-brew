@@ -3,22 +3,24 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const uploadDir = path.resolve(__dirname, '../../uploads/products');
 
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    cb(null, `prod-${uniqueSuffix}${ext}`);
-  },
-});
+const storage = isServerless
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (req, file, cb) => {
+        if (!fs.existsSync(uploadDir)) {
+          fs.mkdirSync(uploadDir, { recursive: true });
+        }
+        cb(null, uploadDir);
+      },
+      filename: (req, file, cb) => {
+        const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+        const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+        cb(null, `prod-${uniqueSuffix}${ext}`);
+      },
+    });
 
 export const uploadProductImageMiddleware = multer({
   storage,
