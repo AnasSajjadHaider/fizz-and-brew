@@ -1,10 +1,14 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma';
 import {
+  BackupSnapshotSchema,
   exportDatabaseSnapshot,
   formatBackupFilename,
   getOrCreateBackupConfig,
+  isBackupOrRestoreInProgress,
+  restoreDatabaseSnapshot,
   runBackup,
 } from '../services/backup.service';
 
@@ -109,6 +113,52 @@ export async function getBackupHistory(_req: Request, res: Response): Promise<vo
   } catch (err) {
     console.error('getBackupHistory error:', err);
     res.status(500).json({ error: 'Failed to load backup history' });
+  }
+}
+
+const restoreBackupBodySchema = z.object({
+  adminPassword: z.string().min(1, 'Admin password is required'),
+  snapshot: BackupSnapshotSchema,
+});
+
+export async function restoreBackup(req: Request, res: Response): Promise<void> {
+  try {
+    const parsed = restoreBackupBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path.join('.') || 'payload';
+      res.status(400).json({ error: `Invalid backup restore payload (${field}): ${issue?.message || 'invalid input'}` });
+      return;
+    }
+
+    if (isBackupOrRestoreInProgress()) {
+      res.status(409).json({ error: 'A backup or restore operation is already in progress' });
+      return;
+    }
+
+    const userId = req.user?.userId;
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const adminUser = await prisma.user.findUnique({ where: { id: userId } });
+    if (!adminUser || !adminUser.isActive) {
+      res.status(401).json({ error: 'Account not found or disabled' });
+      return;
+    }
+
+    const passwordValid = await bcrypt.compare(parsed.data.adminPassword, adminUser.passwordHash);
+    if (!passwordValid) {
+      res.status(401).json({ error: 'Invalid Admin password' });
+      return;
+    }
+
+    const result = await restoreDatabaseSnapshot(parsed.data.snapshot);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('restoreBackup error:', err);
+    res.status(500).json({ error: 'Failed to restore backup snapshot' });
   }
 }
 

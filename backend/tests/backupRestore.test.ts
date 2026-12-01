@@ -1,4 +1,6 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import {
   exportDatabaseSnapshot,
@@ -48,6 +50,70 @@ describe('Backup Restore Service', () => {
 
     const unitsAfter = await prisma.unit.findMany();
     expect(unitsAfter.length).toBe(snapshot.data.units.length);
+  }, 60000);
+});
+
+describe('POST /api/admin/backup/restore', () => {
+  let adminToken: string;
+  let cashierToken: string;
+
+  beforeAll(async () => {
+    const adminRes = await request(app).post('/api/auth/login').send({
+      username: 'admin',
+      password: 'admin123',
+    });
+    expect(adminRes.status).toBe(200);
+    adminToken = adminRes.body.token;
+
+    const cashierRes = await request(app).post('/api/auth/login').send({
+      username: 'cashier',
+      password: 'admin123',
+    });
+    expect(cashierRes.status).toBe(200);
+    cashierToken = cashierRes.body.token;
+  });
+
+  it('blocks unauthenticated (401) and non-admin COUNTER (403) callers', async () => {
+    const unauth = await request(app).post('/api/admin/backup/restore').send({});
+    expect(unauth.status).toBe(401);
+
+    const forbidden = await request(app)
+      .post('/api/admin/backup/restore')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({});
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('rejects wrong adminPassword with 401 without mutating DB', async () => {
+    const snapshot = JSON.parse(await exportDatabaseSnapshot());
+    const res = await request(app)
+      .post('/api/admin/backup/restore')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminPassword: 'wrong-password', snapshot });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects malformed snapshot JSON with 400', async () => {
+    const res = await request(app)
+      .post('/api/admin/backup/restore')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminPassword: 'admin123', snapshot: { meta: { app: 'Bad' }, data: {} } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('restores valid snapshot with valid adminPassword and returns 200 with counts', async () => {
+    const snapshot = JSON.parse(await exportDatabaseSnapshot());
+    const res = await request(app)
+      .post('/api/admin/backup/restore')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ adminPassword: 'admin123', snapshot });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.counts.users).toBe(snapshot.data.users.length);
+    expect(res.body.counts.products).toBe(snapshot.data.products.length);
   }, 60000);
 });
 

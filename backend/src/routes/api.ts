@@ -184,6 +184,7 @@ import {
   triggerManualBackup,
   downloadBackup,
   getBackupHistory,
+  restoreBackup,
 } from '../controllers/backup.controller.js';
 
 // --- Customer Loyalty & Lookup Routes ---
@@ -216,6 +217,7 @@ router.put('/admin/backup/config', requireAuth, requireRole([UserRole.SUPER_ADMI
 router.post('/admin/backup/run', requireAuth, requireRole([UserRole.SUPER_ADMIN]), triggerManualBackup);
 router.get('/admin/backup/download', requireAuth, requireRole([UserRole.SUPER_ADMIN]), downloadBackup);
 router.get('/admin/backup/history', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getBackupHistory);
+router.post('/admin/backup/restore', authRateLimiter, requireAuth, requireRole([UserRole.SUPER_ADMIN]), restoreBackup);
 
 export default router;
 

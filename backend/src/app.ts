@@ -28,6 +28,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors({ origin: corsOriginCheck, credentials: true }));
+app.use('/api/admin/backup/restore', express.json({ limit: '4mb' }));
 app.use(express.json());
 
 // Serve uploaded static assets from backend/uploads regardless of cwd
@@ -57,6 +58,9 @@ app.use('/api', apiRouter);
 
 // Global Error Handler
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    return res.status(413).json({ error: 'Request payload exceeds 4 MB limit' });
+  }
   console.error('API Error:', err);
   if (!res.headersSent) {
     res.status(500).json({ error: 'Internal Server Error' });
