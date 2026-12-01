@@ -1,6 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { z } from 'zod';
 import { prisma } from '../db/prisma';
+import {
+  invalidateAnalyticsCache,
+  invalidatePromotionsCache,
+  loyaltyConfigCache,
+  menuCache,
+  tablesCache,
+  taxConfigCache,
+} from './analyticsCache';
 
 export type BackupTrigger = 'MANUAL' | 'SCHEDULED' | 'STARTUP_CATCHUP';
 
@@ -365,5 +374,189 @@ export function startBackupScheduler(): void {
       console.error('[Backup] Scheduled backup failed:', err);
     }
   }, 60_000);
+}
+
+const snapshotRowSchema = z.record(z.any());
+
+export const BackupSnapshotSchema = z.object({
+  meta: z.object({
+    app: z.literal('Fizz & Brew POS'),
+    version: z.literal(1),
+    exportedAt: z.string().min(1),
+  }),
+  data: z.object({
+    users: z.array(snapshotRowSchema).min(1, 'Snapshot must contain at least one user'),
+    shifts: z.array(snapshotRowSchema),
+    cashMovements: z.array(snapshotRowSchema),
+    units: z.array(snapshotRowSchema),
+    ingredients: z.array(snapshotRowSchema),
+    suppliers: z.array(snapshotRowSchema),
+    stockLogs: z.array(snapshotRowSchema),
+    purchaseInvoices: z.array(snapshotRowSchema),
+    purchaseInvoiceItems: z.array(snapshotRowSchema),
+    vendorPayments: z.array(snapshotRowSchema),
+    vendorReturns: z.array(snapshotRowSchema),
+    vendorReturnItems: z.array(snapshotRowSchema),
+    vendorLedgerEntries: z.array(snapshotRowSchema),
+    categories: z.array(snapshotRowSchema),
+    products: z.array(snapshotRowSchema),
+    productVariants: z.array(snapshotRowSchema),
+    recipes: z.array(snapshotRowSchema),
+    recipeItems: z.array(snapshotRowSchema),
+    modifierGroups: z.array(snapshotRowSchema),
+    modifiers: z.array(snapshotRowSchema),
+    productModifierGroups: z.array(snapshotRowSchema),
+    customers: z.array(snapshotRowSchema),
+    loyaltyConfig: z.array(snapshotRowSchema),
+    taxConfig: z.array(snapshotRowSchema),
+    orders: z.array(snapshotRowSchema),
+    orderItems: z.array(snapshotRowSchema),
+    orderItemModifiers: z.array(snapshotRowSchema),
+    systemCounters: z.array(snapshotRowSchema),
+    promotions: z.array(snapshotRowSchema),
+    orderAuditLogs: z.array(snapshotRowSchema),
+    diningTables: z.array(snapshotRowSchema),
+  }),
+});
+
+export type BackupSnapshot = z.infer<typeof BackupSnapshotSchema>;
+
+export function isBackupOrRestoreInProgress(): boolean {
+  return isBackupRunning;
+}
+
+async function insertIfNonEmpty(
+  delegate: { createMany: (args: { data: any[] }) => Promise<unknown> },
+  rows: Record<string, any>[]
+): Promise<void> {
+  if (rows.length > 0) {
+    await delegate.createMany({ data: rows });
+  }
+}
+
+export async function restoreDatabaseSnapshot(rawSnapshot: unknown): Promise<{
+  restoredAt: string;
+  counts: {
+    users: number;
+    categories: number;
+    products: number;
+    orders: number;
+    shifts: number;
+  };
+}> {
+  const parsed = BackupSnapshotSchema.safeParse(rawSnapshot);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    const pathLabel = firstIssue?.path.join('.') || 'snapshot';
+    throw new Error(`Invalid backup snapshot: ${pathLabel} — ${firstIssue?.message || 'malformed data'}`);
+  }
+
+  if (isBackupRunning) {
+    throw new Error('A backup or restore operation is already in progress');
+  }
+
+  isBackupRunning = true;
+  const { data } = parsed.data;
+
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        // 1. Clear self-referencing Unit.baseUnitId before deleting units
+        await tx.unit.updateMany({ data: { baseUnitId: null } });
+
+        // 2. Delete all domain tables in strict child -> parent FK order (preserving BackupConfig & BackupLog)
+        await tx.orderItemModifier.deleteMany({});
+        await tx.orderAuditLog.deleteMany({});
+        await tx.orderItem.deleteMany({});
+        await tx.order.deleteMany({});
+        await tx.cashMovement.deleteMany({});
+        await tx.stockLog.deleteMany({});
+        await tx.vendorLedgerEntry.deleteMany({});
+        await tx.vendorReturnItem.deleteMany({});
+        await tx.vendorReturn.deleteMany({});
+        await tx.vendorPayment.deleteMany({});
+        await tx.purchaseInvoiceItem.deleteMany({});
+        await tx.purchaseInvoice.deleteMany({});
+        await tx.shift.deleteMany({});
+        await tx.productModifierGroup.deleteMany({});
+        await tx.recipeItem.deleteMany({});
+        await tx.recipe.deleteMany({});
+        await tx.modifier.deleteMany({});
+        await tx.productVariant.deleteMany({});
+        await tx.product.deleteMany({});
+        await tx.modifierGroup.deleteMany({});
+        await tx.category.deleteMany({});
+        await tx.ingredient.deleteMany({});
+        await tx.supplier.deleteMany({});
+        await tx.customer.deleteMany({});
+        await tx.promotion.deleteMany({});
+        await tx.diningTable.deleteMany({});
+        await tx.unit.deleteMany({});
+        await tx.loyaltyConfig.deleteMany({});
+        await tx.taxConfig.deleteMany({});
+        await tx.systemCounter.deleteMany({});
+        await tx.user.deleteMany({});
+
+        // 3. Re-insert all domain tables in strict parent -> child FK order
+        await insertIfNonEmpty(tx.user, data.users);
+
+        const baseUnits = data.units.filter((u) => !u.baseUnitId);
+        const derivedUnits = data.units.filter((u) => Boolean(u.baseUnitId));
+        await insertIfNonEmpty(tx.unit, baseUnits);
+        await insertIfNonEmpty(tx.unit, derivedUnits);
+
+        await insertIfNonEmpty(tx.loyaltyConfig, data.loyaltyConfig);
+        await insertIfNonEmpty(tx.taxConfig, data.taxConfig);
+        await insertIfNonEmpty(tx.systemCounter, data.systemCounters);
+        await insertIfNonEmpty(tx.diningTable, data.diningTables);
+        await insertIfNonEmpty(tx.promotion, data.promotions);
+        await insertIfNonEmpty(tx.customer, data.customers);
+        await insertIfNonEmpty(tx.supplier, data.suppliers);
+        await insertIfNonEmpty(tx.ingredient, data.ingredients);
+        await insertIfNonEmpty(tx.category, data.categories);
+        await insertIfNonEmpty(tx.modifierGroup, data.modifierGroups);
+        await insertIfNonEmpty(tx.product, data.products);
+        await insertIfNonEmpty(tx.modifier, data.modifiers);
+        await insertIfNonEmpty(tx.productVariant, data.productVariants);
+        await insertIfNonEmpty(tx.recipe, data.recipes);
+        await insertIfNonEmpty(tx.productModifierGroup, data.productModifierGroups);
+        await insertIfNonEmpty(tx.recipeItem, data.recipeItems);
+        await insertIfNonEmpty(tx.shift, data.shifts);
+        await insertIfNonEmpty(tx.purchaseInvoice, data.purchaseInvoices);
+        await insertIfNonEmpty(tx.cashMovement, data.cashMovements);
+        await insertIfNonEmpty(tx.purchaseInvoiceItem, data.purchaseInvoiceItems);
+        await insertIfNonEmpty(tx.vendorPayment, data.vendorPayments);
+        await insertIfNonEmpty(tx.vendorReturn, data.vendorReturns);
+        await insertIfNonEmpty(tx.vendorReturnItem, data.vendorReturnItems);
+        await insertIfNonEmpty(tx.vendorLedgerEntry, data.vendorLedgerEntries);
+        await insertIfNonEmpty(tx.order, data.orders);
+        await insertIfNonEmpty(tx.orderItem, data.orderItems);
+        await insertIfNonEmpty(tx.orderAuditLog, data.orderAuditLogs);
+        await insertIfNonEmpty(tx.stockLog, data.stockLogs);
+        await insertIfNonEmpty(tx.orderItemModifier, data.orderItemModifiers);
+      },
+      { timeout: 60000, maxWait: 10000 }
+    );
+
+    menuCache.invalidate();
+    tablesCache.invalidate();
+    invalidatePromotionsCache();
+    taxConfigCache.invalidate();
+    loyaltyConfigCache.invalidate();
+    invalidateAnalyticsCache();
+
+    return {
+      restoredAt: new Date().toISOString(),
+      counts: {
+        users: data.users.length,
+        categories: data.categories.length,
+        products: data.products.length,
+        orders: data.orders.length,
+        shifts: data.shifts.length,
+      },
+    };
+  } finally {
+    isBackupRunning = false;
+  }
 }
 
