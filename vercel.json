@@ -2,11 +2,18 @@
   "buildCommand": "npx prisma generate --schema=backend/prisma/schema.prisma && npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=pos-frontend",
   "outputDirectory": "pos-frontend/dist",
   "functions": {
-    "api/[...slug].js": {
+    "api/index.js": {
       "includeFiles": "{backend/dist/**,shared/dist/**,node_modules/.prisma/**,node_modules/@prisma/client/**}"
     }
   },
   "rewrites": [
-    { "source": "/((?!api/|uploads/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api?__vercel_path=$1"
+    },
+    {
+      "source": "/((?!api/|uploads/).*)",
+      "destination": "/index.html"
+    }
   ]
 }
