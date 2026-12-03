@@ -236,6 +236,11 @@ describe('PUT /api/orders/:id/items (Pre-Payment Punched Order Edit)', () => {
   });
 
   it('rejects editing a PAID order (400)', async () => {
+    const taxCfg = await prisma.taxConfig.findFirst();
+    const cashRate = taxCfg?.isEnabled ? Number(taxCfg.cashRate || 0) : 0;
+    const taxAmount = Math.round(((variantA.price * cashRate) / 100) * 100) / 100;
+    const cashTotal = Math.round((variantA.price + taxAmount) * 100) / 100;
+
     const createRes = await request(app)
       .post('/api/orders')
       .set('Authorization', `Bearer ${cashierToken}`)
@@ -244,10 +249,10 @@ describe('PUT /api/orders/:id/items (Pre-Payment Punched Order Edit)', () => {
         items: [{ productVariantId: variantA.id, quantity: 1, modifierIds: [] }],
         payment: {
           paymentMethod: 'CASH',
-          amountPaidCash: variantA.price,
+          amountPaidCash: cashTotal,
           amountPaidCard: 0,
           amountPaidDigital: 0,
-          cashTendered: variantA.price,
+          cashTendered: cashTotal,
         },
       });
     expect(createRes.status).toBe(201);
