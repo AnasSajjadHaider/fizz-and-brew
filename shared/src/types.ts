@@ -169,6 +169,13 @@ export interface PrintOrderData {
   loyaltyTarget?: number;
   loyaltyRewardCompleted?: boolean;
   isEdited?: boolean;
+  isUnpaid?: boolean;
+  cashTaxRate?: number;
+  cashTaxAmount?: number;
+  cashTotal?: number;
+  cardTaxRate?: number;
+  cardTaxAmount?: number;
+  cardTotal?: number;
   createdAt?: string;
 }
 

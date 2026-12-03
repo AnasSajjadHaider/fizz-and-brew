@@ -129,4 +129,38 @@ describe('EscPosGenerator (TDD)', () => {
       expect(line.length).toBeLessThanOrEqual(32);
     }
   });
+
+  it('generates UNPAID BILL with both Cash and Card tax totals within column limits', () => {
+    const unpaidOrder: PrintOrderData = {
+      ...sampleOrder,
+      paymentMethod: null,
+      cashTendered: null,
+      changeDue: null,
+      isUnpaid: true,
+      cashTaxRate: 15,
+      cashTaxAmount: 229.5,
+      cashTotal: 1759.5,
+      cardTaxRate: 8,
+      cardTaxAmount: 122.4,
+      cardTotal: 1652.4,
+    };
+
+    const bill80 = EscPosGenerator.generateTextReceipt(unpaidOrder, 80);
+    expect(bill80).toContain('UNPAID BILL');
+    expect(bill80).toContain('Cash (15% Tax):');
+    expect(bill80).toContain('Rs. 1,759.50');
+    expect(bill80).toContain('Card (8% Tax):');
+    expect(bill80).toContain('Rs. 1,652.40');
+    expect(bill80).not.toContain('Paid Via:');
+
+    for (const line of bill80.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(42);
+    }
+
+    const bill58 = EscPosGenerator.generateTextReceipt(unpaidOrder, 58);
+    expect(bill58).toContain('UNPAID BILL');
+    for (const line of bill58.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(32);
+    }
+  });
 });

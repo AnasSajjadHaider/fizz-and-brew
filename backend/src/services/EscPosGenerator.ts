@@ -257,6 +257,11 @@ export class EscPosGenerator {
     out += 'Shop 1, SB 9, Block 2\n';
     out += 'Gulshan-e-Iqbal, Karachi\n';
     out += '+92 311 0044032\n';
+    if (order.isUnpaid) {
+      out += this.BOLD_ON;
+      out += '*** UNPAID BILL ***\n';
+      out += this.BOLD_OFF;
+    }
     out += this.divider('=', width);
 
     out += this.ALIGN_LEFT;
@@ -336,28 +341,44 @@ export class EscPosGenerator {
     if (order.discountAmount > 0) {
       out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
-    if ((order.taxAmount || 0) > 0) {
-      const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
-      out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
-    }
-    out += this.BOLD_ON;
-    out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
-    out += this.BOLD_OFF;
-    out += this.divider('-', width);
+    if (order.isUnpaid) {
+      const hasDualTax = (order.cashTaxRate || 0) > 0 || (order.cardTaxRate || 0) > 0;
+      if (hasDualTax) {
+        out += this.BOLD_ON;
+        out += this.padRow(`Cash (${order.cashTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += this.padRow(`Card (${order.cardTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cardTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += this.BOLD_OFF;
+      } else {
+        out += this.BOLD_ON;
+        out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += this.BOLD_OFF;
+      }
+      out += this.divider('-', width);
+      out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+    } else {
+      if ((order.taxAmount || 0) > 0) {
+        const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
+        out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
+      }
+      out += this.BOLD_ON;
+      out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
+      out += this.BOLD_OFF;
+      out += this.divider('-', width);
 
-    out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
-    if (order.amountPaidCash && order.amountPaidCash > 0) {
-      out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
-    }
-    if (order.amountPaidCard && order.amountPaidCard > 0) {
-      out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
-    }
-    if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-      out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
-    }
-    if (order.cashTendered && order.cashTendered > 0) {
-      out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
-      out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
+      out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
+      if (order.amountPaidCash && order.amountPaidCash > 0) {
+        out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidCard && order.amountPaidCard > 0) {
+        out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidDigital && order.amountPaidDigital > 0) {
+        out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
+      }
+      if (order.cashTendered && order.cashTendered > 0) {
+        out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
+        out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
+      }
     }
 
     out += this.divider('=', width);
@@ -403,6 +424,9 @@ export class EscPosGenerator {
     out += center('Shop 1, SB 9, Block 2');
     out += center('Gulshan-e-Iqbal, Karachi');
     out += center('+92 311 0044032');
+    if (order.isUnpaid) {
+      out += center('*** UNPAID BILL ***');
+    }
     out += this.divider('=', width);
 
     const tokenStr = `#${order.dailyTokenNumber}`;
@@ -477,26 +501,38 @@ export class EscPosGenerator {
     if (order.discountAmount > 0) {
       out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
-    if ((order.taxAmount || 0) > 0) {
-      const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
-      out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
-    }
-    out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
-    out += this.divider('-', width);
+    if (order.isUnpaid) {
+      const hasDualTax = (order.cashTaxRate || 0) > 0 || (order.cardTaxRate || 0) > 0;
+      if (hasDualTax) {
+        out += this.padRow(`Cash (${order.cashTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += this.padRow(`Card (${order.cardTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cardTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+      } else {
+        out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+      }
+      out += this.divider('-', width);
+      out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+    } else {
+      if ((order.taxAmount || 0) > 0) {
+        const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
+        out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
+      }
+      out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
+      out += this.divider('-', width);
 
-    out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
-    if (order.amountPaidCash && order.amountPaidCash > 0) {
-      out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
-    }
-    if (order.amountPaidCard && order.amountPaidCard > 0) {
-      out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
-    }
-    if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-      out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
-    }
-    if (order.cashTendered && order.cashTendered > 0) {
-      out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
-      out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
+      out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
+      if (order.amountPaidCash && order.amountPaidCash > 0) {
+        out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidCard && order.amountPaidCard > 0) {
+        out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidDigital && order.amountPaidDigital > 0) {
+        out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
+      }
+      if (order.cashTendered && order.cashTendered > 0) {
+        out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
+        out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
+      }
     }
 
     out += this.divider('=', width);

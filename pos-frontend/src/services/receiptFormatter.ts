@@ -124,6 +124,9 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   out += center('THE SPOT FOR CHILL');
   out += center('Shop 1, SB 9, Block 2');
   out += center('Gulshan-e-Iqbal, Karachi');
+  if ((data as any).isUnpaid) {
+    out += center('*** UNPAID BILL ***');
+  }
   out += divider('=');
 
   // Header meta: strictly fit within lineWidth
@@ -219,26 +222,39 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   if (data.discountAmount > 0) {
     out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
-  if ((data.taxAmount || 0) > 0) {
-    const rateLabel = data.taxRate ? ` (${data.taxRate}%)` : '';
-    out += padRow(`GST${rateLabel}:`, `Rs. ${formatPrice(data.taxAmount!)}`, lineWidth) + '\n';
-  }
-  out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(data.grandTotal)}`, lineWidth) + '\n';
-  out += divider('-');
+  const d = data as any;
+  if (d.isUnpaid) {
+    const hasDualTax = (d.cashTaxRate || 0) > 0 || (d.cardTaxRate || 0) > 0;
+    if (hasDualTax) {
+      out += padRow(`Cash (${d.cashTaxRate || 0}% Tax):`, `Rs. ${formatPrice(d.cashTotal ?? data.grandTotal)}`, lineWidth) + '\n';
+      out += padRow(`Card (${d.cardTaxRate || 0}% Tax):`, `Rs. ${formatPrice(d.cardTotal ?? data.grandTotal)}`, lineWidth) + '\n';
+    } else {
+      out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(d.cashTotal ?? data.grandTotal)}`, lineWidth) + '\n';
+    }
+    out += divider('-');
+    out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+  } else {
+    if ((data.taxAmount || 0) > 0) {
+      const rateLabel = data.taxRate ? ` (${data.taxRate}%)` : '';
+      out += padRow(`GST${rateLabel}:`, `Rs. ${formatPrice(data.taxAmount!)}`, lineWidth) + '\n';
+    }
+    out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(data.grandTotal)}`, lineWidth) + '\n';
+    out += divider('-');
 
-  out += `Paid Via: ${data.paymentMethod || 'CASH'}\n`;
-  if (data.amountPaidCash && data.amountPaidCash > 0) {
-    out += padRow('Cash:', `Rs. ${formatPrice(data.amountPaidCash)}`, lineWidth) + '\n';
-  }
-  if (data.amountPaidCard && data.amountPaidCard > 0) {
-    out += padRow('Card:', `Rs. ${formatPrice(data.amountPaidCard)}`, lineWidth) + '\n';
-  }
-  if (data.amountPaidDigital && data.amountPaidDigital > 0) {
-    out += padRow('Digital:', `Rs. ${formatPrice(data.amountPaidDigital)}`, lineWidth) + '\n';
-  }
-  if (data.cashTendered && data.cashTendered > 0) {
-    out += padRow('Cash Tendered:', `Rs. ${formatPrice(data.cashTendered)}`, lineWidth) + '\n';
-    out += padRow('Change Returned:', `Rs. ${formatPrice(data.changeDue || 0)}`, lineWidth) + '\n';
+    out += `Paid Via: ${data.paymentMethod || 'CASH'}\n`;
+    if (data.amountPaidCash && data.amountPaidCash > 0) {
+      out += padRow('Cash:', `Rs. ${formatPrice(data.amountPaidCash)}`, lineWidth) + '\n';
+    }
+    if (data.amountPaidCard && data.amountPaidCard > 0) {
+      out += padRow('Card:', `Rs. ${formatPrice(data.amountPaidCard)}`, lineWidth) + '\n';
+    }
+    if (data.amountPaidDigital && data.amountPaidDigital > 0) {
+      out += padRow('Digital:', `Rs. ${formatPrice(data.amountPaidDigital)}`, lineWidth) + '\n';
+    }
+    if (data.cashTendered && data.cashTendered > 0) {
+      out += padRow('Cash Tendered:', `Rs. ${formatPrice(data.cashTendered)}`, lineWidth) + '\n';
+      out += padRow('Change Returned:', `Rs. ${formatPrice(data.changeDue || 0)}`, lineWidth) + '\n';
+    }
   }
 
   out += divider('=');

@@ -152,7 +152,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
           <div className="flex items-center gap-2">
             <Printer size={16} className="text-cafe-black" />
             <h3 className="font-extrabold text-sm tracking-tight">
-              {title || (type === 'KOT' ? 'Kitchen Token (KOT)' : 'Customer Receipt')}
+              {title || (type === 'KOT' ? 'Kitchen Token (KOT)' : receiptData?.isUnpaid ? 'Unpaid Customer Bill' : 'Customer Receipt')}
             </h3>
           </div>
 

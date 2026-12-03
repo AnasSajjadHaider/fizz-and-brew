@@ -798,6 +798,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       modifiers: (i.modifiers || []).map((m: any) => m.modifier?.name || m.name).filter(Boolean),
     }));
 
+    const netTotal = Math.max(
+      0,
+      Math.round((Number(order.subtotal || 0) - Number(order.discountAmount || 0)) * 100) / 100
+    );
+    const isUnpaid = order.status !== 'PAID';
+    const taxEnabled = Boolean(taxConfig?.isEnabled);
+    const cashTaxRate = taxEnabled ? Number(taxConfig?.cashRate || 0) : 0;
+    const cardTaxRate = taxEnabled ? Number(taxConfig?.cardRate || 0) : 0;
+    const cashTaxAmount = Math.round(netTotal * (cashTaxRate / 100) * 100) / 100;
+    const cardTaxAmount = Math.round(netTotal * (cardTaxRate / 100) * 100) / 100;
+
     const slipInput = {
       invoiceNumber: order.invoiceNumber,
       dailyTokenNumber: order.dailyTokenNumber,
@@ -815,6 +826,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       amountPaidCard: Number(order.amountPaidCard || 0),
       cashTendered: Number(order.cashTendered || 0),
       changeDue: Number(order.changeDue || 0),
+      ...(isUnpaid
+        ? {
+            isUnpaid: true,
+            cashTaxRate,
+            cashTaxAmount,
+            cashTotal: Math.round((netTotal + cashTaxAmount) * 100) / 100,
+            cardTaxRate,
+            cardTaxAmount,
+            cardTotal: Math.round((netTotal + cardTaxAmount) * 100) / 100,
+          }
+        : {}),
     };
 
     const text =

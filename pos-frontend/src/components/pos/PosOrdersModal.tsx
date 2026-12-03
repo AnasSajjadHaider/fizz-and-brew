@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus, Pencil } from 'lucide-react';
+import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus, Pencil, ReceiptText } from 'lucide-react';
 
 export type PosOrdersTab = 'PUNCHED' | 'SHIFT';
 
@@ -266,6 +266,16 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                           className="w-7 h-7 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer transition-all"
                         >
                           <Printer size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onViewSlip(order, 'RECEIPT')}
+                          title="Print Unpaid Customer Bill"
+                          aria-label="Print Unpaid Customer Bill"
+                          className="h-7 px-2 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-all"
+                        >
+                          <ReceiptText size={12} />
+                          <span>Bill</span>
                         </button>
                         <button
                           type="button"

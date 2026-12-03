@@ -1466,13 +1466,13 @@ export async function getActiveOrders(req: Request, res: Response) {
     },
     select: {
       id: true,
+      status: true,
       invoiceNumber: true,
       dailyTokenNumber: true,
       orderType: true,
       tableNumber: true,
       customerName: true,
       customerPhone: true,
-      status: true,
       subtotal: true,
       discountAmount: true,
       grandTotal: true,
@@ -1521,11 +1521,11 @@ export async function getShiftOrders(req: Request, res: Response) {
     where: { shiftId: activeShift.id },
     select: {
       id: true,
+      status: true,
       invoiceNumber: true,
       dailyTokenNumber: true,
       orderType: true,
       tableNumber: true,
-      status: true,
       paymentMethod: true,
       subtotal: true,
       discountAmount: true,
@@ -1571,6 +1571,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     where: { id: orderId },
     select: {
       id: true,
+      status: true,
       invoiceNumber: true,
       dailyTokenNumber: true,
       orderType: true,
@@ -1619,8 +1620,38 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
   if (!order) return null;
 
   const loyaltyCfg = order.customer ? await getOrCreateLoyaltyConfig() : null;
+  const isUnpaid = order.status !== 'PAID';
+  let dualTaxFields: {
+    isUnpaid?: boolean;
+    cashTaxRate?: number;
+    cashTaxAmount?: number;
+    cashTotal?: number;
+    cardTaxRate?: number;
+    cardTaxAmount?: number;
+    cardTotal?: number;
+  } = {};
+
+  if (isUnpaid) {
+    const taxCfg = await getOrCreateTaxConfig();
+    const netTotal = Math.max(
+      0,
+      Math.round((Number(order.subtotal) - Number(order.discountAmount)) * 100) / 100
+    );
+    const cashCalc = calculateTaxForPayment(netTotal, 'CASH', taxCfg);
+    const cardCalc = calculateTaxForPayment(netTotal, 'CARD', taxCfg);
+    dualTaxFields = {
+      isUnpaid: true,
+      cashTaxRate: cashCalc.taxRate,
+      cashTaxAmount: cashCalc.taxAmount,
+      cashTotal: cashCalc.grandTotal,
+      cardTaxRate: cardCalc.taxRate,
+      cardTaxAmount: cardCalc.taxAmount,
+      cardTotal: cardCalc.grandTotal,
+    };
+  }
 
   return {
+    ...dualTaxFields,
     invoiceNumber: order.invoiceNumber,
     dailyTokenNumber: order.dailyTokenNumber,
     orderType: order.orderType,
