@@ -57,6 +57,69 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Silent auto-refresh when a new Vercel build is deployed (only when carts are idle)
+  useEffect(() => {
+    const currentScript = document
+      .querySelector('script[type="module"][src*="/assets/index-"]')
+      ?.getAttribute('src');
+    if (!currentScript) return;
+
+    let pendingReload = false;
+    const isSafeToReload = () => {
+      try {
+        const cashierCart = JSON.parse(sessionStorage.getItem('fb_active_cart') || '[]');
+        const waiterCart = JSON.parse(sessionStorage.getItem('fb_waiter_cart') || '[]');
+        if ((Array.isArray(cashierCart) && cashierCart.length > 0) || (Array.isArray(waiterCart) && waiterCart.length > 0)) {
+          return false;
+        }
+      } catch {}
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+        return false;
+      }
+      return true;
+    };
+
+    const checkForUpdate = async () => {
+      if (document.visibilityState === 'hidden') return;
+      if (pendingReload) {
+        if (isSafeToReload()) window.location.reload();
+        return;
+      }
+      try {
+        const res = await fetch(`/index.html?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const html = await res.text();
+        const match = html.match(/src="(\/assets\/index-[^"]+\.js)"/);
+        if (match && match[1] && match[1] !== currentScript) {
+          pendingReload = true;
+          if (isSafeToReload()) {
+            window.location.reload();
+          }
+        }
+      } catch {
+        // Ignore offline/network blips
+      }
+    };
+
+    const checkInterval = setInterval(checkForUpdate, 3 * 60 * 1000);
+    const pendingInterval = setInterval(() => {
+      if (pendingReload && isSafeToReload()) {
+        window.location.reload();
+      }
+    }, 10_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkForUpdate();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(checkInterval);
+      clearInterval(pendingInterval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   // Sync view switch with URL hash and localStorage
   const switchView = useCallback((mode: ViewMode) => {
     if (mode === 'POS' && currentUser?.role === 'SUPER_ADMIN' && isMobileViewport()) {
