@@ -31,13 +31,6 @@ function formatDateTime(dateStr: string) {
   }
 }
 
-function getStatusBadge(status: string) {
-  if (status === 'PAID') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  if (status === 'PUNCHED') return 'bg-amber-50 text-amber-800 border-amber-200';
-  if (status === 'CANCELLED') return 'bg-red-50 text-red-700 border-red-200';
-  return 'bg-cafe-bg text-cafe-grey border-cafe-border';
-}
-
 export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
   isOpen,
   activeTab,
@@ -183,16 +176,16 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                       )}
                       {activeTab === 'SHIFT' && (
                         <span
-                          className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${getStatusBadge(
-                            order.status
-                          )}`}
+                          className={`text-[11px] font-bold ${
+                            order.status === 'PAID'
+                              ? 'text-emerald-700'
+                              : order.status === 'CANCELLED'
+                              ? 'text-red-700'
+                              : 'text-amber-700'
+                          }`}
                         >
-                          {order.status}
-                        </span>
-                      )}
-                      {activeTab === 'SHIFT' && order.paymentMethod && (
-                        <span className="px-2 py-0.5 rounded-md bg-cafe-bg text-[10px] font-bold text-cafe-grey">
-                          {order.paymentMethod}
+                          · {order.status === 'PAID' ? 'Paid' : order.status === 'CANCELLED' ? 'Cancelled' : 'Punched'}
+                          {order.paymentMethod ? ` (${order.paymentMethod})` : ''}
                         </span>
                       )}
                       <span className="text-[11px] text-cafe-grey font-medium flex items-center gap-1 ml-auto sm:ml-0">
@@ -226,7 +219,7 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                       Rs. {Number(order.grandTotal || 0).toLocaleString()}
                     </span>
 
-                    {activeTab === 'PUNCHED' ? (
+                    {order.status === 'PUNCHED' ? (
                       <div className="flex items-center gap-1 shrink-0 justify-end">
                         {onAddItemsToOrder && (
                           <button
@@ -250,7 +243,7 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                             <Pencil size={12} strokeWidth={2.5} />
                           </button>
                         )}
-                        {onToggleReady && (
+                        {activeTab === 'PUNCHED' && onToggleReady && (
                           <button
                             type="button"
                             onClick={() => onToggleReady(order)}
@@ -286,11 +279,12 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => onViewSlip(order, order.status === 'PUNCHED' ? 'KOT' : 'RECEIPT')}
-                        className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors"
+                        onClick={() => onViewSlip(order, 'RECEIPT')}
+                        title="Print Receipt"
+                        aria-label="Print Receipt"
+                        className="w-7 h-7 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer transition-all"
                       >
-                        <Printer size={13} />
-                        <span>Slip</span>
+                        <Printer size={12} />
                       </button>
                     )}
                   </div>
