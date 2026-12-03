@@ -104,7 +104,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   onChangeManualDiscount,
   onClearDiscount,
   onOpenPay,
-  primaryActionLabel = 'Print Bill',
+  primaryActionLabel = 'Pay',
   onPunchKOT,
   onVoidCart,
   editMode = null,
