@@ -354,7 +354,7 @@ export class EscPosGenerator {
         out += this.BOLD_OFF;
       }
       out += this.divider('-', width);
-      out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+      out += 'Status: UNPAID\n';
     } else {
       if ((order.taxAmount || 0) > 0) {
         const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
@@ -510,7 +510,7 @@ export class EscPosGenerator {
         out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
       }
       out += this.divider('-', width);
-      out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+      out += 'Status: UNPAID\n';
     } else {
       if ((order.taxAmount || 0) > 0) {
         const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';

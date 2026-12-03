@@ -232,7 +232,7 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
       out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(d.cashTotal ?? data.grandTotal)}`, lineWidth) + '\n';
     }
     out += divider('-');
-    out += 'Status: UNPAID (PRO-FORMA BILL)\n';
+    out += 'Status: UNPAID\n';
   } else {
     if ((data.taxAmount || 0) > 0) {
       const rateLabel = data.taxRate ? ` (${data.taxRate}%)` : '';
