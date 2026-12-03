@@ -89,6 +89,7 @@ import {
   markOrderReady,
   markOrderCollected,
   addOrderItems,
+  editOrderItems,
   collectPayment,
   cancelOrder,
   getOrders,
@@ -218,6 +219,7 @@ router.get('/orders/:id/escpos/kot', requireAuth, getOrderKOTPrint);
 router.get('/orders/:id/escpos/receipt', requireAuth, getOrderReceiptPrint);
 router.post('/orders/:id/punch', requireAuth, punchOrder);
 router.post('/orders/:id/items', requireAuth, addOrderItems);
+router.put('/orders/:id/items', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN, UserRole.WAITER]), editOrderItems);
 router.post('/orders/:id/ready', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), markOrderReady);
 router.post('/orders/:id/collect', requireAuth, markOrderCollected);
 router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), collectPayment);

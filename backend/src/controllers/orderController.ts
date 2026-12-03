@@ -10,7 +10,7 @@ import { normalizePhone, getOrCreateLoyaltyConfig } from './loyaltyController.js
 import { getOrCreateTaxConfig, calculateTaxForPayment } from './taxController.js';
 import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
 import { bumpActiveShiftVersion } from './shiftController.js';
-import { CreateOrderSchema, AddOrderItemsSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
+import { CreateOrderSchema, AddOrderItemsSchema, EditOrderItemsSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
 
 // Ephemeral in-memory store for live "Ready to Serve" & "Collected" floor notifications (no DB bloat)
 const readyOrderIds = new Set<string>();
@@ -31,6 +31,7 @@ const ORDER_ITEMS_RESPONSE_SELECT = {
       unitPrice: true,
       subtotal: true,
       notes: true,
+      isEdited: true,
       productVariant: {
         select: {
           id: true,
@@ -1005,6 +1006,168 @@ export async function addOrderItems(req: Request, res: Response) {
   });
 }
 
+/**
+ * Edit, replace, or remove items on an unpaid PUNCHED order before payment.
+ * Allowed for COUNTER, SUPER_ADMIN, and WAITER.
+ */
+export async function editOrderItems(req: Request, res: Response) {
+  const { id } = req.params;
+  const parsed = EditOrderItemsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid order items' });
+  }
+
+  const { items, reason } = parsed.data;
+  const variantIds = [...new Set(items.map((i) => i.productVariantId))];
+  const allModifierIds = [...new Set(items.flatMap((i) => i.modifierIds))];
+
+  const [variants, modifiers] = await Promise.all([
+    prisma.productVariant.findMany({
+      where: { id: { in: variantIds }, isActive: true, product: { isAvailable: true } },
+    }),
+    allModifierIds.length > 0
+      ? prisma.modifier.findMany({ where: { id: { in: allModifierIds } } })
+      : Promise.resolve([]),
+  ]);
+
+  const variantMap = new Map(variants.map((v) => [v.id, v]));
+  const modifierMap = new Map(modifiers.map((m) => [m.id, m]));
+
+  for (const item of items) {
+    if (!variantMap.has(item.productVariantId)) {
+      return res.status(400).json({ error: `Product variant ${item.productVariantId} is unavailable` });
+    }
+    for (const modId of item.modifierIds) {
+      if (!modifierMap.has(modId)) {
+        return res.status(400).json({ error: `Modifier ${modId} not found` });
+      }
+    }
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const existing = await tx.order.findUnique({
+      where: { id },
+      include: {
+        items: {
+          include: { modifiers: true },
+        },
+      },
+    });
+    if (!existing) {
+      return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+    }
+    if (existing.status !== 'PUNCHED') {
+      return { errorStatus: 400 as const, errorMessage: 'Only unpaid PUNCHED orders can be edited' };
+    }
+
+    const existingItemMap = new Map(existing.items.map((item) => [item.id, item]));
+    let newSubtotal = 0;
+
+    const orderItemsData = items.map((item) => {
+      const variant = variantMap.get(item.productVariantId)!;
+      const modifiersExtra = item.modifierIds.reduce(
+        (sum, modId) => sum + Number(modifierMap.get(modId)?.extraPrice || 0),
+        0
+      );
+      const unitPrice = Number(variant.price) + modifiersExtra;
+      const itemSubtotal = Math.round(unitPrice * item.quantity * 100) / 100;
+      newSubtotal += itemSubtotal;
+
+      let itemIsEdited = true;
+      const prevItem = item.id ? existingItemMap.get(item.id) : undefined;
+      if (prevItem) {
+        const prevModIds = prevItem.modifiers.map((m) => m.modifierId).sort().join(',');
+        const nextModIds = [...item.modifierIds].sort().join(',');
+        const isIdentical =
+          prevItem.productVariantId === item.productVariantId &&
+          prevItem.quantity === item.quantity &&
+          (prevItem.notes || null) === (item.notes || null) &&
+          prevModIds === nextModIds;
+        if (isIdentical) {
+          itemIsEdited = prevItem.isEdited;
+        }
+      }
+
+      return {
+        productVariantId: variant.id,
+        quantity: item.quantity,
+        unitPrice,
+        subtotal: itemSubtotal,
+        notes: item.notes,
+        isEdited: itemIsEdited,
+        modifiers: {
+          create: item.modifierIds.map((modId) => ({
+            modifierId: modId,
+            extraPrice: Number(modifierMap.get(modId)?.extraPrice || 0),
+          })),
+        },
+      };
+    });
+
+    newSubtotal = Math.round(newSubtotal * 100) / 100;
+    let newDiscountAmount = Math.min(Number(existing.discountAmount), newSubtotal);
+
+    if (existing.promotionId) {
+      const promo = await tx.promotion.findUnique({
+        where: { id: existing.promotionId },
+        select: { type: true, value: true, minOrderAmount: true, isActive: true },
+      });
+      if (promo && promo.type === 'PERCENTAGE') {
+        const calc = DiscountService.calculateDiscount(newSubtotal, {
+          type: promo.type,
+          value: Number(promo.value),
+          minOrderAmount: Number(promo.minOrderAmount),
+          isActive: promo.isActive,
+        });
+        newDiscountAmount = calc.discountAmount;
+      }
+    }
+
+    const newGrandTotal = Math.max(
+      0,
+      Math.round((newSubtotal - newDiscountAmount) * 100) / 100
+    );
+
+    await tx.orderItem.deleteMany({ where: { orderId: id } });
+
+    const updatedOrder = await tx.order.update({
+      where: { id },
+      data: {
+        subtotal: newSubtotal,
+        discountAmount: newDiscountAmount,
+        grandTotal: newGrandTotal,
+        isEdited: true,
+        kotPrintedAt: new Date(),
+        items: { create: orderItemsData },
+      },
+      include: ORDER_ITEMS_RESPONSE_SELECT,
+    });
+
+    await tx.orderAuditLog.create({
+      data: {
+        orderId: id,
+        action: 'ORDER_EDITED',
+        performedByUserId: req.user!.userId,
+        reason: reason || 'Order items edited before payment',
+      },
+    });
+
+    return { updatedOrder };
+  }, { maxWait: 10000, timeout: 15000 });
+
+  if ('errorStatus' in result && result.errorStatus) {
+    return res.status(result.errorStatus).json({ error: result.errorMessage });
+  }
+
+  readyOrderIds.delete(id);
+  collectedOrderIds.delete(id);
+  bumpActiveOrdersVersion();
+
+  return res.json({
+    order: { ...result.updatedOrder, isReady: false, isCollected: false },
+  });
+}
+
 export async function cancelOrder(req: Request, res: Response) {
   const { id } = req.params;
   const parsed = CancelOrderSchema.safeParse(req.body);
@@ -1231,6 +1394,7 @@ export async function getOrders(req: Request, res: Response) {
         cashTendered: true,
         changeDue: true,
         kotPrintedAt: true,
+        isEdited: true,
         paidAt: true,
         createdAt: true,
         customer: { select: { loyaltyPoints: true } },
@@ -1254,6 +1418,7 @@ export async function getOrders(req: Request, res: Response) {
             unitPrice: true,
             subtotal: true,
             notes: true,
+            isEdited: true,
             productVariant: {
               select: {
                 name: true,
@@ -1312,6 +1477,7 @@ export async function getActiveOrders(req: Request, res: Response) {
       discountAmount: true,
       grandTotal: true,
       kotPrintedAt: true,
+      isEdited: true,
       createdAt: true,
       ...ORDER_ITEMS_RESPONSE_SELECT,
     },
@@ -1371,6 +1537,7 @@ export async function getShiftOrders(req: Request, res: Response) {
       amountPaidDigital: true,
       cashTendered: true,
       changeDue: true,
+      isEdited: true,
       createdAt: true,
       items: {
         select: {
@@ -1378,6 +1545,7 @@ export async function getShiftOrders(req: Request, res: Response) {
           quantity: true,
           unitPrice: true,
           subtotal: true,
+          isEdited: true,
           productVariant: {
             select: {
               name: true,
