@@ -555,6 +555,7 @@ model Order {
   cashTendered       Decimal?       @db.Decimal(12, 2)
   changeDue          Decimal?       @db.Decimal(12, 2)
   kotPrintedAt       DateTime?
+  isEdited           Boolean        @default(false)
   paidAt             DateTime?
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -581,6 +582,7 @@ model OrderItem {
   unitPrice        Decimal        @db.Decimal(12, 2)
   subtotal         Decimal        @db.Decimal(12, 2)
   notes            String?
+  isEdited         Boolean        @default(false)
 
   order            Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])

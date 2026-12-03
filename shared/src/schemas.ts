@@ -77,6 +77,17 @@ export const AddOrderItemsSchema = z.object({
 });
 export type AddOrderItemsInput = z.infer<typeof AddOrderItemsSchema>;
 
+export const EditOrderItemInputSchema = OrderItemInputSchema.extend({
+  id: z.string().min(1).optional(),
+});
+export type EditOrderItemInput = z.infer<typeof EditOrderItemInputSchema>;
+
+export const EditOrderItemsSchema = z.object({
+  items: z.array(EditOrderItemInputSchema).min(1, 'Order must contain at least 1 item'),
+  reason: z.string().trim().max(250, 'Reason too long').optional(),
+});
+export type EditOrderItemsInput = z.infer<typeof EditOrderItemsSchema>;
+
 export const CancelOrderSchema = z.object({
   reason: z.string().min(1, 'Cancellation reason is required'),
   adminPassword: z.string().min(1, 'Admin password required for cancellation'),
