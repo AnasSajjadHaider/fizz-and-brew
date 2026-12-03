@@ -62,11 +62,11 @@ describe('EscPosGenerator (TDD)', () => {
     expect(text).toContain('INV-2026-0042');
     expect(text).toContain('Token: #42');
     expect(text).toContain('TOTAL PAYABLE:');
-    expect(text).toContain('Rs. 1530');
+    expect(text).toContain('Rs. 1,530.00');
     expect(text).toContain('Cash Tendered:');
-    expect(text).toContain('Rs. 2000');
+    expect(text).toContain('Rs. 2,000.00');
     expect(text).toContain('Change Returned:');
-    expect(text).toContain('Rs. 470');
+    expect(text).toContain('Rs. 470.00');
     expect(text).toContain('Thank you for chilling with us!');
     expect(text).toContain(EscPosGenerator.CUT);
   });
@@ -78,7 +78,7 @@ describe('EscPosGenerator (TDD)', () => {
     const text = buffer.toString('latin1');
     expect(text).toContain('ITEM              QTY     TOTAL');
     expect(text).toContain('================================'); // 32 chars divider
-    expect(text).toContain('Rs. 1530');
+    expect(text).toContain('Rs. 1,530.00');
     expect(text).toContain(EscPosGenerator.CUT);
   });
 
@@ -94,6 +94,6 @@ describe('EscPosGenerator (TDD)', () => {
     expect(textReceipt).toContain('THE SPOT FOR CHILL');
     expect(textReceipt).toContain('INV-2026-0042');
     expect(textReceipt).toContain('TOTAL PAYABLE:');
-    expect(textReceipt).toContain('Rs. 1530');
+    expect(textReceipt).toContain('Rs. 1,530.00');
   });
 });

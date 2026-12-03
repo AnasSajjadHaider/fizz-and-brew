@@ -25,7 +25,9 @@ export async function login(req: Request, res: Response) {
   }
 
   const { username, password } = parsed.data;
-  const user = await prisma.user.findUnique({ where: { username } });
+  const user = await prisma.user.findFirst({
+    where: { username: { equals: username.trim(), mode: 'insensitive' } },
+  });
 
   if (!user || !user.isActive) {
     return res.status(401).json({ error: 'Invalid username or password' });
@@ -125,8 +127,11 @@ export async function createStaffUser(req: Request, res: Response) {
   }
 
   const { name, username, password, role } = parsed.data;
+  const normalizedUsername = username.trim().toLowerCase();
 
-  const existing = await prisma.user.findUnique({ where: { username } });
+  const existing = await prisma.user.findFirst({
+    where: { username: { equals: normalizedUsername, mode: 'insensitive' } },
+  });
   if (existing) {
     return res.status(400).json({ error: 'Username already taken' });
   }
@@ -136,8 +141,8 @@ export async function createStaffUser(req: Request, res: Response) {
 
   const user = await prisma.user.create({
     data: {
-      name,
-      username,
+      name: name.trim(),
+      username: normalizedUsername,
       passwordHash,
       role,
     },

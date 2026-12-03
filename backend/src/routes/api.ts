@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, RequestHandler } from 'express';
 import {
   login,
   verifyAdminPassword,
@@ -101,6 +101,16 @@ import { authRateLimiter } from '../middleware/rateLimit.js';
 import { UserRole } from '@fizz-and-brew/shared';
 
 const router = Router();
+
+// Wrap all async route handlers so unhandled DB/runtime errors forward to Express error middleware instead of hanging
+const wrapAsync = (fn: RequestHandler): RequestHandler => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
+
+for (const method of ['get', 'post', 'put', 'delete', 'patch'] as const) {
+  const orig = router[method].bind(router);
+  (router as any)[method] = (path: string, ...handlers: RequestHandler[]) =>
+    orig(path, ...handlers.map((h) => (h.length === 4 ? h : wrapAsync(h))));
+}
 
 // --- Auth Routes ---
 router.post('/auth/login', authRateLimiter, login);

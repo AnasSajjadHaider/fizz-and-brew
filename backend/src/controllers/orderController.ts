@@ -162,6 +162,88 @@ async function getNextInvoiceNumber(tx: Prisma.TransactionClient): Promise<strin
   return `FB-${upserted[0].value}`;
 }
 
+async function verifyAdminPasswordValue(adminPassword: string): Promise<string | null> {
+  if (!adminPassword) return null;
+  const admins = await prisma.user.findMany({
+    where: { role: UserRole.SUPER_ADMIN, isActive: true },
+    select: { id: true, passwordHash: true },
+  });
+  for (const admin of admins) {
+    if (await bcrypt.compare(adminPassword, admin.passwordHash)) {
+      return admin.id;
+    }
+  }
+  return null;
+}
+
+type PaymentInput = {
+  paymentMethod: 'CASH' | 'CARD' | 'DIGITAL' | 'SPLIT';
+  amountPaidCash: number;
+  amountPaidCard: number;
+  amountPaidDigital: number;
+  cashTendered?: number;
+};
+
+async function validateAndComputeSettlement(
+  tx: Prisma.TransactionClient,
+  netAmount: number,
+  paymentData: PaymentInput
+) {
+  const taxCfg = await getOrCreateTaxConfig(tx);
+  const { paymentMethod, amountPaidCash, amountPaidCard, cashTendered } = paymentData;
+  const taxCalc = calculateTaxForPayment(
+    netAmount,
+    paymentMethod,
+    {
+      isEnabled: taxCfg.isEnabled,
+      cashRate: Number(taxCfg.cashRate),
+      cardRate: Number(taxCfg.cardRate),
+    },
+    amountPaidCard,
+    amountPaidCash
+  );
+
+  if (paymentMethod === 'CASH') {
+    const tendered = cashTendered ?? (amountPaidCash > 0 ? amountPaidCash : undefined);
+    if (tendered !== undefined && tendered + 0.01 < taxCalc.grandTotal) {
+      return {
+        errorStatus: 400 as const,
+        errorMessage: `Insufficient cash tendered. Required Rs. ${taxCalc.grandTotal.toFixed(2)}`,
+      };
+    }
+  } else if (paymentMethod === 'SPLIT') {
+    const splitSum = Math.round((amountPaidCash + amountPaidCard) * 100) / 100;
+    if (Math.abs(splitSum - taxCalc.grandTotal) > 0.02) {
+      return {
+        errorStatus: 400 as const,
+        errorMessage: `Split payment total (${splitSum.toFixed(2)}) must equal grand total (${taxCalc.grandTotal.toFixed(2)})`,
+      };
+    }
+  } else if (paymentMethod === 'CARD') {
+    if (amountPaidCard > 0 && Math.abs(amountPaidCard - taxCalc.grandTotal) > 0.02) {
+      return {
+        errorStatus: 400 as const,
+        errorMessage: `Card payment amount (${amountPaidCard.toFixed(2)}) must equal grand total (${taxCalc.grandTotal.toFixed(2)})`,
+      };
+    }
+  }
+
+  const finalCash = paymentMethod === 'CASH' ? taxCalc.grandTotal : amountPaidCash;
+  const finalCard = paymentMethod === 'CARD' ? taxCalc.grandTotal : amountPaidCard;
+  const finalChangeDue =
+    cashTendered !== undefined && cashTendered > finalCash
+      ? Math.round((cashTendered - finalCash) * 100) / 100
+      : 0;
+
+  return {
+    errorStatus: null,
+    taxCalc,
+    finalCash,
+    finalCard,
+    finalChangeDue,
+  };
+}
+
 export async function createOrder(req: Request, res: Response) {
   const parsed = CreateOrderSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -180,9 +262,14 @@ export async function createOrder(req: Request, res: Response) {
     payment,
   } = parsed.data;
   const userId = req.user!.userId;
+  const hasManualDiscount = Boolean(manualDiscountType && manualDiscountValue && manualDiscountValue > 0);
 
   if (payment && req.user!.role !== UserRole.COUNTER && req.user!.role !== UserRole.SUPER_ADMIN) {
     return res.status(403).json({ error: 'Only cashiers or admins can collect payments' });
+  }
+
+  if ((promotionId || hasManualDiscount) && req.user!.role !== UserRole.COUNTER && req.user!.role !== UserRole.SUPER_ADMIN) {
+    return res.status(403).json({ error: 'Only cashiers or admins can apply discounts or coupons' });
   }
 
   // Batch-fetch only required fields for variants (with recipes if paying atomically) and modifiers
@@ -268,28 +355,7 @@ export async function createOrder(req: Request, res: Response) {
 
   const runOrderTx = () =>
     prisma.$transaction(async (tx) => {
-      // Atomically locate open shift & increment token counter in 1 DB roundtrip
-      const shiftRows = await tx.$queryRaw<Array<{ id: string; tokenCounter: number }>>`
-        UPDATE "Shift"
-        SET "tokenCounter" = "tokenCounter" + 1
-        WHERE id = (
-          SELECT id FROM "Shift"
-          WHERE status = 'OPEN'
-          ORDER BY "createdAt" DESC
-          LIMIT 1
-        )
-        RETURNING id, "tokenCounter"
-      `;
-      const activeShift = shiftRows[0];
-      if (!activeShift) {
-        return { noShift: true as const };
-      }
-      const dailyTokenNumber = Number(activeShift.tokenCounter);
-
-      // Atomic sequential invoice number (FB-1001, FB-1002, ...)
-      const invoiceNumber = await getNextInvoiceNumber(tx);
-
-      // Calculate discount (either active Promotion OR manual Flat/% discount)
+      // Validate promotion / discount & payment BEFORE incrementing token or invoice counters
       let discountAmount = 0;
       let grandTotal = subtotal;
       let appliedPromotionId: string | undefined = undefined;
@@ -326,6 +392,33 @@ export async function createOrder(req: Request, res: Response) {
         grandTotal = calc.finalTotal;
       }
 
+      const netAmount = Math.max(0, subtotal - discountAmount);
+      const settlement = payment ? await validateAndComputeSettlement(tx, netAmount, payment) : null;
+      if (settlement && settlement.errorStatus) {
+        return { errorStatus: settlement.errorStatus, errorMessage: settlement.errorMessage };
+      }
+
+      // Atomically locate open shift & increment token counter in 1 DB roundtrip
+      const shiftRows = await tx.$queryRaw<Array<{ id: string; tokenCounter: number }>>`
+        UPDATE "Shift"
+        SET "tokenCounter" = "tokenCounter" + 1
+        WHERE id = (
+          SELECT id FROM "Shift"
+          WHERE status = 'OPEN'
+          ORDER BY "createdAt" DESC
+          LIMIT 1
+        )
+        RETURNING id, "tokenCounter"
+      `;
+      const activeShift = shiftRows[0];
+      if (!activeShift) {
+        return { noShift: true as const };
+      }
+      const dailyTokenNumber = Number(activeShift.tokenCounter);
+
+      // Atomic sequential invoice number (FB-1001, FB-1002, ...)
+      const invoiceNumber = await getNextInvoiceNumber(tx);
+
       // Atomic customer upsert (1 query, never overwrites existing saved name)
       let customerId: string | undefined = undefined;
       let resolvedCustomerName = customerName;
@@ -345,7 +438,7 @@ export async function createOrder(req: Request, res: Response) {
         }
       }
 
-      if (payment) {
+      if (payment && settlement && !settlement.errorStatus) {
         const itemsForDeduction = items.map((item) => {
           const variant = variantMap.get(item.productVariantId) as any;
           return {
@@ -371,26 +464,7 @@ export async function createOrder(req: Request, res: Response) {
         });
 
         const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
-        const taxCfg = await getOrCreateTaxConfig(tx);
-        const netAmount = Math.max(0, subtotal - discountAmount);
-        const taxCalc = calculateTaxForPayment(
-          netAmount,
-          payment.paymentMethod,
-          {
-            isEnabled: taxCfg.isEnabled,
-            cashRate: Number(taxCfg.cashRate),
-            cardRate: Number(taxCfg.cardRate),
-          },
-          payment.amountPaidCard,
-          payment.amountPaidCash
-        );
-
-        const finalCash = payment.paymentMethod === 'CASH' ? taxCalc.grandTotal : payment.amountPaidCash;
-        const finalCard = payment.paymentMethod === 'CARD' ? taxCalc.grandTotal : payment.amountPaidCard;
-        const finalChangeDue =
-          payment.cashTendered && payment.cashTendered > finalCash
-            ? Math.round((payment.cashTendered - finalCash) * 100) / 100
-            : 0;
+        const { taxCalc, finalCash, finalCard, finalChangeDue } = settlement;
 
         const now = new Date();
         const [, loyalty, order] = await Promise.all([
@@ -511,6 +585,9 @@ export async function punchOrder(req: Request, res: Response) {
   if (!order) {
     return res.status(404).json({ error: 'Order not found' });
   }
+  if (order.status === 'PAID' || order.status === 'CANCELLED') {
+    return res.status(400).json({ error: `Cannot punch an order that is already ${order.status}` });
+  }
 
   const updated = await prisma.order.update({
     where: { id },
@@ -567,31 +644,29 @@ async function settleOrderInTx(
 
   const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
 
-  // B. Calculate SRB Split Tax & Mark Order as PAID
-  const taxCfg = await getOrCreateTaxConfig(tx);
-  const netAmount = Math.max(0, orderSubtotal - orderDiscountAmount);
-  const taxCalc = calculateTaxForPayment(
-    netAmount,
-    paymentMethod,
-    {
-      isEnabled: taxCfg.isEnabled,
-      cashRate: Number(taxCfg.cashRate),
-      cardRate: Number(taxCfg.cardRate),
-    },
-    amountPaidCard,
-    amountPaidCash
-  );
-
-  const finalCash = paymentMethod === 'CASH' ? taxCalc.grandTotal : amountPaidCash;
-  const finalCard = paymentMethod === 'CARD' ? taxCalc.grandTotal : amountPaidCard;
-  const finalChangeDue =
-    cashTendered && cashTendered > finalCash ? Math.round((cashTendered - finalCash) * 100) / 100 : 0;
-
+  // B. Verify active open shift & validate SRB Split Tax settlement
   const currentOpenShift = await tx.shift.findFirst({
     where: { status: 'OPEN' },
     orderBy: { createdAt: 'desc' },
     select: { id: true },
   });
+  if (!currentOpenShift) {
+    return {
+      errorStatus: 400 as const,
+      errorMessage: 'No open shift found. Please open a shift before collecting payment.',
+    };
+  }
+
+  const netAmount = Math.max(0, orderSubtotal - orderDiscountAmount);
+  const settlement = await validateAndComputeSettlement(tx, netAmount, paymentData);
+  if (settlement.errorStatus) {
+    return {
+      errorStatus: settlement.errorStatus,
+      errorMessage: settlement.errorMessage,
+    };
+  }
+
+  const { taxCalc, finalCash, finalCard, finalChangeDue } = settlement;
 
   const [, paidOrder, loyaltySummary] = await Promise.all([
     batchUpdateIngredientStocks(tx, deductions, -1),
@@ -599,7 +674,7 @@ async function settleOrderInTx(
       where: { id: orderId },
       data: {
         status: 'PAID',
-        ...(currentOpenShift ? { shiftId: currentOpenShift.id } : {}),
+        shiftId: currentOpenShift.id,
         cashierId,
         paymentMethod,
         taxRate: taxCalc.taxRate,
@@ -616,7 +691,7 @@ async function settleOrderInTx(
     applyCustomerLoyaltyInTx(tx, orderCustomerId),
   ]);
 
-  return { paidOrder, loyalty: loyaltySummary, deductions };
+  return { errorStatus: null, paidOrder, loyalty: loyaltySummary, deductions };
 }
 
 export async function collectPayment(req: Request, res: Response) {
@@ -724,6 +799,10 @@ export async function collectPayment(req: Request, res: Response) {
         cashierId: req.user!.userId,
         paymentData: parsed.data,
       });
+
+      if (settled.errorStatus) {
+        return { errorStatus: settled.errorStatus, errorMessage: settled.errorMessage };
+      }
 
       return { errorStatus: null, settled };
     },
@@ -837,7 +916,11 @@ export async function addOrderItems(req: Request, res: Response) {
     if (!variant) {
       return res.status(400).json({ error: `Variant not found: ${item.productVariantId}` });
     }
-    const unitPrice = Number(variant.price);
+    const modifiersExtra = item.modifierIds.reduce(
+      (sum, modId) => sum + Number(modifierMap.get(modId)?.extraPrice || 0),
+      0
+    );
+    const unitPrice = Number(variant.price) + modifiersExtra;
     const itemSubtotal = unitPrice * item.quantity;
     addedSubtotal += itemSubtotal;
 
@@ -866,15 +949,32 @@ export async function addOrderItems(req: Request, res: Response) {
     }
 
     const newSubtotal = Math.round((Number(existing.subtotal) + addedSubtotal) * 100) / 100;
+    let newDiscountAmount = Number(existing.discountAmount);
+    if (existing.promotionId) {
+      const promo = await tx.promotion.findUnique({
+        where: { id: existing.promotionId },
+        select: { type: true, value: true, minOrderAmount: true, isActive: true },
+      });
+      if (promo && promo.type === 'PERCENTAGE') {
+        const calc = DiscountService.calculateDiscount(newSubtotal, {
+          type: promo.type,
+          value: Number(promo.value),
+          minOrderAmount: Number(promo.minOrderAmount),
+          isActive: promo.isActive,
+        });
+        newDiscountAmount = calc.discountAmount;
+      }
+    }
     const newGrandTotal = Math.max(
       0,
-      Math.round((newSubtotal - Number(existing.discountAmount)) * 100) / 100
+      Math.round((newSubtotal - newDiscountAmount) * 100) / 100
     );
 
     const updatedOrder = await tx.order.update({
       where: { id },
       data: {
         subtotal: newSubtotal,
+        discountAmount: newDiscountAmount,
         grandTotal: newGrandTotal,
         kotPrintedAt: new Date(),
         items: { create: orderItemsData },
@@ -915,23 +1015,11 @@ export async function cancelOrder(req: Request, res: Response) {
   const { reason, adminPassword } = parsed.data;
 
   // Verify Admin password
-  const admins = await prisma.user.findMany({
-    where: { role: UserRole.SUPER_ADMIN, isActive: true },
-    select: { id: true, passwordHash: true },
-  });
-
-  let authorizedAdmin = null;
-  for (const admin of admins) {
-    const isMatch = await bcrypt.compare(adminPassword, admin.passwordHash);
-    if (isMatch) {
-      authorizedAdmin = admin;
-      break;
-    }
-  }
-
-  if (!authorizedAdmin) {
+  const authorizedAdminId = await verifyAdminPasswordValue(adminPassword);
+  if (!authorizedAdminId) {
     return res.status(403).json({ error: 'Invalid admin password: Cancellation denied' });
   }
+  const authorizedAdmin = { id: authorizedAdminId };
 
   const order = await prisma.order.findUnique({
     where: { id },

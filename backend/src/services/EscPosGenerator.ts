@@ -34,18 +34,24 @@ export class EscPosGenerator {
     if (val === undefined || val === null) return '0.00';
     const num = typeof val === 'number' ? val : parseFloat(String(val));
     if (isNaN(num)) return String(val);
-    return num.toFixed(2);
+    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   /**
    * Guarantees left and right text stay on the same line without overflowing lineWidth.
    */
   private static padRow(left: string, right: string, totalWidth: number): string {
-    const available = totalWidth - left.length;
-    if (available <= 0) {
-      return left.slice(0, totalWidth - right.length - 1) + ' ' + right;
+    const maxLeft = Math.max(1, totalWidth - right.length - 1);
+    const safeLeft = left.length > maxLeft ? left.slice(0, maxLeft) : left;
+    return safeLeft + right.padStart(totalWidth - safeLeft.length);
+  }
+
+  private static formatItemBlock(displayName: string, rightCols: string, lineWidth: number): string {
+    if (displayName.length + 1 + rightCols.length <= lineWidth) {
+      return `${this.padRow(displayName, rightCols, lineWidth)}\n`;
     }
-    return left + right.padStart(available);
+    const wrapped = this.wrapText(displayName, lineWidth);
+    return wrapped.map((line) => `${line}\n`).join('') + `${rightCols.padStart(lineWidth)}\n`;
   }
 
   /**
@@ -283,16 +289,7 @@ export class EscPosGenerator {
         const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
         const amtPart = this.formatPrice(item.subtotal).padStart(9);
-
-        if (displayName.length <= 18) {
-          out += `${displayName.padEnd(18)} ${qtyPart} ${amtPart}\n`;
-        } else {
-          const wrapped = this.wrapText(displayName, lineWidth);
-          for (const line of wrapped) {
-            out += `${line}\n`;
-          }
-          out += `${''.padEnd(18)} ${qtyPart} ${amtPart}\n`;
-        }
+        out += this.formatItemBlock(displayName, `${qtyPart} ${amtPart}`, lineWidth);
 
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
@@ -313,16 +310,7 @@ export class EscPosGenerator {
         const qtyPart = String(item.quantity).padStart(3);
         const pricePart = this.formatPrice(item.unitPrice).padStart(7);
         const amtPart = this.formatPrice(item.subtotal).padStart(8);
-
-        if (displayName.length <= 21) {
-          out += `${displayName.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
-        } else {
-          const wrapped = this.wrapText(displayName, lineWidth);
-          for (const line of wrapped) {
-            out += `${line}\n`;
-          }
-          out += `${''.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
-        }
+        out += this.formatItemBlock(displayName, `${qtyPart} ${pricePart} ${amtPart}`, lineWidth);
 
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
@@ -444,16 +432,7 @@ export class EscPosGenerator {
         const displayName = `${item.name} (${item.variantName})`;
         const qtyPart = String(item.quantity).padStart(3);
         const amtPart = this.formatPrice(item.subtotal).padStart(9);
-
-        if (displayName.length <= 18) {
-          out += `${displayName.padEnd(18)} ${qtyPart} ${amtPart}\n`;
-        } else {
-          const wrapped = this.wrapText(displayName, lineWidth);
-          for (const line of wrapped) {
-            out += `${line}\n`;
-          }
-          out += `${''.padEnd(18)} ${qtyPart} ${amtPart}\n`;
-        }
+        out += this.formatItemBlock(displayName, `${qtyPart} ${amtPart}`, lineWidth);
 
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {
@@ -472,16 +451,7 @@ export class EscPosGenerator {
         const qtyPart = String(item.quantity).padStart(3);
         const pricePart = this.formatPrice(item.unitPrice).padStart(7);
         const amtPart = this.formatPrice(item.subtotal).padStart(8);
-
-        if (displayName.length <= 21) {
-          out += `${displayName.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
-        } else {
-          const wrapped = this.wrapText(displayName, lineWidth);
-          for (const line of wrapped) {
-            out += `${line}\n`;
-          }
-          out += `${''.padEnd(21)} ${qtyPart} ${pricePart} ${amtPart}\n`;
-        }
+        out += this.formatItemBlock(displayName, `${qtyPart} ${pricePart} ${amtPart}`, lineWidth);
 
         if (item.modifiers && item.modifiers.length > 0) {
           for (const m of item.modifiers) {

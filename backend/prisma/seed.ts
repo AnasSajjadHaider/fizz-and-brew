@@ -210,13 +210,13 @@ export async function seed() {
             create: [
               {
                 name: 'Regular',
-                price: 850,
+                price: 690,
                 costPrice: 280,
                 isDefault: true,
               },
               {
                 name: 'Large',
-                price: 1150,
+                price: 890,
                 costPrice: 380,
                 isDefault: false,
               },

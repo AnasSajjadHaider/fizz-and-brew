@@ -142,6 +142,9 @@ export async function openShift(req: Request, res: Response) {
   const openingFloat = ShiftAccountingService.roundCurrency(parsed.data.openingFloat);
 
   const result = await prisma.$transaction(async (tx) => {
+    // Serialize concurrent openShift requests to prevent two shifts opening at the exact same second
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(987654321)`;
+
     const existing = await tx.shift.findFirst({
       where: { status: 'OPEN' },
       select: { id: true, userId: true, user: { select: { name: true } } },

@@ -606,6 +606,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentSubtotal = subtotal;
     const currentDiscount = discount;
     const currentGrandTotal = grandTotal;
+    const currentDiscountMode = discountMode;
+    const currentCouponId = selectedCouponId;
+    const currentManualDiscount = manualDiscountValue;
     const discountPayload = buildOrderDiscountPayload();
 
     const savedWidth: PaperWidth = 80;
@@ -720,6 +723,20 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setShiftOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)]);
     } catch (err: any) {
       setSlipModal({ isOpen: false, type: 'KOT' });
+      // Restore cart & customer info so API/DB errors never wipe the cashier's order
+      setCartItems(currentCart);
+      setEditingOrder(targetEditOrder);
+      setCustomerName(currentCustomerName || '');
+      setCustomerPhone(currentCustomerPhone || '');
+      setDiscountMode(currentDiscountMode);
+      setSelectedCouponId(currentCouponId);
+      setManualDiscountValue(currentManualDiscount);
+      try {
+        sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
+      } catch {}
+      if (targetEditOrder) {
+        refreshPosOrders();
+      }
       console.error('KOT punch error:', err);
       alert('KOT Punch Error: ' + (err.message || 'Failed to punch order.'));
     }
@@ -878,9 +895,13 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           ...optimisticReceipt,
           invoiceNumber: paidRes.order.invoiceNumber,
           dailyTokenNumber: paidRes.order.dailyTokenNumber,
+          subtotal: Number(paidRes.order.subtotal ?? optimisticReceipt.subtotal),
+          discountAmount: Number(paidRes.order.discountAmount ?? optimisticReceipt.discountAmount),
           taxRate: Number(paidRes.order.taxRate || 0),
           taxAmount: Number(paidRes.order.taxAmount || 0),
           grandTotal: Number(paidRes.order.grandTotal || finalGrandTotal),
+          amountPaidCash: Number(paidRes.order.amountPaidCash ?? cashAmount),
+          amountPaidCard: Number(paidRes.order.amountPaidCard ?? cardAmount),
           changeDue: Number(paidRes.order.changeDue || 0),
         };
         setSlipModal((prev) =>
@@ -925,6 +946,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
     const currentCustomerName = customerName || undefined;
     const currentCustomerPhone = customerPhone || undefined;
+    const currentDiscountMode = discountMode;
+    const currentCouponId = selectedCouponId;
+    const currentManualDiscount = manualDiscountValue;
     const currentLoyalty = loyaltyInfo;
     const discountPayload = buildOrderDiscountPayload();
 
@@ -1035,6 +1059,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         ...optimisticReceiptInput,
         invoiceNumber: paidRes.order.invoiceNumber,
         dailyTokenNumber: paidRes.order.dailyTokenNumber,
+        subtotal: Number(paidRes.order.subtotal ?? optimisticReceiptInput.subtotal),
+        discountAmount: Number(paidRes.order.discountAmount ?? optimisticReceiptInput.discountAmount),
+        taxRate: Number(paidRes.order.taxRate ?? optimisticReceiptInput.taxRate),
+        taxAmount: Number(paidRes.order.taxAmount ?? optimisticReceiptInput.taxAmount),
+        grandTotal: Number(paidRes.order.grandTotal ?? optimisticReceiptInput.grandTotal),
+        amountPaidCash: Number(paidRes.order.amountPaidCash ?? optimisticReceiptInput.amountPaidCash),
+        amountPaidCard: Number(paidRes.order.amountPaidCard ?? optimisticReceiptInput.amountPaidCard),
+        changeDue: Number(paidRes.order.changeDue ?? optimisticReceiptInput.changeDue),
         loyaltyPoints: paidRes.loyalty ? paidRes.loyalty.loyaltyPoints : optimisticReceiptInput.loyaltyPoints,
         loyaltyTarget: paidRes.loyalty ? paidRes.loyalty.targetOrders : optimisticReceiptInput.loyaltyTarget,
         loyaltyRewardCompleted: paidRes.loyalty
@@ -1066,6 +1098,16 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setShiftOrders((prev) => [paidRes.order, ...prev.filter((o) => o.id !== paidRes.order.id)]);
     } catch (err: any) {
       setSlipModal({ isOpen: false, type: 'RECEIPT' });
+      // Restore cart & customer info so payment/DB failures never lose the order
+      setCartItems(currentCart);
+      setCustomerName(currentCustomerName || '');
+      setCustomerPhone(currentCustomerPhone || '');
+      setDiscountMode(currentDiscountMode);
+      setSelectedCouponId(currentCouponId);
+      setManualDiscountValue(currentManualDiscount);
+      try {
+        sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
+      } catch {}
       console.error('Payment collection error:', err);
       alert('Order Error: ' + (err.message || 'Please check if shift register is open before placing orders.'));
     }

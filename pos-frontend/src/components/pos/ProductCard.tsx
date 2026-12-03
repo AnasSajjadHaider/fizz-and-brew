@@ -87,7 +87,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       {/* Title & Price Header */}
       <div className="mt-2 pt-2.5 border-t border-cafe-border/60">
         <div className="flex items-start justify-between gap-1.5">
-          <h4 className="font-extrabold text-xs sm:text-sm tracking-tight text-cafe-black leading-tight truncate flex-1">
+          <h4 className="font-extrabold text-xs sm:text-sm tracking-tight text-cafe-black leading-tight line-clamp-2 flex-1">
             {product.name}
           </h4>
           <span className="font-mono tabular-nums font-black text-xs sm:text-sm text-cafe-black shrink-0">

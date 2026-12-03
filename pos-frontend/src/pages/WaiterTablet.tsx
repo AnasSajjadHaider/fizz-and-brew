@@ -144,15 +144,6 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
   useEffect(() => {
     loadData();
-    if (!sessionStorage.getItem('fb_cache_customers')) {
-      api
-        .searchCustomers('')
-        .then((res) => {
-          setLoyaltyTarget(res.targetOrders || 5);
-          sessionStorage.setItem('fb_cache_customers', JSON.stringify(res.customers || []));
-        })
-        .catch(() => {});
-    }
 
     const syncOrders = () => {
       if (document.visibilityState === 'hidden') return;
@@ -190,29 +181,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
       return;
     }
 
-    const qLower = q.toLowerCase();
     const exactPhone = customerPhone.replace(/[\s-]+/g, '').trim();
-    const filterMatches = (
-      list: Array<{ id: string; name: string | null; phone: string | null; loyaltyPoints: number }>
-    ) =>
-      list
-        .filter((c) => {
-          const matchesQuery =
-            (c.name || '').toLowerCase().includes(qLower) ||
-            (c.phone || '').toLowerCase().includes(qLower);
-          const isExactAlreadySelected =
-            exactPhone && c.phone === exactPhone && customerName.trim() === (c.name || '');
-          return matchesQuery && !isExactAlreadySelected;
-        })
-        .slice(0, 6);
-
-    try {
-      const cached = sessionStorage.getItem('fb_cache_customers');
-      if (cached) {
-        const localHits = filterMatches(JSON.parse(cached));
-        if (localHits.length > 0) setCustomerSuggestions(localHits);
-      }
-    } catch {}
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -223,11 +192,11 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         const matches = (res.customers || []).filter(
           (c) => !(exactPhone && c.phone === exactPhone && customerName.trim() === (c.name || ''))
         );
-        setCustomerSuggestions(matches.slice(0, 6));
+        setCustomerSuggestions(matches.slice(0, 12));
       } catch {
         if (!cancelled) setCustomerSuggestions([]);
       }
-    }, 100);
+    }, 150);
 
     return () => {
       cancelled = true;
@@ -421,16 +390,24 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         setActiveShift((prev: any) =>
           prev ? { ...prev, nextTokenNumber: finalToken + 1 } : prev
         );
-        setSuccessToast({
-          tokenNumber: finalToken,
-          table: currentTable || currentOrderType,
-        });
-        setTimeout(() => setSuccessToast(null), 4000);
       }
+      setSuccessToast({
+        tokenNumber: finalToken,
+        table: currentTable || currentOrderType,
+      });
+      setTimeout(() => setSuccessToast(null), 4000);
 
       // Reconcile local activeOrders directly from server response (no extra GET round-trip)
       setActiveOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)]);
     } catch (err: any) {
+      // Restore cart & customer info so Wi-Fi/API failures never lose the waiter's order
+      setCartItems(currentCart);
+      setCustomerName(currentCustomerName || '');
+      setCustomerPhone(currentCustomerPhone || '');
+      setEditingOrder(targetEditOrder);
+      try {
+        sessionStorage.setItem('fb_waiter_cart', JSON.stringify(currentCart));
+      } catch {}
       if (targetEditOrder) {
         api.getActiveOrders().then((r) => setActiveOrders(r.orders || [])).catch(() => {});
       }

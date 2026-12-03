@@ -66,6 +66,7 @@ export const CreateOrderSchema = z.object({
   promotionId: z.string().optional(),
   manualDiscountType: z.nativeEnum(DiscountType).optional(),
   manualDiscountValue: z.number().nonnegative().optional(),
+  adminPassword: z.string().optional(),
   items: z.array(OrderItemInputSchema).min(1, 'Order must contain at least 1 item'),
   payment: CollectPaymentSchema.optional(),
 });

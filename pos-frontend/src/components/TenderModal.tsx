@@ -39,12 +39,19 @@ export const TenderModal: React.FC<TenderModalProps> = ({
 
   const baseNet = netTotal !== undefined ? netTotal : grandTotal;
   const splitCardNum = Number(splitCardStr) || 0;
+  const cardTaxTotal = taxConfig?.isEnabled
+    ? Math.round((baseNet + Math.round(((baseNet * taxConfig.cardRate) / 100) * 100) / 100) * 100) / 100
+    : baseNet;
+  const cashTaxTotal = taxConfig?.isEnabled
+    ? Math.round((baseNet + Math.round(((baseNet * taxConfig.cashRate) / 100) * 100) / 100) * 100) / 100
+    : baseNet;
   const activeTaxRate = (() => {
     if (!taxConfig || !taxConfig.isEnabled || baseNet <= 0) return 0;
     if (method === 'CARD') return taxConfig.cardRate;
     if (method === 'SPLIT') {
-      const approxCash = Math.max(0, baseNet - splitCardNum);
-      return splitCardNum > approxCash ? taxConfig.cardRate : taxConfig.cashRate;
+      if (splitCardNum > cardTaxTotal / 2) return taxConfig.cardRate;
+      if (taxConfig.cardRate > taxConfig.cashRate && splitCardNum > cashTaxTotal / 2) return taxConfig.cardRate;
+      return taxConfig.cashRate;
     }
     return taxConfig.cashRate;
   })();
@@ -80,9 +87,11 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   }, [isOpen, isPristine, method, payableTotal]);
 
   const tenderedNum = Number(tenderedStr) || 0;
-  const splitCashPortion = Math.max(0, payableTotal - splitCardNum);
-  const changeDue = method === 'CASH' && tenderedNum > payableTotal ? tenderedNum - payableTotal : 0;
-  const isShort = method === 'CASH' && tenderedNum < payableTotal;
+  const splitCashPortion = Math.round(Math.max(0, payableTotal - splitCardNum) * 100) / 100;
+  const changeDue = method === 'CASH' && tenderedNum > payableTotal ? Math.round((tenderedNum - payableTotal) * 100) / 100 : 0;
+  const isShort = method === 'CASH' && tenderedNum + 0.001 < payableTotal;
+  const isSplitInvalid = method === 'SPLIT' && (splitCardNum < 0 || splitCardNum > payableTotal);
+  const isConfirmDisabled = isShort || isSplitInvalid;
 
   // Keypad inputs for Cash / Split
   const handleKeypadPress = useCallback((val: string) => {
@@ -137,14 +146,15 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   }, [method, isPristine, isSplitPristine]);
 
   const handleConfirm = useCallback(() => {
+    if (isConfirmDisabled) return;
     if (method === 'CASH') {
-      onCompletePayment('CASH', payableTotal, 0, tenderedNum || payableTotal);
+      onCompletePayment('CASH', payableTotal, 0, tenderedNum);
     } else if (method === 'CARD') {
       onCompletePayment('CARD', 0, payableTotal, 0);
     } else {
       onCompletePayment('SPLIT', splitCashPortion, splitCardNum, splitCashPortion);
     }
-  }, [method, payableTotal, tenderedNum, splitCashPortion, splitCardNum, onCompletePayment]);
+  }, [isConfirmDisabled, method, payableTotal, tenderedNum, splitCashPortion, splitCardNum, onCompletePayment]);
 
   // Keyboard shortcut support
   useEffect(() => {
@@ -313,7 +323,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                     {changeDue > 0 ? 'Change' : isShort ? 'Short' : 'Change'}
                   </span>
                   <div className="text-xl font-black font-mono tabular-nums truncate mt-1">
-                    Rs. {(changeDue > 0 ? changeDue : isShort ? grandTotal - tenderedNum : 0).toLocaleString()}
+                    Rs. {(changeDue > 0 ? changeDue : isShort ? Math.round((payableTotal - tenderedNum) * 100) / 100 : 0).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -359,7 +369,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
                 <p className="text-xs text-cafe-grey mt-0.5">Tap or swipe card</p>
               </div>
               <div className="px-5 py-2.5 rounded-xl bg-cafe-bg/50 border border-cafe-border text-xl font-black font-mono tabular-nums text-cafe-black">
-                Rs. {grandTotal.toLocaleString()}
+                Rs. {payableTotal.toLocaleString()}
               </div>
             </div>
           )}
@@ -440,15 +450,24 @@ export const TenderModal: React.FC<TenderModalProps> = ({
           </button>
           <button
             type="button"
+            disabled={isConfirmDisabled}
             onClick={handleConfirm}
-            className="col-span-2 h-11 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-sm font-bold transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+            className={`col-span-2 h-11 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+              isConfirmDisabled
+                ? 'bg-rose-100 text-rose-700 border border-rose-200 cursor-not-allowed'
+                : 'bg-cafe-black text-cafe-bg hover:bg-cafe-mocha active:scale-95 cursor-pointer'
+            }`}
           >
             <Check className="w-4 h-4" />
             <span className="font-mono tabular-nums">
               {method === 'CASH'
-                ? `Confirm Rs. ${tenderedNum > 0 ? tenderedNum.toLocaleString() : grandTotal.toLocaleString()}`
+                ? isShort
+                  ? `Short Rs. ${(Math.round((payableTotal - tenderedNum) * 100) / 100).toLocaleString()}`
+                  : `Confirm Rs. ${tenderedNum.toLocaleString()}`
                 : method === 'CARD'
-                ? `Charge Rs. ${grandTotal.toLocaleString()}`
+                ? `Charge Rs. ${payableTotal.toLocaleString()}`
+                : isSplitInvalid
+                ? 'Card exceeds total'
                 : `Confirm Split`}
             </span>
           </button>

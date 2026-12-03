@@ -496,23 +496,40 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
   return res.json(summary);
 }
 
+const UpdateStaffSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username must be at least 3 characters')
+    .max(50)
+    .regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
+  role: z.nativeEnum(UserRole),
+  password: z.string().min(6, 'Password must be at least 6 characters long.').max(100).optional().or(z.literal('')),
+});
+
 export async function updateStaffUser(req: Request, res: Response) {
   const { id } = req.params;
-  const { name, username, role, password } = req.body;
-
-  if (!name || !username || !role) {
-    return res.status(400).json({ error: 'Name, username, and role are required' });
+  const parsed = UpdateStaffSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Invalid staff payload',
+      details: parsed.error.issues,
+    });
   }
+
+  const { name, username, role, password } = parsed.data;
+  const normalizedUsername = username.toLowerCase();
 
   // Prevent admin from demoting themselves from SUPER_ADMIN
   if (req.user!.userId === id && role !== UserRole.SUPER_ADMIN) {
     return res.status(400).json({ error: 'You cannot remove Super Admin role from your own account.' });
   }
 
-  // Check if username is taken by another user
+  // Check if username is taken by another user (case-insensitive)
   const existing = await prisma.user.findFirst({
     where: {
-      username: username.trim().toLowerCase(),
+      username: { equals: normalizedUsername, mode: 'insensitive' },
       NOT: { id },
     },
   });
@@ -521,15 +538,12 @@ export async function updateStaffUser(req: Request, res: Response) {
   }
 
   const updateData: any = {
-    name: name.trim(),
-    username: username.trim().toLowerCase(),
-    role: role as UserRole,
+    name,
+    username: normalizedUsername,
+    role,
   };
 
   if (password && password.trim()) {
-    if (password.length < 4) {
-      return res.status(400).json({ error: 'Password must be at least 4 characters long.' });
-    }
     const salt = await bcrypt.genSalt(10);
     updateData.passwordHash = await bcrypt.hash(password, salt);
   }

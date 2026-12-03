@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
-import { UpdateLoyaltyConfigSchema } from '@fizz-and-brew/shared';
+import { UpdateLoyaltyConfigSchema, UserRole } from '@fizz-and-brew/shared';
 import { loyaltyConfigCache } from '../services/analyticsCache.js';
 
 export function normalizePhone(raw: string): string {
@@ -93,23 +93,29 @@ export async function getCustomers(req: Request, res: Response) {
       }
     : undefined;
 
-  if (isLite) {
-    const [config, customers] = await Promise.all([
-      getOrCreateLoyaltyConfig(),
-      prisma.customer.findMany({
-        where,
-        orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
-        take: search ? 12 : 100,
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          totalVisits: true,
-          loyaltyPoints: true,
-          rewardsRedeemed: true,
-        },
-      }),
-    ]);
+  if (isLite || req.user?.role === UserRole.WAITER) {
+    const config = await getOrCreateLoyaltyConfig();
+    if (!search) {
+      return res.json({
+        totalCustomers: 0,
+        targetOrders: config.targetOrders,
+        prizeName: config.prizeName,
+        customers: [],
+      });
+    }
+    const customers = await prisma.customer.findMany({
+      where,
+      orderBy: [{ totalVisits: 'desc' }, { updatedAt: 'desc' }],
+      take: 12,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        totalVisits: true,
+        loyaltyPoints: true,
+        rewardsRedeemed: true,
+      },
+    });
 
     return res.json({
       totalCustomers: customers.length,
