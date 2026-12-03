@@ -22,4 +22,6 @@ Deliver a production-ready, bulletproof Point of Sale (POS) & Cafe Management Sy
    - Numbers and prices must NEVER split or wrap across lines.
 6. **Git Discipline:**
    - Never push to GitHub without explicit user instruction.
+7. **Production DB Schema Sync Warning:**
+   - Before or when pushing changes to `main` that modify `backend/prisma/schema.prisma`, explicitly warn the user that the Production Neon DB schema must also be updated (and provide the exact non-destructive `ALTER TABLE` SQL for Neon SQL Editor or `prisma db push` command) so live production does not throw `Internal Server Error`.
 
