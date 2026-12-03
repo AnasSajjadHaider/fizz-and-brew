@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus, Pencil, ReceiptText } from 'lucide-react';
+import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus, Pencil, ReceiptText, ClipboardList } from 'lucide-react';
 
 export type PosOrdersTab = 'PUNCHED' | 'SHIFT';
 
@@ -263,9 +263,10 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                           onClick={() => onViewSlip(order, 'KOT')}
                           title="Print KOT"
                           aria-label="Print KOT"
-                          className="w-7 h-7 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer transition-all"
+                          className="h-7 px-2 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-all"
                         >
-                          <Printer size={12} />
+                          <ClipboardList size={12} />
+                          <span>KOT</span>
                         </button>
                         <button
                           type="button"

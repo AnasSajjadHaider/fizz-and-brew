@@ -1788,7 +1788,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         isOpen={slipModal.isOpen}
         orderId={slipModal.orderId}
         type={slipModal.type}
-        includeKot={slipModal.type === 'RECEIPT'}
+        includeKot={slipModal.type === 'RECEIPT' && !slipModal.receiptData?.isUnpaid}
         initialText={slipModal.initialText}
         receiptData={slipModal.receiptData}
         onClose={() => setSlipModal({ isOpen: false, type: 'RECEIPT' })}
