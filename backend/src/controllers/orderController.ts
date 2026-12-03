@@ -1588,6 +1588,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       amountPaidDigital: true,
       cashTendered: true,
       changeDue: true,
+      isEdited: true,
       createdAt: true,
       customer: { select: { loyaltyPoints: true } },
       createdByUser: { select: { name: true } },
@@ -1598,6 +1599,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
           unitPrice: true,
           subtotal: true,
           notes: true,
+          isEdited: true,
           productVariant: {
             select: {
               name: true,
@@ -1635,7 +1637,9 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       subtotal: Number(i.subtotal),
       modifiers: i.modifiers.map((m) => m.modifier.name),
       notes: i.notes || undefined,
+      isEdited: i.isEdited,
     })),
+    isEdited: order.isEdited,
     subtotal: Number(order.subtotal),
     discountAmount: Number(order.discountAmount),
     taxRate: Number(order.taxRate || 0),

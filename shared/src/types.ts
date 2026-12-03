@@ -141,6 +141,7 @@ export interface PrintOrderItem {
   subtotal: number;
   modifiers?: string[];
   notes?: string;
+  isEdited?: boolean;
 }
 
 export interface PrintOrderData {
@@ -167,6 +168,7 @@ export interface PrintOrderData {
   loyaltyPoints?: number;
   loyaltyTarget?: number;
   loyaltyRewardCompleted?: boolean;
+  isEdited?: boolean;
   createdAt?: string;
 }
 

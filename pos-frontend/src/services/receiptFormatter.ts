@@ -276,6 +276,9 @@ export function formatKotText(data: ReceiptFormatInput, width: PaperWidth = 80):
   out += center('FIZZ & BREW');
   out += center('THE SPOT FOR CHILL');
   out += center('* KITCHEN TOKEN *');
+  if ((data as any).isEdited) {
+    out += center('*** EDITED ORDER ***');
+  }
   out += center(`[ #${data.dailyTokenNumber || '...'} ]`);
 
   const orderTypeStr = data.orderType.replace('_', ' ');
@@ -298,7 +301,8 @@ export function formatKotText(data: ReceiptFormatInput, width: PaperWidth = 80):
 
   for (const item of data.items) {
     const prefix = `[${item.quantity}]  `;
-    const fullName = `${item.name} (${item.variantName})`;
+    const editedTag = (item as any).isEdited ? ' [EDITED]' : '';
+    const fullName = `${item.name} (${item.variantName})${editedTag}`;
 
     if (prefix.length + fullName.length <= lineWidth) {
       out += `${prefix}${fullName}\n`;

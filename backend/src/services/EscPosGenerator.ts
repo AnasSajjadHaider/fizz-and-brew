@@ -103,6 +103,9 @@ export class EscPosGenerator {
     out += 'FIZZ & BREW\n';
     out += 'THE SPOT FOR CHILL\n';
     out += '* KITCHEN TOKEN *\n';
+    if (order.isEdited) {
+      out += '*** EDITED ORDER ***\n';
+    }
     out += this.DOUBLE_ON;
     out += `#${order.dailyTokenNumber}\n`;
     out += this.DOUBLE_OFF;
@@ -131,7 +134,8 @@ export class EscPosGenerator {
 
     for (const item of order.items) {
       const prefix = `[${item.quantity}]  `;
-      const fullName = `${item.name} (${item.variantName})`;
+      const editedTag = item.isEdited ? ' [EDITED]' : '';
+      const fullName = `${item.name} (${item.variantName})${editedTag}`;
 
       if (prefix.length + fullName.length <= lineWidth) {
         out += `${prefix}${fullName}\n`;
@@ -180,6 +184,9 @@ export class EscPosGenerator {
     out += center('FIZZ & BREW');
     out += center('THE SPOT FOR CHILL');
     out += center('* KITCHEN TOKEN *');
+    if (order.isEdited) {
+      out += center('*** EDITED ORDER ***');
+    }
     out += center(`[ #${order.dailyTokenNumber} ]`);
 
     const orderTypeStr = order.orderType.replace('_', ' ');
@@ -202,7 +209,8 @@ export class EscPosGenerator {
 
     for (const item of order.items) {
       const prefix = `[${item.quantity}]  `;
-      const fullName = `${item.name} (${item.variantName})`;
+      const editedTag = item.isEdited ? ' [EDITED]' : '';
+      const fullName = `${item.name} (${item.variantName})${editedTag}`;
 
       if (prefix.length + fullName.length <= lineWidth) {
         out += `${prefix}${fullName}\n`;

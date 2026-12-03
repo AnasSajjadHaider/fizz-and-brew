@@ -96,4 +96,37 @@ describe('EscPosGenerator (TDD)', () => {
     expect(textReceipt).toContain('TOTAL PAYABLE:');
     expect(textReceipt).toContain('Rs. 1,530.00');
   });
+
+  it('marks EDITED on KOT header and edited item lines within column limits', () => {
+    const editedOrder: PrintOrderData = {
+      ...sampleOrder,
+      isEdited: true,
+      items: [
+        { ...sampleOrder.items[0], isEdited: true },
+        {
+          name: 'Iced Latte',
+          variantName: 'Large',
+          quantity: 1,
+          unitPrice: 700,
+          subtotal: 700,
+          isEdited: false,
+        },
+      ],
+    };
+
+    const kot80 = EscPosGenerator.generateTextKOT(editedOrder, 80);
+    expect(kot80).toContain('EDITED ORDER');
+    expect(kot80).toContain('Caramel Frappe (Regular) [EDITED]');
+    expect(kot80).not.toContain('Iced Latte (Large) [EDITED]');
+
+    for (const line of kot80.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(42);
+    }
+
+    const kot58 = EscPosGenerator.generateTextKOT(editedOrder, 58);
+    expect(kot58).toContain('EDITED ORDER');
+    for (const line of kot58.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(32);
+    }
+  });
 });
