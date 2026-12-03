@@ -207,7 +207,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
             onClick={onClose}
             className="h-10 px-4 rounded border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-xs font-bold transition-colors cursor-pointer"
           >
-            Done (Esc)
+            Cancel
           </button>
 
           <button
@@ -227,7 +227,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
             ) : (
               <>
                 <Printer size={16} className={isPrinting ? 'animate-pulse' : ''} />
-                <span>Print (Enter)</span>
+                <span>Print</span>
               </>
             )}
           </button>
