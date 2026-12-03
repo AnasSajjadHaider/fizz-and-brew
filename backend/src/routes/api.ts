@@ -12,6 +12,7 @@ import {
   toggleUserStatus,
   adjustInventory,
   createIngredient,
+  deleteIngredient,
   getIngredientLogs,
   getSuppliers,
   createSupplier,
@@ -127,6 +128,7 @@ router.put('/admin/users/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]),
 router.post('/admin/users/:id/toggle', requireAuth, requireRole([UserRole.SUPER_ADMIN]), toggleUserStatus);
 router.post('/admin/inventory/adjust', requireAuth, requireRole([UserRole.SUPER_ADMIN]), adjustInventory);
 router.post('/admin/inventory/ingredients', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createIngredient);
+router.delete('/admin/inventory/ingredients/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteIngredient);
 router.get('/admin/inventory/:ingredientId/logs', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getIngredientLogs);
 router.get('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getSuppliers);
 router.post('/admin/suppliers', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createSupplier);

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { AddIngredientModal, UnitOption, SupplierOption } from './AddIngredientModal';
-import { Search, RefreshCw, AlertTriangle, Layers, SlidersHorizontal, Plus, Truck } from 'lucide-react';
+import { AdminPasswordModal } from '../AdminPasswordModal';
+import { Search, RefreshCw, AlertTriangle, Layers, SlidersHorizontal, Plus, Truck, Trash2 } from 'lucide-react';
 
 interface IngredientItem {
   id: string;
@@ -47,6 +48,7 @@ export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenV
   const [filter, setFilter] = useState<'ALL' | 'LOW' | 'NEGATIVE'>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'RAW_MATERIAL' | 'PACKAGING' | 'READY_GOOD'>('ALL');
   const [selectedIngredient, setSelectedIngredient] = useState<IngredientItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<IngredientItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [units, setUnits] = useState<UnitOption[]>([]);
@@ -393,14 +395,27 @@ export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenV
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => handleOpenAdjust(ing)}
-                        title="Adjust"
-                        aria-label="Adjust Stock"
-                        className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center ml-auto transition-colors cursor-pointer"
-                      >
-                        <SlidersHorizontal size={13} />
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleOpenAdjust(ing)}
+                          title="Adjust"
+                          aria-label="Adjust Stock"
+                          className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <SlidersHorizontal size={13} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setError('');
+                            setDeleteTarget(ing);
+                          }}
+                          title="Delete Item"
+                          aria-label={`Delete ${ing.name}`}
+                          className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-red-600 hover:text-white hover:border-red-600 text-cafe-grey inline-flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -424,6 +439,38 @@ export const InventoryTab: React.FC<{ onOpenVendors?: () => void }> = ({ onOpenV
         suppliers={suppliers}
         onClose={() => setIsAddModalOpen(false)}
         onCreated={() => fetchInventory(true)}
+      />
+
+      <AdminPasswordModal
+        isOpen={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete "${deleteTarget.name}" (${deleteTarget.sku})` : 'Delete Inventory Item'}
+        onClose={() => setDeleteTarget(null)}
+        onVerify={async (password) => {
+          if (!deleteTarget) return false;
+          try {
+            await api.deleteIngredient(deleteTarget.id, password);
+            setIngredients((prev) => {
+              const next = prev.filter((item) => item.id !== deleteTarget.id);
+              try {
+                sessionStorage.setItem('fb_cache_inventory', JSON.stringify(next));
+              } catch {}
+              return next;
+            });
+            return true;
+          } catch (err: any) {
+            const msg = err?.message || 'Failed to delete inventory item';
+            if (msg.toLowerCase().includes('invalid admin password')) {
+              return false;
+            }
+            setError(msg);
+            setDeleteTarget(null);
+            return false;
+          }
+        }}
+        onSuccess={() => {
+          setDeleteTarget(null);
+          fetchInventory(true);
+        }}
       />
     </div>
   );

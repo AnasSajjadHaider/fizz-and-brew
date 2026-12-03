@@ -307,4 +307,9 @@ export const UpsertRecipeSchema = z.object({
 });
 export type UpsertRecipeInput = z.infer<typeof UpsertRecipeSchema>;
 
+export const DeleteIngredientSchema = z.object({
+  adminPassword: z.string().min(1, 'Admin password is required'),
+});
+export type DeleteIngredientInput = z.infer<typeof DeleteIngredientSchema>;
+
 

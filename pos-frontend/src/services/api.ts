@@ -163,6 +163,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  deleteIngredient: (ingredientId: string, adminPassword: string) =>
+    request<{ success: boolean; message: string }>(`/admin/inventory/ingredients/${ingredientId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ adminPassword }),
+    }),
   getIngredientLogs: (ingredientId: string) =>
     request<{
       logs: Array<{

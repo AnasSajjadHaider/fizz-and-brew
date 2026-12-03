@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import {
   UserRole,
   CreateIngredientSchema,
+  DeleteIngredientSchema,
   CreateSupplierSchema,
   AdjustInventorySchema,
   UpsertRecipeSchema,
@@ -931,6 +932,97 @@ export async function createIngredient(req: Request, res: Response) {
       costPerUnit: Number(created.costPerBaseUnit),
     },
   });
+}
+
+export async function deleteIngredient(req: Request, res: Response) {
+  const { id } = req.params;
+  const parsed = DeleteIngredientSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Admin password is required to delete inventory items' });
+  }
+
+  const admins = await prisma.user.findMany({
+    where: { role: UserRole.SUPER_ADMIN, isActive: true },
+    select: { id: true, passwordHash: true },
+  });
+  let authorized = false;
+  for (const admin of admins) {
+    if (await bcrypt.compare(parsed.data.adminPassword, admin.passwordHash)) {
+      authorized = true;
+      break;
+    }
+  }
+  if (!authorized) {
+    return res.status(403).json({ error: 'Invalid admin password: Delete denied' });
+  }
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string; name: string; sku: string; isActive: boolean }>>`
+        SELECT id, name, sku, "isActive"
+        FROM "Ingredient"
+        WHERE id = ${id}
+        FOR UPDATE
+      `;
+      const ing = locked[0];
+      if (!ing || !ing.isActive) {
+        return { errorStatus: 404 as const, errorMessage: 'Inventory item not found' };
+      }
+
+      const [linkedRecipes, linkedModifiers] = await Promise.all([
+        tx.$queryRaw<Array<{ productName: string; variantName: string }>>`
+          SELECT DISTINCT p.name AS "productName", pv.name AS "variantName"
+          FROM "RecipeItem" ri
+          JOIN "Recipe" r ON r.id = ri."recipeId"
+          JOIN "ProductVariant" pv ON pv.id = r."productVariantId"
+          JOIN "Product" p ON p.id = pv."productId"
+          WHERE ri."ingredientId" = ${id}
+            AND pv."isActive" = true
+            AND p."isActive" = true
+          LIMIT 5
+        `,
+        tx.modifier.findMany({
+          where: { ingredientId: id },
+          select: { name: true },
+          take: 5,
+        }),
+      ]);
+
+      if (linkedRecipes.length > 0 || linkedModifiers.length > 0) {
+        const parts: string[] = [];
+        if (linkedRecipes.length > 0) {
+          parts.push(`recipes (${linkedRecipes.map((r) => `${r.productName} - ${r.variantName}`).join(', ')})`);
+        }
+        if (linkedModifiers.length > 0) {
+          parts.push(`modifiers (${linkedModifiers.map((m) => m.name).join(', ')})`);
+        }
+        return {
+          errorStatus: 409 as const,
+          errorMessage: `Cannot delete "${ing.name}": still used in active ${parts.join(' and ')}. Remove it from those recipes/modifiers first.`,
+        };
+      }
+
+      const archivedSku = `${ing.sku}__DEL_${Date.now()}`;
+      await tx.ingredient.update({
+        where: { id },
+        data: {
+          isActive: false,
+          sku: archivedSku,
+        },
+      });
+
+      return { errorStatus: null, name: ing.name };
+    }, { maxWait: 10000, timeout: 15000 });
+
+    if (result.errorStatus) {
+      return res.status(result.errorStatus).json({ error: result.errorMessage });
+    }
+
+    invalidateAnalyticsCache();
+    return res.json({ success: true, message: `"${result.name}" deleted from inventory` });
+  } catch (err) {
+    return handleControllerError(res, err, 'Failed to delete inventory item');
+  }
 }
 
 export async function getIngredientLogs(req: Request, res: Response) {
