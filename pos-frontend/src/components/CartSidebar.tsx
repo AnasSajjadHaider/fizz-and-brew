@@ -3,6 +3,7 @@ import { Plus, Minus, Trash2 } from 'lucide-react';
 
 export interface CartItem {
   id: string;
+  existingOrderItemId?: string;
   productVariantId: string;
   productName: string;
   variantName: string;

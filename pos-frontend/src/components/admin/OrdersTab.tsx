@@ -9,6 +9,7 @@ interface OrderItemRecord {
   unitPrice: string | number;
   subtotal: string | number;
   notes?: string | null;
+  isEdited?: boolean;
   productVariant: {
     name: string;
     product: { name: string };
@@ -39,6 +40,7 @@ interface OrderRecord {
   cashTendered?: string | number | null;
   changeDue?: string | number | null;
   kotPrintedAt?: string | null;
+  isEdited?: boolean;
   paidAt?: string | null;
   createdAt: string;
   customer?: { loyaltyPoints: number } | null;
@@ -395,13 +397,20 @@ export const OrdersTab: React.FC = () => {
                       #{order.dailyTokenNumber}
                     </span>
                   </div>
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase shrink-0 ${getStatusStyle(
-                      order.status
-                    )}`}
-                  >
-                    {order.status}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {order.isEdited && (
+                      <span className="inline-block px-2 py-0.5 rounded-md border border-orange-300 bg-orange-100 text-orange-800 text-[10px] font-extrabold uppercase">
+                        EDITED
+                      </span>
+                    )}
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase shrink-0 ${getStatusStyle(
+                        order.status
+                      )}`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Card Middle: Date/Time + Customer */}
@@ -502,6 +511,11 @@ export const OrdersTab: React.FC = () => {
                                 {item.quantity}x {item.productVariant.product.name}
                               </span>{' '}
                               <span className="text-cafe-grey">({item.productVariant.name})</span>
+                              {item.isEdited && (
+                                <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded border border-orange-300 bg-orange-100 text-orange-800 text-[9px] font-extrabold uppercase">
+                                  EDITED
+                                </span>
+                              )}
                               {item.modifiers && item.modifiers.length > 0 && (
                                 <div className="text-[11px] text-cafe-grey pl-3">
                                   + {item.modifiers.map((m) => m.modifier.name).join(', ')}
@@ -779,13 +793,20 @@ export const OrdersTab: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase ${getStatusStyle(
-                              order.status
-                            )}`}
-                          >
-                            {order.status}
-                          </span>
+                          <div className="inline-flex items-center gap-1 flex-wrap justify-center">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase ${getStatusStyle(
+                                order.status
+                              )}`}
+                            >
+                              {order.status}
+                            </span>
+                            {order.isEdited && (
+                              <span className="inline-block px-2 py-0.5 rounded-md border border-orange-300 bg-orange-100 text-orange-800 text-[10px] font-extrabold uppercase">
+                                EDITED
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -839,6 +860,11 @@ export const OrdersTab: React.FC = () => {
                                           {item.quantity}x {item.productVariant.product.name}
                                         </span>{' '}
                                         <span className="text-cafe-grey">({item.productVariant.name})</span>
+                                        {item.isEdited && (
+                                          <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded border border-orange-300 bg-orange-100 text-orange-800 text-[9px] font-extrabold uppercase">
+                                            EDITED
+                                          </span>
+                                        )}
                                         {item.modifiers && item.modifiers.length > 0 && (
                                           <div className="text-[11px] text-cafe-grey pl-4">
                                             + {item.modifiers.map((m) => m.modifier.name).join(', ')}

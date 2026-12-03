@@ -275,6 +275,12 @@ export const api = {
       body: JSON.stringify({ items }),
     }),
 
+  editOrderItems: (id: string, items: any[], reason?: string) =>
+    request<{ order: any }>(`/orders/${id}/items`, {
+      method: 'PUT',
+      body: JSON.stringify({ items, reason }),
+    }),
+
   collectPayment: (id: string, payload: any) =>
     request<{
       success: boolean;

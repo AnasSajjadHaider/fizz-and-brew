@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus } from 'lucide-react';
+import { X, Printer, CreditCard, RefreshCw, Clock, CheckCircle2, Plus, Pencil } from 'lucide-react';
 
 export type PosOrdersTab = 'PUNCHED' | 'SHIFT';
 
@@ -15,6 +15,7 @@ interface PosOrdersModalProps {
   onPayPunchedOrder: (order: any) => void;
   onToggleReady?: (order: any) => void;
   onAddItemsToOrder?: (order: any) => void;
+  onEditOrder?: (order: any) => void;
   onViewSlip: (order: any, slipType: 'KOT' | 'RECEIPT') => void;
   onClose: () => void;
 }
@@ -28,17 +29,6 @@ function formatDateTime(dateStr: string) {
   } catch {
     return '';
   }
-}
-
-function formatItemsLine(items: any[] = []) {
-  return items
-    .map((item) => {
-      const name = item.productVariant?.product?.name || 'Item';
-      const variant = item.productVariant?.name;
-      const label = variant && variant !== 'Regular' ? `${name} (${variant})` : name;
-      return `${item.quantity}x ${label}`;
-    })
-    .join(', ');
 }
 
 function getStatusBadge(status: string) {
@@ -60,6 +50,7 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
   onPayPunchedOrder,
   onToggleReady,
   onAddItemsToOrder,
+  onEditOrder,
   onViewSlip,
   onClose,
 }) => {
@@ -175,6 +166,11 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                       <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border text-[10px] font-bold text-cafe-black">
                         {typeLabel}
                       </span>
+                      {order.isEdited && (
+                        <span className="px-2 py-0.5 rounded-md bg-orange-100 border border-orange-300 text-orange-800 text-[10px] font-extrabold uppercase tracking-wider">
+                          EDITED
+                        </span>
+                      )}
                       {activeTab === 'PUNCHED' && order.isReady && (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-700 text-[10px] font-extrabold">
                           READY
@@ -206,7 +202,22 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                     </div>
 
                     <p className="text-xs text-cafe-grey font-medium truncate">
-                      {formatItemsLine(order.items)}
+                      {(order.items || []).map((item: any, idx: number) => {
+                        const name = item.productVariant?.product?.name || 'Item';
+                        const variant = item.productVariant?.name;
+                        const label = variant && variant !== 'Regular' ? `${name} (${variant})` : name;
+                        return (
+                          <span key={item.id || idx}>
+                            {idx > 0 && ', '}
+                            {item.quantity}x {label}
+                            {item.isEdited && (
+                              <span className="ml-1 inline-block px-1 py-0.2 rounded bg-orange-100 text-orange-800 border border-orange-300 text-[9px] font-extrabold uppercase align-middle">
+                                EDITED
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
                     </p>
                   </div>
 
@@ -226,6 +237,17 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                           >
                             <Plus size={12} strokeWidth={2.5} />
                             <span>Add</span>
+                          </button>
+                        )}
+                        {onEditOrder && (
+                          <button
+                            type="button"
+                            onClick={() => onEditOrder(order)}
+                            title="Edit or replace items in this order"
+                            className="h-8 px-2.5 rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-[11px] font-bold text-orange-800 flex items-center gap-1 cursor-pointer transition-all"
+                          >
+                            <Pencil size={12} strokeWidth={2.5} />
+                            <span>Edit</span>
                           </button>
                         )}
                         {onToggleReady && (

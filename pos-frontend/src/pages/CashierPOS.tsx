@@ -144,6 +144,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [ordersError, setOrdersError] = useState('');
   const [payingOrder, setPayingOrder] = useState<any | null>(null);
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
+  const [editOrderMode, setEditOrderMode] = useState<'ADD' | 'EDIT'>('ADD');
   const [slipModal, setSlipModal] = useState<{
     isOpen: boolean;
     orderId?: string;
@@ -623,6 +624,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     }));
 
     const targetEditOrder = editingOrder;
+    const targetEditMode = editOrderMode;
     const optimisticToken = targetEditOrder
       ? targetEditOrder.dailyTokenNumber
       : activeShift?.nextTokenNumber || 1;
@@ -631,6 +633,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       orderType: currentOrderType,
       tableNumber: currentTableNumber,
       cashierName: activeShift?.cashierName || 'Cashier',
+      isEdited: Boolean(targetEditOrder && targetEditMode === 'EDIT') || Boolean(targetEditOrder?.isEdited),
       items: mappedItems,
       subtotal: currentSubtotal,
       discountAmount: currentDiscount,
@@ -648,18 +651,20 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     // Clear active cart immediately for next order
     setCartItems([]);
     setEditingOrder(null);
+    setEditOrderMode('ADD');
     clearDiscountState();
     setCustomerPhone('');
     setCustomerName('');
     setLoyaltyInfo(null);
     sessionStorage.removeItem('fb_active_cart');
 
-    // 0ms Optimistic UI update when appending to an existing order
+    // 0ms Optimistic UI update when appending or editing an existing order
     if (targetEditOrder) {
-      const optimisticAddedItems = currentCart.map((i, idx) => ({
-        id: `opt-${Date.now()}-${idx}`,
+      const optimisticItems = currentCart.map((i, idx) => ({
+        id: i.existingOrderItemId || `opt-${Date.now()}-${idx}`,
         quantity: i.quantity,
         subtotal: i.subtotal,
+        isEdited: targetEditMode === 'EDIT' ? true : false,
         productVariant: {
           name: i.variantName,
           product: { name: i.productName },
@@ -667,13 +672,22 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       }));
       const patchOrder = (o: any) =>
         o.id === targetEditOrder.id
-          ? {
-            ...o,
-            isReady: false,
-            subtotal: Number(o.subtotal || 0) + currentSubtotal,
-            grandTotal: Number(o.grandTotal || 0) + currentSubtotal,
-            items: [...(o.items || []), ...optimisticAddedItems],
-          }
+          ? targetEditMode === 'EDIT'
+            ? {
+              ...o,
+              isReady: false,
+              isEdited: true,
+              subtotal: currentSubtotal,
+              grandTotal: currentSubtotal,
+              items: optimisticItems,
+            }
+            : {
+              ...o,
+              isReady: false,
+              subtotal: Number(o.subtotal || 0) + currentSubtotal,
+              grandTotal: Number(o.grandTotal || 0) + currentSubtotal,
+              items: [...(o.items || []), ...optimisticItems],
+            }
           : o;
       setPunchedOrders((prev) => prev.map(patchOrder));
       setShiftOrders((prev) => prev.map(patchOrder));
@@ -681,13 +695,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
     try {
       const itemsPayload = currentCart.map((i) => ({
+        ...(targetEditMode === 'EDIT' && i.existingOrderItemId ? { id: i.existingOrderItemId } : {}),
         productVariantId: i.productVariantId,
         quantity: i.quantity,
         modifierIds: i.modifiers.map((m) => m.id),
+        ...(i.notes ? { notes: i.notes } : {}),
       }));
 
       const res = targetEditOrder
-        ? await api.addOrderItems(targetEditOrder.id, itemsPayload)
+        ? targetEditMode === 'EDIT'
+          ? await api.editOrderItems(targetEditOrder.id, itemsPayload)
+          : await api.addOrderItems(targetEditOrder.id, itemsPayload)
         : await api.createOrder({
           orderType: currentOrderType,
           tableNumber: currentTableNumber,
@@ -726,6 +744,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       // Restore cart & customer info so API/DB errors never wipe the cashier's order
       setCartItems(currentCart);
       setEditingOrder(targetEditOrder);
+      setEditOrderMode(targetEditMode);
       setCustomerName(currentCustomerName || '');
       setCustomerPhone(currentCustomerPhone || '');
       setDiscountMode(currentDiscountMode);
@@ -1397,7 +1416,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           <OrderReceiptPanel
             receiptNumber={
               editingOrder
-                ? `${editingOrder.dailyTokenNumber} (+Add)`
+                ? `${editingOrder.dailyTokenNumber} (${editOrderMode === 'EDIT' ? 'Edit' : '+Add'})`
                 : activeShift?.nextTokenNumber || '1'
             }
             orderType={orderType}
@@ -1439,6 +1458,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             onPunchKOT={handlePunchKOT}
             onVoidCart={() => {
               setCartItems([]);
+              setEditingOrder(null);
+              setEditOrderMode('ADD');
               clearDiscountState();
               sessionStorage.removeItem('fb_active_cart');
             }}
@@ -1493,6 +1514,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               }}
               onVoidCart={() => {
                 setCartItems([]);
+                setEditingOrder(null);
+                setEditOrderMode('ADD');
                 clearDiscountState();
                 sessionStorage.removeItem('fb_active_cart');
               }}
@@ -1551,7 +1574,35 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         }}
         onAddItemsToOrder={(order) => {
           setEditingOrder(order);
+          setEditOrderMode('ADD');
           setOrderType(order.orderType || 'DINE_IN');
+          if (order.tableNumber) setTableNumber(order.tableNumber);
+          setPosOrdersModal((prev) => ({ ...prev, isOpen: false }));
+        }}
+        onEditOrder={(order) => {
+          const loadedCart: CartItem[] = (order.items || []).map((it: any, idx: number) => {
+            const mods = (it.modifiers || []).map((m: any) => ({
+              id: m.modifierId || m.modifier?.id,
+              name: m.modifier?.name || 'Modifier',
+              extraPrice: Number(m.extraPrice ?? m.modifier?.extraPrice ?? 0),
+            })).filter((m: any) => Boolean(m.id));
+            return {
+              id: `edit-${it.id || idx}-${Date.now()}`,
+              existingOrderItemId: it.id,
+              productVariantId: it.productVariantId || it.productVariant?.id,
+              productName: it.productVariant?.product?.name || 'Item',
+              variantName: it.productVariant?.name || 'Regular',
+              quantity: it.quantity,
+              unitPrice: Number(it.unitPrice),
+              subtotal: Number(it.subtotal),
+              modifiers: mods,
+              notes: it.notes || undefined,
+            };
+          });
+          setCartItems(loadedCart);
+          setEditingOrder(order);
+          setEditOrderMode('EDIT');
+          setOrderType(order.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
           if (order.tableNumber) setTableNumber(order.tableNumber);
           setPosOrdersModal((prev) => ({ ...prev, isOpen: false }));
         }}

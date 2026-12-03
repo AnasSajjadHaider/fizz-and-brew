@@ -12,6 +12,7 @@ import {
   UtensilsCrossed,
   FileText,
   CheckCircle2,
+  Pencil,
 } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { Product, ProductVariant } from '../components/pos/ProductCard';
@@ -89,6 +90,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
   const [editingNoteIdx, setEditingNoteIdx] = useState<number | null>(null);
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
+  const [editOrderMode, setEditOrderMode] = useState<'ADD' | 'EDIT'>('ADD');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successToast, setSuccessToast] = useState<{ tokenNumber: number; table: string } | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
@@ -321,6 +323,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
     const currentCustomerName = customerName.trim() || undefined;
     const currentCustomerPhone = customerPhone.trim() || undefined;
     const targetEditOrder = editingOrder;
+    const targetEditMode = editOrderMode;
     const optimisticToken = targetEditOrder
       ? targetEditOrder.dailyTokenNumber
       : activeShift?.nextTokenNumber || 1;
@@ -330,15 +333,17 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
     setCustomerPhone('');
     setEditingNoteIdx(null);
     setEditingOrder(null);
+    setEditOrderMode('ADD');
     sessionStorage.removeItem('fb_waiter_cart');
     setErrorToast(null);
 
-    // 0ms Optimistic UI update when appending to an existing order
+    // 0ms Optimistic UI update when appending or editing an existing order
     if (targetEditOrder) {
-      const optimisticAddedItems = currentCart.map((item, idx) => ({
-        id: `opt-${Date.now()}-${idx}`,
+      const optimisticItems = currentCart.map((item, idx) => ({
+        id: item.existingOrderItemId || `opt-${Date.now()}-${idx}`,
         quantity: item.quantity,
         subtotal: item.subtotal,
+        isEdited: targetEditMode === 'EDIT',
         productVariant: {
           name: item.variantName,
           product: { name: item.productName },
@@ -348,13 +353,22 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
       setActiveOrders((prev) =>
         prev.map((o) =>
           o.id === targetEditOrder.id
-            ? {
-                ...o,
-                isReady: false,
-                subtotal: Number(o.subtotal || 0) + subtotal,
-                grandTotal: Number(o.grandTotal || 0) + subtotal,
-                items: [...(o.items || []), ...optimisticAddedItems],
-              }
+            ? targetEditMode === 'EDIT'
+              ? {
+                  ...o,
+                  isReady: false,
+                  isEdited: true,
+                  subtotal,
+                  grandTotal: subtotal,
+                  items: optimisticItems,
+                }
+              : {
+                  ...o,
+                  isReady: false,
+                  subtotal: Number(o.subtotal || 0) + subtotal,
+                  grandTotal: Number(o.grandTotal || 0) + subtotal,
+                  items: [...(o.items || []), ...optimisticItems],
+                }
             : o
         )
       );
@@ -369,14 +383,17 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
     try {
       const itemsPayload = currentCart.map((item) => ({
+        ...(targetEditMode === 'EDIT' && item.existingOrderItemId ? { id: item.existingOrderItemId } : {}),
         productVariantId: item.productVariantId,
         quantity: item.quantity,
-        modifierIds: [],
+        modifierIds: item.modifiers ? item.modifiers.map((m) => m.id) : [],
         notes: item.notes,
       }));
 
       const { order } = targetEditOrder
-        ? await api.addOrderItems(targetEditOrder.id, itemsPayload)
+        ? targetEditMode === 'EDIT'
+          ? await api.editOrderItems(targetEditOrder.id, itemsPayload)
+          : await api.addOrderItems(targetEditOrder.id, itemsPayload)
         : await api.createOrder({
             orderType: currentOrderType,
             tableNumber: currentTable,
@@ -405,6 +422,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
       setCustomerName(currentCustomerName || '');
       setCustomerPhone(currentCustomerPhone || '');
       setEditingOrder(targetEditOrder);
+      setEditOrderMode(targetEditMode);
       try {
         sessionStorage.setItem('fb_waiter_cart', JSON.stringify(currentCart));
       } catch {}
@@ -497,7 +515,9 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
           <div className="text-center">
             <h3 className="font-black text-sm tracking-tight text-cafe-black">
               {editingOrder
-                ? `Add to #${editingOrder.dailyTokenNumber}`
+                ? editOrderMode === 'EDIT'
+                  ? `Edit #${editingOrder.dailyTokenNumber}`
+                  : `Add to #${editingOrder.dailyTokenNumber}`
                 : `Order · ${activeTargetLabel}`}
             </h3>
             <span className="text-[11px] font-mono tabular-nums font-bold text-cafe-grey">
@@ -512,10 +532,11 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
             onClick={() => {
               setCartItems([]);
               setEditingOrder(null);
+              setEditOrderMode('ADD');
               sessionStorage.removeItem('fb_waiter_cart');
             }}
             disabled={cartItems.length === 0 && !editingOrder}
-            title={editingOrder ? 'Cancel Add-On' : 'Clear Cart'}
+            title={editingOrder ? (editOrderMode === 'EDIT' ? 'Cancel Edit' : 'Cancel Add-On') : 'Clear Cart'}
             className="w-8 h-8 rounded-xl border border-cafe-border bg-cafe-bg/60 hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center text-cafe-grey cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <Trash2 size={14} />
@@ -523,15 +544,23 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         </div>
 
         {editingOrder && (
-          <div className="mt-2.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold flex items-center justify-between gap-2">
+          <div className={`mt-2.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-2 ${
+            editOrderMode === 'EDIT'
+              ? 'bg-orange-50 border-orange-300 text-orange-900'
+              : 'bg-amber-50 border-amber-300 text-amber-900'
+          }`}>
             <span>
-              Adding items to Order #{editingOrder.dailyTokenNumber} (
+              {editOrderMode === 'EDIT' ? 'Editing Order' : 'Adding items to Order'} #{editingOrder.dailyTokenNumber} (
               {editingOrder.tableNumber || editingOrder.orderType})
             </span>
             <button
               type="button"
-              onClick={() => setEditingOrder(null)}
-              className="text-amber-900 hover:text-cafe-black cursor-pointer"
+              onClick={() => {
+                setEditingOrder(null);
+                setEditOrderMode('ADD');
+                if (editOrderMode === 'EDIT') setCartItems([]);
+              }}
+              className="hover:text-cafe-black cursor-pointer"
               title="Cancel"
             >
               <X size={13} />
@@ -743,9 +772,11 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
           <Send size={14} />
           <span className="tracking-tight">
             {isSubmitting
-              ? 'Punching...'
+              ? 'Saving...'
               : editingOrder
-                ? `Add to #${editingOrder.dailyTokenNumber}`
+                ? editOrderMode === 'EDIT'
+                  ? `Save Changes #${editingOrder.dailyTokenNumber}`
+                  : `Add to #${editingOrder.dailyTokenNumber}`
                 : 'Punch KOT'}
           </span>
         </button>
@@ -1180,6 +1211,11 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
                         <span className="px-2 py-0.5 rounded-lg font-bold bg-cafe-surface border border-cafe-border text-cafe-black text-[11px]">
                           {ord.tableNumber || ord.orderType}
                         </span>
+                        {ord.isEdited && (
+                          <span className="px-2 py-0.5 rounded-md bg-orange-100 border border-orange-300 text-orange-800 font-extrabold uppercase tracking-wider text-[10px]">
+                            EDITED
+                          </span>
+                        )}
                       </div>
                       {ord.isReady ? (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-extrabold uppercase tracking-wider text-[10px] flex items-center gap-1">
@@ -1200,11 +1236,16 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
                     <div className="text-cafe-grey text-[11px] space-y-0.5">
                       {ord.items.map((it: any) => (
-                        <div key={it.id} className="flex justify-between">
+                        <div key={it.id} className="flex justify-between gap-2">
                           <span>
                             {it.quantity}× {it.productVariant.product.name} ({it.productVariant.name})
+                            {it.isEdited && (
+                              <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded bg-orange-100 text-orange-800 border border-orange-300 text-[9px] font-extrabold uppercase">
+                                EDITED
+                              </span>
+                            )}
                           </span>
-                          <span className="font-mono tabular-nums">
+                          <span className="font-mono tabular-nums shrink-0">
                             Rs. {Number(it.subtotal).toLocaleString()}
                           </span>
                         </div>
@@ -1233,6 +1274,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
                           type="button"
                           onClick={() => {
                             setEditingOrder(ord);
+                            setEditOrderMode('ADD');
                             setOrderType(ord.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
                             if (ord.tableNumber) setTableNumber(ord.tableNumber);
                             setIsOpenActiveOrdersModal(false);
@@ -1241,6 +1283,40 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
                         >
                           <Plus size={12} strokeWidth={2.5} />
                           <span>Add Items</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const loadedCart: CartItem[] = (ord.items || []).map((it: any, idx: number) => {
+                              const mods = (it.modifiers || []).map((m: any) => ({
+                                id: m.modifierId || m.modifier?.id,
+                                name: m.modifier?.name || 'Modifier',
+                                extraPrice: Number(m.extraPrice ?? m.modifier?.extraPrice ?? 0),
+                              })).filter((m: any) => Boolean(m.id));
+                              return {
+                                id: `edit-${it.id || idx}-${Date.now()}`,
+                                existingOrderItemId: it.id,
+                                productVariantId: it.productVariantId || it.productVariant?.id,
+                                productName: it.productVariant?.product?.name || 'Item',
+                                variantName: it.productVariant?.name || 'Regular',
+                                quantity: it.quantity,
+                                unitPrice: Number(it.unitPrice),
+                                subtotal: Number(it.subtotal),
+                                modifiers: mods,
+                                notes: it.notes || undefined,
+                              };
+                            });
+                            setCartItems(loadedCart);
+                            setEditingOrder(ord);
+                            setEditOrderMode('EDIT');
+                            setOrderType(ord.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
+                            if (ord.tableNumber) setTableNumber(ord.tableNumber);
+                            setIsOpenActiveOrdersModal(false);
+                          }}
+                          className="h-8 px-3 rounded-xl border border-orange-300 bg-orange-50 hover:bg-orange-100 text-[11px] font-extrabold text-orange-800 flex items-center gap-1 cursor-pointer shadow-2xs transition-all"
+                        >
+                          <Pencil size={12} strokeWidth={2.5} />
+                          <span>Edit</span>
                         </button>
                       </div>
                     </div>
