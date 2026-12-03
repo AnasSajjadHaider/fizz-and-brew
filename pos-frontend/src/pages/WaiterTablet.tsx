@@ -1208,12 +1208,12 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
                         <span className="font-mono font-black text-sm text-cafe-black">
                           #{ord.dailyTokenNumber}
                         </span>
-                        <span className="px-2 py-0.5 rounded-lg font-bold bg-cafe-surface border border-cafe-border text-cafe-black text-[11px]">
-                          {ord.tableNumber || ord.orderType}
+                        <span className="text-xs font-semibold text-cafe-grey">
+                          · {ord.tableNumber || ord.orderType}
                         </span>
                         {ord.isEdited && (
-                          <span className="px-2 py-0.5 rounded-md bg-orange-100 border border-orange-300 text-orange-800 font-extrabold uppercase tracking-wider text-[10px]">
-                            EDITED
+                          <span className="text-[11px] font-bold text-orange-700">
+                            · Edited
                           </span>
                         )}
                       </div>
@@ -1240,8 +1240,8 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
                           <span>
                             {it.quantity}× {it.productVariant.product.name} ({it.productVariant.name})
                             {it.isEdited && (
-                              <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded bg-orange-100 text-orange-800 border border-orange-300 text-[9px] font-extrabold uppercase">
-                                EDITED
+                              <span className="ml-1 text-[11px] font-semibold text-orange-700">
+                                (edited)
                               </span>
                             )}
                           </span>

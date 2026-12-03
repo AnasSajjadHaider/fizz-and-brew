@@ -163,12 +163,12 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                           {order.invoiceNumber}
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded-md bg-cafe-bg border border-cafe-border text-[10px] font-bold text-cafe-black">
-                        {typeLabel}
+                      <span className="text-xs font-semibold text-cafe-grey">
+                        · {typeLabel}
                       </span>
                       {order.isEdited && (
-                        <span className="px-1.5 py-0.5 rounded bg-orange-100 border border-orange-300 text-orange-800 text-[9px] font-extrabold uppercase tracking-wider leading-none">
-                          EDITED
+                        <span className="text-[11px] font-bold text-orange-700">
+                          · Edited
                         </span>
                       )}
                       {activeTab === 'PUNCHED' && order.isReady && (
@@ -211,8 +211,8 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                             {idx > 0 && ', '}
                             {item.quantity}x {label}
                             {item.isEdited && (
-                              <span className="ml-1 inline-block px-1 py-0.2 rounded bg-orange-100 text-orange-800 border border-orange-300 text-[9px] font-extrabold uppercase align-middle">
-                                EDITED
+                              <span className="ml-1 text-[11px] font-semibold text-orange-700">
+                                (edited)
                               </span>
                             )}
                           </span>

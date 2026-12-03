@@ -399,8 +399,8 @@ export const OrdersTab: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {order.isEdited && (
-                      <span className="inline-block px-2 py-0.5 rounded-md border border-orange-300 bg-orange-100 text-orange-800 text-[10px] font-extrabold uppercase">
-                        EDITED
+                      <span className="text-[11px] font-bold text-orange-700">
+                        · Edited
                       </span>
                     )}
                     <span
@@ -512,8 +512,8 @@ export const OrdersTab: React.FC = () => {
                               </span>{' '}
                               <span className="text-cafe-grey">({item.productVariant.name})</span>
                               {item.isEdited && (
-                                <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded border border-orange-300 bg-orange-100 text-orange-800 text-[9px] font-extrabold uppercase">
-                                  EDITED
+                                <span className="ml-1 text-[11px] font-semibold text-orange-700">
+                                  (edited)
                                 </span>
                               )}
                               {item.modifiers && item.modifiers.length > 0 && (
@@ -802,8 +802,8 @@ export const OrdersTab: React.FC = () => {
                               {order.status}
                             </span>
                             {order.isEdited && (
-                              <span className="inline-block px-2 py-0.5 rounded-md border border-orange-300 bg-orange-100 text-orange-800 text-[10px] font-extrabold uppercase">
-                                EDITED
+                              <span className="text-[11px] font-bold text-orange-700">
+                                · Edited
                               </span>
                             )}
                           </div>
@@ -861,8 +861,8 @@ export const OrdersTab: React.FC = () => {
                                         </span>{' '}
                                         <span className="text-cafe-grey">({item.productVariant.name})</span>
                                         {item.isEdited && (
-                                          <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded border border-orange-300 bg-orange-100 text-orange-800 text-[9px] font-extrabold uppercase">
-                                            EDITED
+                                          <span className="ml-1 text-[11px] font-semibold text-orange-700">
+                                            (edited)
                                           </span>
                                         )}
                                         {item.modifiers && item.modifiers.length > 0 && (
