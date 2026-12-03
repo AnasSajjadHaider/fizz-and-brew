@@ -151,10 +151,10 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
               return (
                 <div
                   key={order.id}
-                  className="rounded-xl border border-cafe-border bg-cafe-surface p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-cafe-border bg-cafe-surface px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono font-black text-sm text-cafe-black">
                         #{order.dailyTokenNumber}
                       </span>
@@ -167,7 +167,7 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                         {typeLabel}
                       </span>
                       {order.isEdited && (
-                        <span className="px-2 py-0.5 rounded-md bg-orange-100 border border-orange-300 text-orange-800 text-[10px] font-extrabold uppercase tracking-wider">
+                        <span className="px-1.5 py-0.5 rounded bg-orange-100 border border-orange-300 text-orange-800 text-[9px] font-extrabold uppercase tracking-wider leading-none">
                           EDITED
                         </span>
                       )}
@@ -227,55 +227,57 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
                     </span>
 
                     {activeTab === 'PUNCHED' ? (
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <div className="flex items-center gap-1 shrink-0 justify-end">
                         {onAddItemsToOrder && (
                           <button
                             type="button"
                             onClick={() => onAddItemsToOrder(order)}
-                            title="Add more items to this order"
-                            className="h-8 px-2.5 rounded-lg border border-cafe-border/90 bg-cafe-surface hover:border-cafe-black hover:bg-cafe-bg text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-all"
+                            title="Add more items"
+                            aria-label="Add more items"
+                            className="w-7 h-7 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:border-cafe-black hover:bg-cafe-bg text-cafe-black flex items-center justify-center cursor-pointer transition-all"
                           >
-                            <Plus size={12} strokeWidth={2.5} />
-                            <span>Add</span>
+                            <Plus size={13} strokeWidth={2.5} />
                           </button>
                         )}
                         {onEditOrder && (
                           <button
                             type="button"
                             onClick={() => onEditOrder(order)}
-                            title="Edit or replace items in this order"
-                            className="h-8 px-2.5 rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-[11px] font-bold text-orange-800 flex items-center gap-1 cursor-pointer transition-all"
+                            title="Edit order items"
+                            aria-label="Edit order items"
+                            className="w-7 h-7 rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800 flex items-center justify-center cursor-pointer transition-all"
                           >
                             <Pencil size={12} strokeWidth={2.5} />
-                            <span>Edit</span>
                           </button>
                         )}
                         {onToggleReady && (
                           <button
                             type="button"
                             onClick={() => onToggleReady(order)}
-                            className={`h-8 px-2.5 rounded-lg border text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition-all ${
+                            title={order.isReady ? 'Ready (click to undo)' : 'Mark Ready'}
+                            aria-label={order.isReady ? 'Ready' : 'Mark Ready'}
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer transition-all ${
                               order.isReady
                                 ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-2xs'
-                                : 'bg-emerald-50/80 text-emerald-800 border-emerald-300/80 hover:bg-emerald-100'
+                                : 'bg-emerald-50/80 text-emerald-700 border-emerald-300/80 hover:bg-emerald-100'
                             }`}
                           >
-                            <CheckCircle2 size={12} />
-                            <span>{order.isReady ? 'Ready' : 'Mark Ready'}</span>
+                            <CheckCircle2 size={13} strokeWidth={2.5} />
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => onViewSlip(order, 'KOT')}
-                          className="h-8 px-2.5 rounded-lg border border-cafe-border/90 bg-cafe-bg/70 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1 cursor-pointer transition-all"
+                          title="Print KOT"
+                          aria-label="Print KOT"
+                          className="w-7 h-7 rounded-lg border border-cafe-border/90 bg-cafe-bg/60 hover:bg-cafe-hover text-cafe-black flex items-center justify-center cursor-pointer transition-all"
                         >
                           <Printer size={12} />
-                          <span>KOT</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onPayPunchedOrder(order)}
-                          className="h-8 px-3.5 rounded-lg bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-[11px] font-extrabold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
+                          className="h-7 px-2.5 rounded-lg bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shadow-2xs transition-all ml-0.5"
                         >
                           <CreditCard size={12} />
                           <span>Pay</span>
