@@ -536,7 +536,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                   : 'h-11 px-4 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-black font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all'
               }
             >
-              {isEditing ? 'Save Changes (KOT)' : 'KOT'}
+              {isEditing ? 'Save Changes (KOT)' : 'Punch KOT'}
             </button>
           )}
           {!isEditing && (
