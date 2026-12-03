@@ -1619,6 +1619,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               notes: it.notes || undefined,
             };
           });
+          clearDiscountState();
           setCartItems(loadedCart);
           setEditingOrder(order);
           setEditOrderMode('EDIT');

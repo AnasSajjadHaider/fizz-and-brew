@@ -418,7 +418,7 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
 
       {/* 5. Payment Details Summary */}
       <div className="pt-3 border-t border-cafe-border/70 space-y-1.5">
-        {items.length > 0 && onChangeDiscountMode && (
+        {items.length > 0 && onChangeDiscountMode && !isEditing && (
           <div className="pb-2 space-y-1.5">
             <div className="flex items-center gap-1">
               <div className="flex-1 grid grid-cols-3 gap-1 p-0.5 rounded-xl border border-cafe-border bg-cafe-bg/70 text-[11px] font-bold">
