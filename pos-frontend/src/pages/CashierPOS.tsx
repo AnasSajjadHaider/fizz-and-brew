@@ -1416,9 +1416,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           <OrderReceiptPanel
             receiptNumber={
               editingOrder
-                ? `${editingOrder.dailyTokenNumber} (${editOrderMode === 'EDIT' ? 'Edit' : '+Add'})`
+                ? `${editingOrder.dailyTokenNumber}`
                 : activeShift?.nextTokenNumber || '1'
             }
+            editMode={editingOrder ? editOrderMode : null}
+            onCancelEdit={() => {
+              setCartItems([]);
+              setEditingOrder(null);
+              setEditOrderMode('ADD');
+              clearDiscountState();
+              sessionStorage.removeItem('fb_active_cart');
+            }}
             orderType={orderType}
             onToggleOrderType={setOrderType}
             tableNumber={tableNumber}
@@ -1472,7 +1480,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         <div className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-150">
           <div className="w-full max-w-sm h-full p-3 animate-in slide-in-from-right duration-200">
             <OrderReceiptPanel
-              receiptNumber={activeShift?.nextTokenNumber || '1'}
+              receiptNumber={
+                editingOrder
+                  ? `${editingOrder.dailyTokenNumber}`
+                  : activeShift?.nextTokenNumber || '1'
+              }
+              editMode={editingOrder ? editOrderMode : null}
+              onCancelEdit={() => {
+                setCartItems([]);
+                setEditingOrder(null);
+                setEditOrderMode('ADD');
+                clearDiscountState();
+                sessionStorage.removeItem('fb_active_cart');
+              }}
               orderType={orderType}
               onToggleOrderType={setOrderType}
               tableNumber={tableNumber}

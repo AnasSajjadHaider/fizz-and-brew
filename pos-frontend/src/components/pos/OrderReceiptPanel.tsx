@@ -1,5 +1,5 @@
 import React from 'react';
-import { Minus, Plus, Trash2, FileText, ChevronLeft, X } from 'lucide-react';
+import { Minus, Plus, Trash2, FileText, ChevronLeft, X, Pencil } from 'lucide-react';
 import { CartItem } from '../CartSidebar';
 import { getProductImage } from '../../services/beveragePlaceholders';
 
@@ -65,6 +65,8 @@ interface OrderReceiptPanelProps {
   primaryActionLabel?: string;
   onPunchKOT?: () => void;
   onVoidCart: () => void;
+  editMode?: 'ADD' | 'EDIT' | null;
+  onCancelEdit?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
 }
@@ -105,10 +107,41 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   primaryActionLabel = 'Print Bill',
   onPunchKOT,
   onVoidCart,
+  editMode = null,
+  onCancelEdit,
   onToggleCollapse,
 }) => {
+  const isEditing = editMode === 'EDIT';
   return (
-    <aside className="w-full lg:w-80 xl:w-96 h-full rounded-2xl bg-cafe-surface border border-cafe-border/90 p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden">
+    <aside className={`w-full lg:w-80 xl:w-96 h-full rounded-2xl p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden transition-colors ${
+      isEditing
+        ? 'bg-orange-50/90 border-2 border-orange-400'
+        : 'bg-cafe-surface border border-cafe-border/90'
+    }`}>
+      {isEditing && (
+        <div className="mb-3 -mx-4 -mt-4 px-4 py-2.5 bg-orange-500 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <Pencil size={15} strokeWidth={2.5} />
+            <div>
+              <div className="text-xs font-black uppercase tracking-wider leading-tight">
+                EDIT MODE
+              </div>
+              <div className="text-[11px] font-semibold opacity-95">
+                Editing Order #{receiptNumber}
+              </div>
+            </div>
+          </div>
+          {onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       {/* 1. Receipt Top Header Bar */}
       <div className="pb-3 border-b border-cafe-border/70">
         <div className="flex items-center justify-between">
@@ -491,27 +524,33 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
         </div>
 
         {/* 6. Touch-Friendly Action Buttons */}
-        <div className={`mt-2 ${onPunchKOT ? 'grid grid-cols-[auto_1fr] gap-2' : ''}`}>
+        <div className={`mt-2 ${onPunchKOT && !isEditing ? 'grid grid-cols-[auto_1fr] gap-2' : ''}`}>
           {onPunchKOT && (
             <button
               type="button"
               disabled={items.length === 0}
               onClick={onPunchKOT}
-              className="h-11 px-4 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-black font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              className={
+                isEditing
+                  ? 'w-full h-11 rounded-xl bg-orange-600 hover:bg-orange-700 text-white px-5 font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs'
+                  : 'h-11 px-4 rounded-xl border border-cafe-border bg-cafe-bg hover:bg-cafe-hover text-cafe-black font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all'
+              }
             >
-              KOT
+              {isEditing ? 'Save Changes (KOT)' : 'KOT'}
             </button>
           )}
-          <button
-            type="button"
-            disabled={items.length === 0}
-            onClick={onOpenPay}
-            className="w-full h-11 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-center font-extrabold text-sm hover:bg-cafe-mocha cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-          >
-            <span className="tracking-tight">
-              {primaryActionLabel}
-            </span>
-          </button>
+          {!isEditing && (
+            <button
+              type="button"
+              disabled={items.length === 0}
+              onClick={onOpenPay}
+              className="w-full h-11 rounded-xl bg-cafe-black text-cafe-bg px-5 flex items-center justify-center font-extrabold text-sm hover:bg-cafe-mocha cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            >
+              <span className="tracking-tight">
+                {primaryActionLabel}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </aside>

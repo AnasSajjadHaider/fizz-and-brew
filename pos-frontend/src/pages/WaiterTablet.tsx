@@ -492,8 +492,39 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   const activeTargetLabel = orderType === 'DINE_IN' ? tableNumber : 'Takeaway';
 
   // Reusable Waiter Cart Panel (Desktop/Tablet Landscape + Mobile Drawer)
+  const isEditMode = Boolean(editingOrder && editOrderMode === 'EDIT');
   const renderCartPanel = (onCloseDrawer?: () => void) => (
-    <aside className="w-full md:w-72 lg:w-80 xl:w-96 h-full rounded-2xl bg-cafe-surface border border-cafe-border/90 p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden">
+    <aside className={`w-full md:w-72 lg:w-80 xl:w-96 h-full rounded-2xl p-4 flex flex-col justify-between shrink-0 shadow-sm relative overflow-hidden transition-colors ${
+      isEditMode
+        ? 'bg-orange-50/90 border-2 border-orange-400'
+        : 'bg-cafe-surface border border-cafe-border/90'
+    }`}>
+      {isEditMode && editingOrder && (
+        <div className="mb-3 -mx-4 -mt-4 px-4 py-2.5 bg-orange-500 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <Pencil size={15} strokeWidth={2.5} />
+            <div>
+              <div className="text-xs font-black uppercase tracking-wider leading-tight">
+                EDIT MODE
+              </div>
+              <div className="text-[11px] font-semibold opacity-95">
+                Order #{editingOrder.dailyTokenNumber} ({editingOrder.tableNumber || editingOrder.orderType})
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingOrder(null);
+              setEditOrderMode('ADD');
+              setCartItems([]);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       {/* Cart Header */}
       <div className="pb-3 border-b border-cafe-border/70">
         <div className="flex items-center justify-between">
