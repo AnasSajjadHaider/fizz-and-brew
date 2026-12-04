@@ -352,6 +352,24 @@ export async function closeShift(req: Request, res: Response) {
       return { error: 'No active shift found to close', status: 400 as const };
     }
 
+    const force = req.body?.force === true;
+    if (!force) {
+      const pendingOnlineOrdersCount = await tx.order.count({
+        where: {
+          shiftId: shift.id,
+          orderType: 'ONLINE',
+          status: 'DRAFT',
+        },
+      });
+      if (pendingOnlineOrdersCount > 0) {
+        return {
+          error: `Cannot close shift with ${pendingOnlineOrdersCount} pending online order(s). Accept or reject them first, or force close.`,
+          status: 409 as const,
+          pendingOnlineOrdersCount,
+        };
+      }
+    }
+
     const orderAgg = await tx.order.aggregate({
       where: { shiftId: shift.id, status: 'PAID' },
       _sum: { amountPaidCash: true },
@@ -406,7 +424,12 @@ export async function closeShift(req: Request, res: Response) {
   });
 
   if ('error' in result) {
-    return res.status(result.status).json({ error: result.error });
+    return res.status(result.status).json({
+      error: result.error,
+      ...(result.pendingOnlineOrdersCount !== undefined
+        ? { pendingOnlineOrdersCount: result.pendingOnlineOrdersCount }
+        : {}),
+    });
   }
 
   bumpActiveShiftVersion();

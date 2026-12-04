@@ -9,8 +9,23 @@ import {
   UpdateCategorySchema,
   CreateProductSchema,
   UpdateProductSchema,
+  VariantInputSchema,
 } from '@fizz-and-brew/shared';
 import { menuCache } from '../services/analyticsCache.js';
+
+const WebsiteVariantInputSchema = VariantInputSchema.extend({
+  websitePrice: z.number().positive('Website price must be greater than zero').nullable().optional(),
+});
+
+const CreateProductWithWebsiteSchema = CreateProductSchema.extend({
+  showOnWebsite: z.boolean().optional(),
+  variants: z.array(WebsiteVariantInputSchema).min(1, 'At least one variant/price is required'),
+});
+
+const UpdateProductWithWebsiteSchema = UpdateProductSchema.extend({
+  showOnWebsite: z.boolean().optional(),
+  variants: z.array(WebsiteVariantInputSchema).optional(),
+});
 
 const uploadDir = path.resolve(process.cwd(), 'backend/uploads/products');
 
@@ -125,6 +140,7 @@ export async function getMenu(req: Request, res: Response) {
             imageUrl: true,
             isKitchenItem: true,
             isAvailable: true,
+            showOnWebsite: true,
             variants: {
               where: { isActive: true },
               select: {
@@ -132,6 +148,7 @@ export async function getMenu(req: Request, res: Response) {
                 productId: true,
                 name: true,
                 price: true,
+                websitePrice: true,
                 costPrice: true,
                 isDefault: true,
                 isAvailable: true,
@@ -414,12 +431,12 @@ export async function deleteCategory(req: Request, res: Response) {
 
 export async function createProduct(req: Request, res: Response) {
   try {
-    const parsed = CreateProductSchema.safeParse(req.body);
+    const parsed = CreateProductWithWebsiteSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
     }
 
-    const { categoryId, name, description, isKitchenItem, isAvailable, variants } = parsed.data;
+    const { categoryId, name, description, isKitchenItem, isAvailable, showOnWebsite, variants } = parsed.data;
 
     // Atomic transaction for Product + Variants
     const product = await prisma.$transaction(async (tx) => {
@@ -430,6 +447,7 @@ export async function createProduct(req: Request, res: Response) {
           description: description || null,
           isKitchenItem: isKitchenItem ?? true,
           isAvailable: isAvailable ?? true,
+          showOnWebsite: showOnWebsite ?? true,
           isActive: true,
         },
       });
@@ -442,6 +460,7 @@ export async function createProduct(req: Request, res: Response) {
             productId: newProduct.id,
             name: v.name,
             price: v.price,
+            ...(v.websitePrice !== undefined && { websitePrice: v.websitePrice }),
             costPrice: v.costPrice ?? 0,
             isDefault: v.isDefault ?? i === 0,
             isAvailable: v.isAvailable ?? true,
@@ -468,12 +487,12 @@ export async function createProduct(req: Request, res: Response) {
 export async function updateProduct(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const parsed = UpdateProductSchema.safeParse(req.body);
+    const parsed = UpdateProductWithWebsiteSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
     }
 
-    const { categoryId, name, description, isKitchenItem, isAvailable, isActive, variants } = parsed.data;
+    const { categoryId, name, description, isKitchenItem, isAvailable, showOnWebsite, isActive, variants } = parsed.data;
 
     const product = await prisma.$transaction(async (tx) => {
       await tx.product.update({
@@ -484,6 +503,7 @@ export async function updateProduct(req: Request, res: Response) {
           ...(description !== undefined && { description }),
           ...(isKitchenItem !== undefined && { isKitchenItem }),
           ...(isAvailable !== undefined && { isAvailable }),
+          ...(showOnWebsite !== undefined && { showOnWebsite }),
           ...(isActive !== undefined && { isActive }),
         },
       });
@@ -497,6 +517,7 @@ export async function updateProduct(req: Request, res: Response) {
               data: {
                 name: v.name,
                 price: v.price,
+                ...(v.websitePrice !== undefined && { websitePrice: v.websitePrice }),
                 costPrice: v.costPrice ?? 0,
                 isDefault: v.isDefault ?? i === 0,
                 isAvailable: v.isAvailable ?? true,
@@ -511,6 +532,7 @@ export async function updateProduct(req: Request, res: Response) {
                 where: { id: existingVar.id },
                 data: {
                   price: v.price,
+                  ...(v.websitePrice !== undefined && { websitePrice: v.websitePrice }),
                   costPrice: v.costPrice ?? 0,
                   isDefault: v.isDefault ?? i === 0,
                   isAvailable: v.isAvailable ?? true,
@@ -522,6 +544,7 @@ export async function updateProduct(req: Request, res: Response) {
                   productId: id,
                   name: v.name,
                   price: v.price,
+                  ...(v.websitePrice !== undefined && { websitePrice: v.websitePrice }),
                   costPrice: v.costPrice ?? 0,
                   isDefault: v.isDefault ?? i === 0,
                   isAvailable: v.isAvailable ?? true,

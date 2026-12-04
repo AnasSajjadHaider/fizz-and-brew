@@ -97,6 +97,7 @@ import {
   punchOrder,
   markOrderReady,
   markOrderCollected,
+  dispatchOrder,
   addOrderItems,
   editOrderItems,
   collectPayment,
@@ -242,6 +243,7 @@ router.post('/orders/:id/items', requireAuth, addOrderItems);
 router.put('/orders/:id/items', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN, UserRole.WAITER]), editOrderItems);
 router.post('/orders/:id/ready', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), markOrderReady);
 router.post('/orders/:id/collect', requireAuth, markOrderCollected);
+router.post('/orders/:id/dispatch', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), dispatchOrder);
 router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), collectPayment);
 router.post('/orders/:id/cancel', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), cancelOrder);
 

@@ -11,6 +11,7 @@ import {
 import { DiscountService } from '../services/DiscountService.js';
 import { normalizePhone } from './loyaltyController.js';
 import { getOrCreateTaxConfig } from './taxController.js';
+import { isOrderReady } from './orderController.js';
 
 const PUBLIC_ORDER_ITEMS_SELECT = {
   items: {
@@ -92,7 +93,7 @@ function serializePublicOrderTracking(order: PublicOrderWithItems) {
     orderNumber: order.invoiceNumber,
     status: order.status,
     fulfillmentType: order.fulfillmentType,
-    isReady: false,
+    isReady: isOrderReady(order.id),
     dispatchedAt: order.dispatchedAt,
     paidAt: order.paidAt,
     cancelReason: order.cancelReason,

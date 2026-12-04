@@ -10,11 +10,27 @@ import { normalizePhone, getOrCreateLoyaltyConfig } from './loyaltyController.js
 import { getOrCreateTaxConfig, calculateTaxForPayment } from './taxController.js';
 import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
 import { bumpActiveShiftVersion } from './shiftController.js';
-import { CreateOrderSchema, AddOrderItemsSchema, EditOrderItemsSchema, CollectPaymentSchema, CancelOrderSchema, UserRole, PrintOrderData } from '@fizz-and-brew/shared';
+import {
+  CreateOrderSchema,
+  AddOrderItemsSchema,
+  EditOrderItemsSchema,
+  CollectPaymentSchema,
+  CancelOrderSchema,
+  RejectOnlineOrderSchema,
+  OnlineFulfillmentType,
+  OrderType,
+  OrderStatus,
+  UserRole,
+  PrintOrderData,
+} from '@fizz-and-brew/shared';
 
 // Ephemeral in-memory store for live "Ready to Serve" & "Collected" floor notifications (no DB bloat)
 const readyOrderIds = new Set<string>();
 const collectedOrderIds = new Set<string>();
+
+export function isOrderReady(orderId: string): boolean {
+  return readyOrderIds.has(orderId);
+}
 // In-memory version counter so Counter & Waiter polling hits 0 DB queries when nothing changed
 let activeOrdersVersion = 1;
 const bumpActiveOrdersVersion = () => {
@@ -881,6 +897,50 @@ export async function markOrderCollected(req: Request, res: Response) {
   return res.json({ success: true, orderId: id, isReady: false, isCollected: true });
 }
 
+export async function dispatchOrder(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      orderType: true,
+      fulfillmentType: true,
+      dispatchedAt: true,
+    },
+  });
+
+  if (!order) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+  if (
+    order.orderType !== OrderType.ONLINE ||
+    order.fulfillmentType !== OnlineFulfillmentType.DELIVERY
+  ) {
+    return res.status(400).json({ error: 'Only online delivery orders can be dispatched' });
+  }
+  if (order.status !== OrderStatus.PUNCHED) {
+    return res.status(400).json({ error: 'Only punched orders can be marked out for delivery' });
+  }
+
+  const updated = await prisma.order.update({
+    where: { id },
+    data: { dispatchedAt: order.dispatchedAt ?? new Date() },
+    select: {
+      id: true,
+      status: true,
+      orderType: true,
+      fulfillmentType: true,
+      dispatchedAt: true,
+    },
+  });
+
+  bumpActiveOrdersVersion();
+
+  return res.json({ success: true, order: updated });
+}
+
 export async function addOrderItems(req: Request, res: Response) {
   const { id } = req.params;
   const parsed = AddOrderItemsSchema.safeParse(req.body);
@@ -1170,25 +1230,33 @@ export async function editOrderItems(req: Request, res: Response) {
 
 export async function cancelOrder(req: Request, res: Response) {
   const { id } = req.params;
-  const parsed = CancelOrderSchema.safeParse(req.body);
-  if (!parsed.success) {
+  const cancelParsed = CancelOrderSchema.safeParse(req.body);
+  const rejectParsed = !cancelParsed.success ? RejectOnlineOrderSchema.safeParse(req.body) : null;
+  if (!cancelParsed.success && !rejectParsed?.success) {
     return res.status(400).json({ error: 'Cancellation requires admin password and reason' });
   }
 
-  const { reason, adminPassword } = parsed.data;
+  let authorizedAdminId: string | null = null;
+  let reason: string;
 
-  // Verify Admin password
-  const authorizedAdminId = await verifyAdminPasswordValue(adminPassword);
-  if (!authorizedAdminId) {
-    return res.status(403).json({ error: 'Invalid admin password: Cancellation denied' });
+  if (cancelParsed.success) {
+    reason = cancelParsed.data.reason;
+    authorizedAdminId = await verifyAdminPasswordValue(cancelParsed.data.adminPassword);
+    if (!authorizedAdminId) {
+      return res.status(403).json({ error: 'Invalid admin password: Cancellation denied' });
+    }
+  } else if (rejectParsed?.success) {
+    reason = rejectParsed.data.reason;
+  } else {
+    return res.status(400).json({ error: 'Cancellation requires admin password and reason' });
   }
-  const authorizedAdmin = { id: authorizedAdminId };
 
   const order = await prisma.order.findUnique({
     where: { id },
     select: {
       id: true,
       status: true,
+      orderType: true,
       customerId: true,
       items: {
         select: {
@@ -1232,6 +1300,10 @@ export async function cancelOrder(req: Request, res: Response) {
     return res.status(400).json({ error: 'Order is already cancelled' });
   }
 
+  if (!authorizedAdminId && !(order.orderType === OrderType.ONLINE && order.status === OrderStatus.DRAFT)) {
+    return res.status(400).json({ error: 'Cancellation requires admin password and reason' });
+  }
+
   const wasPaid = order.status === 'PAID';
   const restorations = wasPaid
     ? RecipeDeductionService.calculateDeductions(
@@ -1257,15 +1329,19 @@ export async function cancelOrder(req: Request, res: Response) {
 
   // Update order status, reverse stock & loyalty if PAID, and log audit
   const txResult = await prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<Array<{ status: string }>>`
-      SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
+    const locked = await tx.$queryRaw<Array<{ status: string; orderType: string }>>`
+      SELECT status::text AS status, "orderType"::text AS "orderType" FROM "Order" WHERE id = ${id} FOR UPDATE
     `;
     const currentStatus = locked[0]?.status;
+    const currentOrderType = locked[0]?.orderType;
     if (!currentStatus) {
       return { errorStatus: 404 as const, errorMessage: 'Order not found' };
     }
     if (currentStatus === 'CANCELLED') {
       return { errorStatus: 400 as const, errorMessage: 'Order is already cancelled' };
+    }
+    if (!authorizedAdminId && !(currentOrderType === OrderType.ONLINE && currentStatus === OrderStatus.DRAFT)) {
+      return { errorStatus: 400 as const, errorMessage: 'Cancellation requires admin password and reason' };
     }
 
     if (currentStatus === 'PAID') {
@@ -1287,14 +1363,14 @@ export async function cancelOrder(req: Request, res: Response) {
     const [cancelled] = await Promise.all([
       tx.order.update({
         where: { id },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', cancelReason: reason },
       }),
       tx.orderAuditLog.create({
         data: {
           orderId: id,
           action: 'ORDER_CANCELLED',
           performedByUserId: req.user!.userId,
-          adminAuthorizedByUserId: authorizedAdmin.id,
+          adminAuthorizedByUserId: authorizedAdminId,
           reason,
         },
       }),
@@ -1462,7 +1538,10 @@ export async function getActiveOrders(req: Request, res: Response) {
 
   const orders = await prisma.order.findMany({
     where: {
-      status: 'PUNCHED',
+      OR: [
+        { status: 'PUNCHED' },
+        { status: 'DRAFT', orderType: 'ONLINE' },
+      ],
     },
     select: {
       id: true,
@@ -1470,9 +1549,15 @@ export async function getActiveOrders(req: Request, res: Response) {
       invoiceNumber: true,
       dailyTokenNumber: true,
       orderType: true,
+      fulfillmentType: true,
       tableNumber: true,
       customerName: true,
       customerPhone: true,
+      deliveryAddress: true,
+      deliveryNotes: true,
+      deliveryFee: true,
+      dispatchedAt: true,
+      cancelReason: true,
       subtotal: true,
       discountAmount: true,
       grandTotal: true,
@@ -1485,7 +1570,7 @@ export async function getActiveOrders(req: Request, res: Response) {
   });
 
   // Prune stale ready/collected IDs that are no longer PUNCHED
-  const activeIdSet = new Set(orders.map((o) => o.id));
+  const activeIdSet = new Set(orders.filter((o) => o.status === 'PUNCHED').map((o) => o.id));
   for (const rid of readyOrderIds) {
     if (!activeIdSet.has(rid)) readyOrderIds.delete(rid);
   }
@@ -1525,7 +1610,13 @@ export async function getShiftOrders(req: Request, res: Response) {
       invoiceNumber: true,
       dailyTokenNumber: true,
       orderType: true,
+      fulfillmentType: true,
       tableNumber: true,
+      deliveryAddress: true,
+      deliveryNotes: true,
+      deliveryFee: true,
+      dispatchedAt: true,
+      cancelReason: true,
       paymentMethod: true,
       subtotal: true,
       discountAmount: true,
