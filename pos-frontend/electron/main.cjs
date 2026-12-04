@@ -1,7 +1,7 @@
-const { app, BrowserWindow, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn, execFileSync } = require('child_process');
+const { spawn, execFileSync, spawnSync } = require('child_process');
 
 let primaryWindow = null;
 let customerWindow = null;
@@ -22,11 +22,24 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Write crash log to userData so we can inspect it
+function writeCrashLog(msg) {
+  try {
+    const logPath = path.join(app.getPath('userData'), 'startup-error.log');
+    const timestamp = new Date().toISOString();
+    fs.appendFileSync(logPath, `[${timestamp}] ${msg}\n`);
+  } catch (_) { }
+}
+
 async function startLocalPostgresAndBackend() {
   if (!app.isPackaged || backendProcess) return;
 
   const { pgBinDir, pgDataDir, pgLogFile } = getPgPaths();
   const backendDir = path.join(process.resourcesPath, 'backend');
+
+  writeCrashLog(`Starting up. pgBinDir=${pgBinDir} pgDataDir=${pgDataDir} backendDir=${backendDir}`);
+  writeCrashLog(`pgsql bin exists: ${fs.existsSync(pgBinDir)}`);
+  writeCrashLog(`server.cjs exists: ${fs.existsSync(path.join(backendDir, 'server.cjs'))}`);
 
   const initdbExe = path.join(pgBinDir, 'initdb.exe');
   const pgCtlExe = path.join(pgBinDir, 'pg_ctl.exe');
@@ -34,55 +47,142 @@ async function startLocalPostgresAndBackend() {
   const createdbExe = path.join(pgBinDir, 'createdb.exe');
   const psqlExe = path.join(pgBinDir, 'psql.exe');
 
-  // 1. Initialize local pgdata on first launch
-  if (!fs.existsSync(path.join(pgDataDir, 'PG_VERSION'))) {
-    fs.mkdirSync(pgDataDir, { recursive: true });
-    execFileSync(initdbExe, ['-D', pgDataDir, '-U', 'postgres', '-A', 'trust', '--encoding=UTF8', '--locale=C'], {
-      windowsHide: true,
-    });
+  // Check binaries exist
+  if (!fs.existsSync(initdbExe)) {
+    writeCrashLog(`FATAL: initdb.exe not found at ${initdbExe}`);
+    throw new Error(`PostgreSQL binaries not found.\nExpected: ${pgBinDir}\n\nPlease reinstall Fizz & Brew POS.`);
   }
 
-  // 2. Start local PostgreSQL on port 5433
-  execFileSync(pgCtlExe, ['-D', pgDataDir, '-o', `-p ${PG_PORT} -h 127.0.0.1`, '-l', pgLogFile, 'start'], {
-    windowsHide: true,
-  });
-  pgStarted = true;
-
-  // 3. Wait for PostgreSQL to accept connections
-  for (let i = 0; i < 30; i++) {
+  // 1. Initialize local pgdata on first launch
+  if (!fs.existsSync(path.join(pgDataDir, 'PG_VERSION'))) {
+    writeCrashLog('Running initdb (first launch)...');
+    fs.mkdirSync(pgDataDir, { recursive: true });
     try {
-      execFileSync(pgIsReadyExe, ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres'], { windowsHide: true });
-      break;
-    } catch {
-      await sleep(300);
+      execFileSync(initdbExe, [
+        '-D', pgDataDir,
+        '-U', 'postgres',
+        '-A', 'trust',
+        '--encoding=UTF8',
+        '--locale=C',
+      ], { windowsHide: true, timeout: 60000 });
+      writeCrashLog('initdb OK');
+    } catch (err) {
+      writeCrashLog(`initdb FAILED: ${err.message}\n${err.stderr || ''}`);
+      throw new Error(`Database initialization failed.\n\n${err.message}\n\nTry running as Administrator.`);
     }
   }
 
-  // 4. Create 'fizzbrew' database, apply schema, and seed menu on first run
-  const dbCheck = execFileSync(
-    psqlExe,
-    ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', '-tAc', "SELECT 1 FROM pg_database WHERE datname='fizzbrew'"],
-    { encoding: 'utf8', windowsHide: true }
-  ).trim();
-
-  if (dbCheck !== '1') {
-    execFileSync(createdbExe, ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', 'fizzbrew'], { windowsHide: true });
-    execFileSync(
-      psqlExe,
-      ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', '-d', 'fizzbrew', '-f', path.join(backendDir, 'schema.sql')],
-      { windowsHide: true }
-    );
-    const seedEnv = {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: '1',
-      DATABASE_URL: LOCAL_DB_URL,
-      DATABASE_URL_UNPOOLED: LOCAL_DB_URL,
-    };
-    execFileSync(process.execPath, [path.join(backendDir, 'seed.cjs')], { cwd: backendDir, env: seedEnv, windowsHide: true });
-    execFileSync(process.execPath, [path.join(backendDir, 'seed-menu.cjs')], { cwd: backendDir, env: seedEnv, windowsHide: true });
+  // 2. Stop any stale PostgreSQL on our port first
+  try {
+    execFileSync(pgCtlExe, ['-D', pgDataDir, 'stop', '-m', 'fast'], {
+      windowsHide: true, timeout: 15000,
+    });
+    writeCrashLog('Stopped stale pg instance');
+    await sleep(800);
+  } catch (_) {
+    // Not running — that's fine
   }
 
-  // 5. Start bundled backend server pointing to local PostgreSQL
+  // 3. Start local PostgreSQL on port 5433 (no -w flag = non-blocking start)
+  writeCrashLog('Starting pg_ctl...');
+  try {
+    execFileSync(pgCtlExe, [
+      '-D', pgDataDir,
+      '-o', `-p ${PG_PORT} -h 127.0.0.1`,
+      '-l', pgLogFile,
+      'start',
+    ], { windowsHide: true, timeout: 120000 }); // 2 min — antivirus scan can be slow
+    pgStarted = true;
+    writeCrashLog('pg_ctl start OK');
+  } catch (err) {
+    // ETIMEDOUT from pg_ctl itself is OK if postgres actually started —
+    // fall through and let pg_isready confirm
+    writeCrashLog(`pg_ctl start result: ${err.message} (will verify with pg_isready)`);
+    pgStarted = true; // mark as started, pg_isready will confirm
+  }
+
+  // 4. Wait for PostgreSQL to accept connections (up to 60s — antivirus can be slow)
+  writeCrashLog('Waiting for pg_isready...');
+  let pgReady = false;
+  for (let i = 0; i < 120; i++) {
+    try {
+      execFileSync(pgIsReadyExe, ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres'], {
+        windowsHide: true, timeout: 3000,
+      });
+      pgReady = true;
+      writeCrashLog(`pg_isready OK after ${i * 500}ms`);
+      break;
+    } catch (_) {
+      await sleep(500);
+    }
+  }
+  if (!pgReady) {
+    writeCrashLog('PostgreSQL never became ready after 60s');
+    throw new Error(`PostgreSQL did not respond after 60 seconds.\n\nThis is usually caused by antivirus software blocking PostgreSQL.\nPlease add an exclusion for the app folder in your antivirus.\n\nCheck log: ${pgLogFile}`);
+  }
+
+  // 5. Create 'fizzbrew' database, apply schema, seed on first run
+  try {
+    // Check if DB exists
+    const dbCheck = execFileSync(
+      psqlExe,
+      ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', '-tAc',
+        "SELECT 1 FROM pg_database WHERE datname='fizzbrew'"],
+      { encoding: 'utf8', windowsHide: true, timeout: 10000 }
+    ).trim();
+
+    if (dbCheck !== '1') {
+      239dab2fe85718053cfbd4326f29a0dd8b747c3a3c66833f71d6380c7b986738e8aaa724f2b3591bc0b6df173698aa1c
+      writeCrashLog('Creating fizzbrew DB...');
+      execFileSync(createdbExe, ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', 'fizzbrew'], {
+        windowsHide: true, timeout: 10000,
+      });
+    }
+
+    // Check if schema is applied (Unit table is a good canary)
+    const tableCheck = execFileSync(
+      psqlExe,
+      ['-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres', '-d', 'fizzbrew', '-tAc',
+        "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='Unit' LIMIT 1"],
+      { encoding: 'utf8', windowsHide: true, timeout: 10000 }
+    ).trim();
+
+    if (tableCheck !== '1') {
+      writeCrashLog('Applying schema.sql...');
+      // Use ON_ERROR_STOP so psql fails fast on schema errors
+      execFileSync(psqlExe, [
+        '-h', '127.0.0.1', '-p', PG_PORT, '-U', 'postgres',
+        '-d', 'fizzbrew',
+        '-v', 'ON_ERROR_STOP=1',
+        '-f', path.join(backendDir, 'schema.sql'),
+      ], { windowsHide: true, timeout: 120000 });
+      writeCrashLog('schema.sql applied OK');
+
+      const seedEnv = {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        DATABASE_URL: LOCAL_DB_URL,
+        DATABASE_URL_UNPOOLED: LOCAL_DB_URL,
+      };
+      writeCrashLog('Running seed.cjs...');
+      execFileSync(process.execPath, [path.join(backendDir, 'seed.cjs')], {
+        cwd: backendDir, env: seedEnv, windowsHide: true, timeout: 120000,
+      });
+      writeCrashLog('Running seed-menu.cjs...');
+      execFileSync(process.execPath, [path.join(backendDir, 'seed-menu.cjs')], {
+        cwd: backendDir, env: seedEnv, windowsHide: true, timeout: 120000,
+      });
+      writeCrashLog('DB seeding done');
+    } else {
+      writeCrashLog('Schema already applied, skipping seed');
+    }
+  } catch (err) {
+    writeCrashLog(`DB setup FAILED: ${err.message}`);
+    throw new Error(`Database setup failed.\n\n${err.message}`);
+  }
+
+  // 6. Start bundled backend server
+  writeCrashLog('Starting backend server...');
   const serverEntry = path.join(backendDir, 'server.cjs');
   backendProcess = spawn(process.execPath, [serverEntry], {
     cwd: backendDir,
@@ -97,7 +197,12 @@ async function startLocalPostgresAndBackend() {
     windowsHide: true,
   });
 
-  await sleep(1200);
+  backendProcess.on('exit', (code) => {
+    writeCrashLog(`Backend server exited with code ${code}`);
+  });
+
+  await sleep(1500);
+  writeCrashLog('Backend server spawned, waiting 1.5s done');
 }
 
 function createWindows() {
@@ -163,7 +268,9 @@ app.on('will-quit', () => {
   if (pgStarted && app.isPackaged) {
     try {
       const { pgBinDir, pgDataDir } = getPgPaths();
-      execFileSync(path.join(pgBinDir, 'pg_ctl.exe'), ['-D', pgDataDir, 'stop', '-m', 'fast'], { windowsHide: true });
+      execFileSync(path.join(pgBinDir, 'pg_ctl.exe'), ['-D', pgDataDir, 'stop', '-m', 'fast'], {
+        windowsHide: true, timeout: 10000,
+      });
     } catch {
       // Ignore shutdown errors
     }
@@ -223,14 +330,28 @@ ipcMain.handle('get-printers', async () => {
     const printers = await primaryWindow.webContents.getPrintersAsync();
     return printers;
   } catch (err) {
-    console.error('Failed to get printers:', err);
+    writeCrashLog(`Failed to get printers: ${err.message}`);
     return [];
   }
 });
 
 app.whenReady().then(async () => {
-  await startLocalPostgresAndBackend();
-  createWindows();
+  try {
+    await startLocalPostgresAndBackend();
+    createWindows();
+  } catch (err) {
+    writeCrashLog(`FATAL startup error: ${err.message}`);
+    // Show a proper error dialog instead of silently dying
+    const logPath = path.join(app.getPath('userData'), 'startup-error.log');
+    await dialog.showMessageBox({
+      type: 'error',
+      title: 'Fizz & Brew POS — Startup Error',
+      message: 'The application could not start.',
+      detail: `${err.message}\n\nError log: ${logPath}`,
+      buttons: ['Close'],
+    });
+    app.quit();
+  }
 });
 
 app.on('window-all-closed', () => {

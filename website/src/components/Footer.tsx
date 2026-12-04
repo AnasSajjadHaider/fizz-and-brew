@@ -2,9 +2,17 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Phone, Clock, MapPin } from 'lucide-react';
 import { useCartUI } from '@/context/CartUIContext';
 import { formatPhoneHref } from '@/lib/format';
+import { HeroRibbonTicker } from '@/components/motion/HeroRibbonTicker';
+import { CupFrame } from '@/components/motion/CoffeeMotion';
+
+const FOOTER_LEFT_LINKS = [
+  { href: '/about', label: 'ABOUT' },
+  { href: '/menu', label: 'MENU' },
+  { href: '/track', label: 'TRACK ORDER' },
+  { href: '/contact', label: 'CONTACT' },
+];
 
 export function Footer() {
   const { publicConfig } = useCartUI();
@@ -12,126 +20,99 @@ export function Footer() {
   const phoneHref = formatPhoneHref(cafePhone);
 
   return (
-    <footer className="w-full bg-darkBrown text-textOnDark border-t border-textOnDark/15">
-      <div className="mx-auto max-w-content px-5 tablet:px-[30px] py-14 tablet:py-16">
-        <div className="grid grid-cols-1 tablet:grid-cols-3 gap-10 pb-12 border-b border-textOnDark/15">
-          {/* Brand Column */}
-          <div className="space-y-4">
-            <Link href="/" className="inline-flex items-center gap-3">
-              <img
-                src="/images/logo.png"
-                alt="Fizz & Brew"
-                className="h-10 w-auto object-contain"
-              />
-              <span className="font-heading text-lg uppercase tracking-wide text-textOnDark">
-                Fizz &amp; Brew
-              </span>
-            </Link>
-            <p className="font-body text-base text-textOnDark/80 max-w-xs leading-relaxed">
-              Small-batch espresso, velvety cold brews, and house-crafted craft sodas
-              made fresh to order for pickup or doorstep delivery.
-            </p>
-            {cafePhone && phoneHref && (
-              <a
-                href={phoneHref}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-pill border border-textOnDark/25 px-4 font-label text-base uppercase tracking-wider text-primary hover:bg-textOnDark hover:text-darkBrown transition-colors"
+    <footer className="w-full bg-darkBrown text-textOnDark overflow-hidden">
+      {/* Curved Ribbon Ticker across top of Footer */}
+      <div className="w-full pt-4">
+        <HeroRibbonTicker separator="  -  " speed={65} />
+      </div>
+
+      {/* 3-Column Middle: Left Links | Center Splash Cup | Right Info */}
+      <div className="mx-auto max-w-content px-5 tablet:px-[30px] pt-8 pb-10">
+        <div className="grid grid-cols-1 tablet:grid-cols-3 items-center gap-10">
+          {/* Left Navigation Column */}
+          <nav
+            aria-label="Footer navigation"
+            className="flex flex-col items-center tablet:items-start gap-2.5"
+          >
+            {FOOTER_LEFT_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
               >
-                <Phone className="h-4 w-4" />
-                <span>Call Us: {cafePhone}</span>
-              </a>
-            )}
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* Center Floating Splash Cup */}
+          <div className="flex justify-center">
+            <CupFrame amplitude={6}>
+              <img
+                src="/images/cta-coffee.png"
+                alt="Fizz & Brew Signature Cup"
+                className="h-[190px] tablet:h-[230px] w-auto object-contain select-none"
+              />
+            </CupFrame>
           </div>
 
-          {/* Navigation Column */}
-          <div>
-            <h3 className="font-label text-lg uppercase tracking-wider text-primary mb-4">
-              Explore
-            </h3>
-            <ul className="space-y-1 font-body text-base">
-              <li>
-                <Link
-                  href="/menu"
-                  className="inline-flex min-h-[44px] items-center text-textOnDark/85 hover:text-primary transition-colors"
-                >
-                  Live Menu &amp; Order
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/track"
-                  className="inline-flex min-h-[44px] items-center text-textOnDark/85 hover:text-primary transition-colors"
-                >
-                  Track Your Order
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/about"
-                  className="inline-flex min-h-[44px] items-center text-textOnDark/85 hover:text-primary transition-colors"
-                >
-                  Our Story
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact"
-                  className="inline-flex min-h-[44px] items-center text-textOnDark/85 hover:text-primary transition-colors"
-                >
-                  Contact &amp; Hours
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/legal"
-                  className="inline-flex min-h-[44px] items-center text-textOnDark/85 hover:text-primary transition-colors"
-                >
-                  Terms &amp; Privacy
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Cafe Info Column */}
-          <div className="space-y-4">
-            <h3 className="font-label text-lg uppercase tracking-wider text-primary">
-              Cafe Hours &amp; Pickup
-            </h3>
-            <div className="space-y-3 font-body text-base text-textOnDark/85">
-              <div className="flex items-start gap-3">
-                <Clock className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-textOnDark font-medium">Open Daily</p>
-                  <p>8:00 AM – 11:30 PM (Live Shift Controlled)</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-textOnDark font-medium">Fizz &amp; Brew Roastery</p>
-                  <p>Pickup Counter &amp; Local Express Delivery</p>
-                </div>
-              </div>
-            </div>
+          {/* Right Hours / Contact Column */}
+          <div className="flex flex-col items-center tablet:items-end gap-2.5 text-center tablet:text-right">
+            <span className="font-label text-sm uppercase tracking-widest text-textOnDark/90">
+              DAILY: 8AM – 11:30PM
+            </span>
             <Link
               href="/menu"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-primary px-6 font-label text-base uppercase tracking-wider text-darkBrown transition-colors duration-300 hover:bg-textOnDark"
+              className="nav-link-underline font-label text-sm uppercase tracking-widest text-primary hover:text-textOnDark transition-colors py-1"
             >
-              Order Now
+              EXPRESS PICKUP
             </Link>
+            <Link
+              href="/menu"
+              className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
+            >
+              LOCAL DELIVERY
+            </Link>
+            {cafePhone && phoneHref ? (
+              <a
+                href={phoneHref}
+                className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
+              >
+                {cafePhone}
+              </a>
+            ) : (
+              <Link
+                href="/contact"
+                className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
+              >
+                VISIT ROASTERY
+              </Link>
+            )}
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col tablet:flex-row items-center justify-between gap-4 font-body text-sm text-textOnDark/65">
-          <p>&copy; {new Date().getFullYear()} Fizz &amp; Brew. All rights reserved.</p>
+        {/* Legal / Copyright Row */}
+        <div className="mt-12 flex flex-col tablet:flex-row items-center justify-between gap-4 font-label text-xs uppercase tracking-widest text-textOnDark/65">
+          <p>&copy; {new Date().getFullYear()} FIZZ &amp; BREW. ALL RIGHTS RESERVED.</p>
           <div className="flex items-center gap-6">
             <Link href="/legal" className="hover:text-textOnDark transition-colors">
-              Privacy Policy
+              PRIVACY POLICY
             </Link>
             <Link href="/legal#terms" className="hover:text-textOnDark transition-colors">
-              Terms of Service
+              TERMS &amp; CONDITIONS
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* Massive Full-Width Display Wordmark */}
+      <div className="w-full px-2 pt-2 leading-none select-none overflow-hidden">
+        <p
+          aria-hidden="true"
+          className="font-heading uppercase text-textOnDark text-center whitespace-nowrap text-[clamp(3.2rem,14vw,12.5rem)] leading-[0.82] tracking-tight translate-y-[6%]"
+        >
+          FIZZ &amp; BREW
+        </p>
       </div>
     </footer>
   );

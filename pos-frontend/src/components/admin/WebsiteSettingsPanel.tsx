@@ -86,11 +86,10 @@ export const WebsiteSettingsPanel: React.FC = () => {
 
       {message && (
         <div
-          className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
-            message.type === 'success'
+          className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${message.type === 'success'
               ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
               : 'border-red-300 bg-red-50 text-red-900'
-          }`}
+            }`}
         >
           {message.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
           <span>{message.text}</span>
@@ -103,9 +102,8 @@ export const WebsiteSettingsPanel: React.FC = () => {
       >
         {/* Pause Online Orders Toggle */}
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-            isPaused ? 'border-amber-300 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/40'
-          }`}
+          className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${isPaused ? 'border-amber-300 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/40'
+            }`}
         >
           <div className="flex items-start gap-2.5">
             {isPaused ? (
