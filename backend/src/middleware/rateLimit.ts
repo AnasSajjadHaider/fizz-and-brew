@@ -53,3 +53,15 @@ export const authRateLimiter = createRateLimiter({
   message: 'Too many authentication attempts. Please try again later.',
 });
 
+export const publicOrderRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxAttempts: 30,
+  message: 'Too many online orders placed. Please try again later.',
+});
+
+export const publicTrackingRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxAttempts: 120,
+  message: 'Too many order tracking requests. Please try again later.',
+});
+

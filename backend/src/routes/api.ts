@@ -87,6 +87,10 @@ import {
   updateWebsiteConfig,
   toggleWebsitePause,
 } from '../controllers/websiteController.js';
+import {
+  createPublicOrder,
+  getPublicOrderStatus,
+} from '../controllers/publicOrderController.js';
 import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
@@ -104,7 +108,11 @@ import {
   getOrderReceiptPrint,
 } from '../controllers/orderController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { authRateLimiter } from '../middleware/rateLimit.js';
+import {
+  authRateLimiter,
+  publicOrderRateLimiter,
+  publicTrackingRateLimiter,
+} from '../middleware/rateLimit.js';
 import { UserRole } from '@fizz-and-brew/shared';
 
 const router = Router();
@@ -217,6 +225,8 @@ router.put('/tax/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), upda
 
 // --- Public & Website Config Routes ---
 router.get('/public/config', getPublicConfig);
+router.post('/public/orders', publicOrderRateLimiter, createPublicOrder);
+router.get('/public/orders/:orderNumber', publicTrackingRateLimiter, getPublicOrderStatus);
 router.put('/admin/website/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateWebsiteConfig);
 router.post('/admin/website/pause', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleWebsitePause);
 
