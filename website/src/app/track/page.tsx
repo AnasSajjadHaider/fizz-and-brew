@@ -57,7 +57,7 @@ export default function TrackLookupPage() {
                 required
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
-                placeholder="e.g., ORD-1024"
+                placeholder="e.g., FB-1001"
                 className="w-full min-h-[48px] rounded-pill border border-hairline bg-white pl-12 pr-5 font-label text-lg uppercase tracking-wider text-darkBrown placeholder:normal-case placeholder:font-body placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
               />
             </div>

@@ -77,9 +77,9 @@ export default function CheckoutPage() {
     if (!isHydrated) return;
     let active = true;
     (async () => {
-      await refreshPublicConfig();
+      await refreshPublicConfig({ cache: 'no-store' });
       try {
-        const menu = await fetchWebsiteMenu();
+        const menu = await fetchWebsiteMenu({ cache: 'no-store' });
         if (!active) return;
         const res = reconcileWithMenu(menu.categories);
         if (res.unavailableCount > 0) {
@@ -485,7 +485,7 @@ export default function CheckoutPage() {
                               type="button"
                               onClick={() => removeItem(item.cartKey)}
                               aria-label={`Remove ${item.productName}`}
-                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-pill border border-red-200 bg-white text-red-700"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-red-200 bg-white text-red-700"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>

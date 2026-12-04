@@ -26,7 +26,12 @@ const POLL_INTERVAL_MS = 12000;
 export default function TrackOrderDetailPage() {
   const params = useParams<{ orderNumber: string }>();
   const rawOrderNumber = params?.orderNumber ?? '';
-  const orderNumber = decodeURIComponent(rawOrderNumber);
+  let orderNumber = rawOrderNumber;
+  try {
+    orderNumber = decodeURIComponent(rawOrderNumber);
+  } catch {
+    orderNumber = rawOrderNumber;
+  }
 
   const { publicConfig } = useCartUI();
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
@@ -104,6 +109,15 @@ export default function TrackOrderDetailPage() {
             : 'Picked up and completed. Enjoy your Fizz & Brew!',
         icon: CheckCircle2,
         tone: 'border-green-300 bg-green-50 text-green-900',
+      };
+    }
+    if (data.status === 'DRAFT') {
+      return {
+        title: 'Order Received — Awaiting Confirmation',
+        subtitle:
+          'Our counter team has received your order and will confirm it shortly.',
+        icon: Clock,
+        tone: 'border-amber-300 bg-amber-50 text-amber-950',
       };
     }
     if (data.fulfillmentType === 'DELIVERY' && data.dispatchedAt) {

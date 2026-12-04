@@ -33,7 +33,7 @@ export function isOrderReady(orderId: string): boolean {
 }
 // In-memory version counter so Counter & Waiter polling hits 0 DB queries when nothing changed
 let activeOrdersVersion = 1;
-const bumpActiveOrdersVersion = () => {
+export const bumpActiveOrdersVersion = () => {
   activeOrdersVersion += 1;
 };
 
@@ -204,7 +204,8 @@ type PaymentInput = {
 async function validateAndComputeSettlement(
   tx: Prisma.TransactionClient,
   netAmount: number,
-  paymentData: PaymentInput
+  paymentData: PaymentInput,
+  deliveryFee = 0
 ) {
   const taxCfg = await getOrCreateTaxConfig(tx);
   const { paymentMethod, amountPaidCash, amountPaidCard, cashTendered } = paymentData;
@@ -219,34 +220,36 @@ async function validateAndComputeSettlement(
     amountPaidCard,
     amountPaidCash
   );
+  const cleanDeliveryFee = Math.max(0, Math.round(Number(deliveryFee || 0) * 100) / 100);
+  const finalGrandTotal = Math.round((taxCalc.grandTotal + cleanDeliveryFee) * 100) / 100;
 
   if (paymentMethod === 'CASH') {
     const tendered = cashTendered ?? (amountPaidCash > 0 ? amountPaidCash : undefined);
-    if (tendered !== undefined && tendered + 0.01 < taxCalc.grandTotal) {
+    if (tendered !== undefined && tendered + 0.01 < finalGrandTotal) {
       return {
         errorStatus: 400 as const,
-        errorMessage: `Insufficient cash tendered. Required Rs. ${taxCalc.grandTotal.toFixed(2)}`,
+        errorMessage: `Insufficient cash tendered. Required Rs. ${finalGrandTotal.toFixed(2)}`,
       };
     }
   } else if (paymentMethod === 'SPLIT') {
     const splitSum = Math.round((amountPaidCash + amountPaidCard) * 100) / 100;
-    if (Math.abs(splitSum - taxCalc.grandTotal) > 0.02) {
+    if (Math.abs(splitSum - finalGrandTotal) > 0.02) {
       return {
         errorStatus: 400 as const,
-        errorMessage: `Split payment total (${splitSum.toFixed(2)}) must equal grand total (${taxCalc.grandTotal.toFixed(2)})`,
+        errorMessage: `Split payment total (${splitSum.toFixed(2)}) must equal grand total (${finalGrandTotal.toFixed(2)})`,
       };
     }
   } else if (paymentMethod === 'CARD') {
-    if (amountPaidCard > 0 && Math.abs(amountPaidCard - taxCalc.grandTotal) > 0.02) {
+    if (amountPaidCard > 0 && Math.abs(amountPaidCard - finalGrandTotal) > 0.02) {
       return {
         errorStatus: 400 as const,
-        errorMessage: `Card payment amount (${amountPaidCard.toFixed(2)}) must equal grand total (${taxCalc.grandTotal.toFixed(2)})`,
+        errorMessage: `Card payment amount (${amountPaidCard.toFixed(2)}) must equal grand total (${finalGrandTotal.toFixed(2)})`,
       };
     }
   }
 
-  const finalCash = paymentMethod === 'CASH' ? taxCalc.grandTotal : amountPaidCash;
-  const finalCard = paymentMethod === 'CARD' ? taxCalc.grandTotal : amountPaidCard;
+  const finalCash = paymentMethod === 'CASH' ? finalGrandTotal : amountPaidCash;
+  const finalCard = paymentMethod === 'CARD' ? finalGrandTotal : amountPaidCard;
   const finalChangeDue =
     cashTendered !== undefined && cashTendered > finalCash
       ? Math.round((cashTendered - finalCash) * 100) / 100
@@ -255,6 +258,7 @@ async function validateAndComputeSettlement(
   return {
     errorStatus: null,
     taxCalc,
+    finalGrandTotal,
     finalCash,
     finalCard,
     finalChangeDue,
@@ -481,7 +485,7 @@ export async function createOrder(req: Request, res: Response) {
         });
 
         const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
-        const { taxCalc, finalCash, finalCard, finalChangeDue } = settlement;
+        const { taxCalc, finalGrandTotal, finalCash, finalCard, finalChangeDue } = settlement;
 
         const now = new Date();
         const [, loyalty, order] = await Promise.all([
@@ -506,7 +510,7 @@ export async function createOrder(req: Request, res: Response) {
               discountAmount,
               taxRate: taxCalc.taxRate,
               taxAmount: taxCalc.taxAmount,
-              grandTotal: taxCalc.grandTotal,
+              grandTotal: finalGrandTotal,
               promotionId: appliedPromotionId,
               paymentMethod: payment.paymentMethod,
               amountPaidCash: finalCash,
@@ -597,32 +601,47 @@ export async function createOrder(req: Request, res: Response) {
 
 export async function punchOrder(req: Request, res: Response) {
   const { id } = req.params;
-  const order = await prisma.order.findUnique({ where: { id } });
 
-  if (!order) {
-    return res.status(404).json({ error: 'Order not found' });
-  }
-  if (order.status === 'PAID' || order.status === 'CANCELLED') {
-    return res.status(400).json({ error: `Cannot punch an order that is already ${order.status}` });
-  }
+  const result = await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ status: string }>>`
+      SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
+    `;
+    const currentStatus = locked[0]?.status;
+    if (!currentStatus) {
+      return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+    }
+    if (currentStatus === 'PAID' || currentStatus === 'CANCELLED') {
+      return {
+        errorStatus: 400 as const,
+        errorMessage: `Cannot punch an order that is already ${currentStatus}`,
+      };
+    }
 
-  const updated = await prisma.order.update({
-    where: { id },
-    data: {
-      status: 'PUNCHED',
-      kotPrintedAt: new Date(),
-    },
-    include: {
-      items: {
-        include: {
-          productVariant: { include: { product: true } },
-          modifiers: { include: { modifier: true } },
+    const updated = await tx.order.update({
+      where: { id },
+      data: {
+        status: 'PUNCHED',
+        kotPrintedAt: new Date(),
+      },
+      include: {
+        items: {
+          include: {
+            productVariant: { include: { product: true } },
+            modifiers: { include: { modifier: true } },
+          },
         },
       },
-    },
+    });
+
+    return { errorStatus: null, updated };
   });
 
-  return res.json({ order: updated, message: 'KOT printed' });
+  if (result.errorStatus) {
+    return res.status(result.errorStatus).json({ error: result.errorMessage });
+  }
+
+  bumpActiveOrdersVersion();
+  return res.json({ order: result.updated, message: 'KOT printed' });
 }
 
 /**
@@ -635,6 +654,7 @@ async function settleOrderInTx(
     orderId: string;
     orderSubtotal: number;
     orderDiscountAmount: number;
+    deliveryFee?: number;
     orderCustomerId: string | null;
     itemsForDeduction: Parameters<typeof RecipeDeductionService.calculateDeductions>[0];
     cashierId: string;
@@ -651,6 +671,7 @@ async function settleOrderInTx(
     orderId,
     orderSubtotal,
     orderDiscountAmount,
+    deliveryFee = 0,
     orderCustomerId,
     itemsForDeduction,
     cashierId,
@@ -675,7 +696,7 @@ async function settleOrderInTx(
   }
 
   const netAmount = Math.max(0, orderSubtotal - orderDiscountAmount);
-  const settlement = await validateAndComputeSettlement(tx, netAmount, paymentData);
+  const settlement = await validateAndComputeSettlement(tx, netAmount, paymentData, deliveryFee);
   if (settlement.errorStatus) {
     return {
       errorStatus: settlement.errorStatus,
@@ -683,7 +704,7 @@ async function settleOrderInTx(
     };
   }
 
-  const { taxCalc, finalCash, finalCard, finalChangeDue } = settlement;
+  const { taxCalc, finalGrandTotal, finalCash, finalCard, finalChangeDue } = settlement;
 
   const [, paidOrder, loyaltySummary] = await Promise.all([
     batchUpdateIngredientStocks(tx, deductions, -1),
@@ -696,7 +717,7 @@ async function settleOrderInTx(
         paymentMethod,
         taxRate: taxCalc.taxRate,
         taxAmount: taxCalc.taxAmount,
-        grandTotal: taxCalc.grandTotal,
+        grandTotal: finalGrandTotal,
         amountPaidCash: finalCash,
         amountPaidCard: finalCard,
         amountPaidDigital,
@@ -725,6 +746,7 @@ export async function collectPayment(req: Request, res: Response) {
       status: true,
       subtotal: true,
       discountAmount: true,
+      deliveryFee: true,
       customerId: true,
       items: {
         select: {
@@ -811,6 +833,7 @@ export async function collectPayment(req: Request, res: Response) {
         orderId: id,
         orderSubtotal: Number(order.subtotal),
         orderDiscountAmount: Number(order.discountAmount),
+        deliveryFee: Number(order.deliveryFee ?? 0),
         orderCustomerId: order.customerId,
         itemsForDeduction,
         cashierId: req.user!.userId,
@@ -1028,7 +1051,7 @@ export async function addOrderItems(req: Request, res: Response) {
     }
     const newGrandTotal = Math.max(
       0,
-      Math.round((newSubtotal - newDiscountAmount) * 100) / 100
+      Math.round((newSubtotal - newDiscountAmount + Number(existing.deliveryFee ?? 0)) * 100) / 100
     );
 
     const updatedOrder = await tx.order.update({
@@ -1185,7 +1208,7 @@ export async function editOrderItems(req: Request, res: Response) {
 
     const newGrandTotal = Math.max(
       0,
-      Math.round((newSubtotal - newDiscountAmount) * 100) / 100
+      Math.round((newSubtotal - newDiscountAmount + Number(existing.deliveryFee ?? 0)) * 100) / 100
     );
 
     await tx.orderItem.deleteMany({ where: { orderId: id } });
@@ -1671,6 +1694,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       customerPhone: true,
       subtotal: true,
       discountAmount: true,
+      deliveryFee: true,
       taxRate: true,
       taxAmount: true,
       grandTotal: true,
@@ -1711,6 +1735,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
   if (!order) return null;
 
   const loyaltyCfg = order.customer ? await getOrCreateLoyaltyConfig() : null;
+  const deliveryFee = Number(order.deliveryFee ?? 0);
   const isUnpaid = order.status !== 'PAID';
   let dualTaxFields: {
     isUnpaid?: boolean;
@@ -1734,10 +1759,10 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       isUnpaid: true,
       cashTaxRate: cashCalc.taxRate,
       cashTaxAmount: cashCalc.taxAmount,
-      cashTotal: cashCalc.grandTotal,
+      cashTotal: Math.round((cashCalc.grandTotal + deliveryFee) * 100) / 100,
       cardTaxRate: cardCalc.taxRate,
       cardTaxAmount: cardCalc.taxAmount,
-      cardTotal: cardCalc.grandTotal,
+      cardTotal: Math.round((cardCalc.grandTotal + deliveryFee) * 100) / 100,
     };
   }
 
@@ -1764,6 +1789,7 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     isEdited: order.isEdited,
     subtotal: Number(order.subtotal),
     discountAmount: Number(order.discountAmount),
+    deliveryFee,
     taxRate: Number(order.taxRate || 0),
     taxAmount: Number(order.taxAmount || 0),
     grandTotal: Number(order.grandTotal),

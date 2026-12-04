@@ -619,7 +619,7 @@ export const PosOrdersModal: React.FC<PosOrdersModalProps> = ({
               <input
                 type="text"
                 autoFocus
-                maxLength={200}
+                maxLength={120}
                 value={rejectReason}
                 onChange={(e) => {
                   setRejectReason(e.target.value);

@@ -184,7 +184,7 @@ export const WebsiteSettingsPanel: React.FC = () => {
           </label>
           <input
             type="text"
-            maxLength={32}
+            maxLength={30}
             value={cafePhone}
             onChange={(e) => setCafePhone(e.target.value)}
             placeholder="+92 300 1234567"

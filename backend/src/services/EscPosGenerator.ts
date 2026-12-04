@@ -242,6 +242,71 @@ export class EscPosGenerator {
     return out;
   }
 
+  private static formatReceiptTotals(
+    order: PrintOrderData,
+    width: PaperWidth,
+    boldOn = '',
+    boldOff = ''
+  ): string {
+    const lineWidth = this.getLineWidth(width);
+    const deliveryFee = Number(order.deliveryFee ?? 0);
+    let out = '';
+
+    out += this.divider('-', width);
+    out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
+    if (order.discountAmount > 0) {
+      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
+    }
+
+    if (order.isUnpaid) {
+      if (deliveryFee > 0) {
+        out += this.padRow('Delivery Fee:', `Rs. ${this.formatPrice(deliveryFee)}`, lineWidth) + '\n';
+      }
+      const hasDualTax = (order.cashTaxRate || 0) > 0 || (order.cardTaxRate || 0) > 0;
+      if (hasDualTax) {
+        out += boldOn;
+        out += this.padRow(`Cash (${order.cashTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += this.padRow(`Card (${order.cardTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cardTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += boldOff;
+      } else {
+        out += boldOn;
+        out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
+        out += boldOff;
+      }
+      out += this.divider('-', width);
+      out += 'Status: UNPAID\n';
+    } else {
+      if ((order.taxAmount || 0) > 0) {
+        const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
+        out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
+      }
+      if (deliveryFee > 0) {
+        out += this.padRow('Delivery Fee:', `Rs. ${this.formatPrice(deliveryFee)}`, lineWidth) + '\n';
+      }
+      out += boldOn;
+      out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
+      out += boldOff;
+      out += this.divider('-', width);
+
+      out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
+      if (order.amountPaidCash && order.amountPaidCash > 0) {
+        out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidCard && order.amountPaidCard > 0) {
+        out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
+      }
+      if (order.amountPaidDigital && order.amountPaidDigital > 0) {
+        out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
+      }
+      if (order.cashTendered && order.cashTendered > 0) {
+        out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
+        out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
+      }
+    }
+
+    return out;
+  }
+
   /**
    * Generates binary ESC/POS Customer Tax Invoice / Bill.
    */
@@ -336,50 +401,7 @@ export class EscPosGenerator {
       }
     }
 
-    out += this.divider('-', width);
-    out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
-    if (order.discountAmount > 0) {
-      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
-    }
-    if (order.isUnpaid) {
-      const hasDualTax = (order.cashTaxRate || 0) > 0 || (order.cardTaxRate || 0) > 0;
-      if (hasDualTax) {
-        out += this.BOLD_ON;
-        out += this.padRow(`Cash (${order.cashTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-        out += this.padRow(`Card (${order.cardTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cardTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-        out += this.BOLD_OFF;
-      } else {
-        out += this.BOLD_ON;
-        out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-        out += this.BOLD_OFF;
-      }
-      out += this.divider('-', width);
-      out += 'Status: UNPAID\n';
-    } else {
-      if ((order.taxAmount || 0) > 0) {
-        const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
-        out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
-      }
-      out += this.BOLD_ON;
-      out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
-      out += this.BOLD_OFF;
-      out += this.divider('-', width);
-
-      out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
-      if (order.amountPaidCash && order.amountPaidCash > 0) {
-        out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
-      }
-      if (order.amountPaidCard && order.amountPaidCard > 0) {
-        out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
-      }
-      if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-        out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
-      }
-      if (order.cashTendered && order.cashTendered > 0) {
-        out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
-        out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
-      }
-    }
+    out += this.formatReceiptTotals(order, width, this.BOLD_ON, this.BOLD_OFF);
 
     out += this.divider('=', width);
     out += this.ALIGN_CENTER;
@@ -496,44 +518,7 @@ export class EscPosGenerator {
       }
     }
 
-    out += this.divider('-', width);
-    out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
-    if (order.discountAmount > 0) {
-      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
-    }
-    if (order.isUnpaid) {
-      const hasDualTax = (order.cashTaxRate || 0) > 0 || (order.cardTaxRate || 0) > 0;
-      if (hasDualTax) {
-        out += this.padRow(`Cash (${order.cashTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-        out += this.padRow(`Card (${order.cardTaxRate || 0}% Tax):`, `Rs. ${this.formatPrice(order.cardTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-      } else {
-        out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.cashTotal ?? order.grandTotal)}`, lineWidth) + '\n';
-      }
-      out += this.divider('-', width);
-      out += 'Status: UNPAID\n';
-    } else {
-      if ((order.taxAmount || 0) > 0) {
-        const rateLabel = order.taxRate ? ` (${order.taxRate}%)` : '';
-        out += this.padRow(`GST${rateLabel}:`, `Rs. ${this.formatPrice(order.taxAmount!)}`, lineWidth) + '\n';
-      }
-      out += this.padRow('TOTAL PAYABLE:', `Rs. ${this.formatPrice(order.grandTotal)}`, lineWidth) + '\n';
-      out += this.divider('-', width);
-
-      out += `Paid Via: ${order.paymentMethod || 'CASH'}\n`;
-      if (order.amountPaidCash && order.amountPaidCash > 0) {
-        out += this.padRow('Cash:', `Rs. ${this.formatPrice(order.amountPaidCash)}`, lineWidth) + '\n';
-      }
-      if (order.amountPaidCard && order.amountPaidCard > 0) {
-        out += this.padRow('Card:', `Rs. ${this.formatPrice(order.amountPaidCard)}`, lineWidth) + '\n';
-      }
-      if (order.amountPaidDigital && order.amountPaidDigital > 0) {
-        out += this.padRow('Digital:', `Rs. ${this.formatPrice(order.amountPaidDigital)}`, lineWidth) + '\n';
-      }
-      if (order.cashTendered && order.cashTendered > 0) {
-        out += this.padRow('Cash Tendered:', `Rs. ${this.formatPrice(order.cashTendered)}`, lineWidth) + '\n';
-        out += this.padRow('Change Returned:', `Rs. ${this.formatPrice(order.changeDue || 0)}`, lineWidth) + '\n';
-      }
-    }
+    out += this.formatReceiptTotals(order, width);
 
     out += this.divider('=', width);
     if (order.loyaltyTarget && order.loyaltyTarget > 0 && order.loyaltyPoints !== undefined) {

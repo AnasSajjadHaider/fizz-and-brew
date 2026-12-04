@@ -352,7 +352,7 @@ export async function closeShift(req: Request, res: Response) {
       return { error: 'No active shift found to close', status: 400 as const };
     }
 
-    const force = req.body?.force === true;
+    const force = parsed.data.force === true;
     if (!force) {
       const pendingOnlineOrdersCount = await tx.order.count({
         where: {

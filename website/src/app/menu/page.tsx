@@ -8,7 +8,7 @@ export default async function MenuPage() {
   let fetchFailed = false;
 
   try {
-    const res = await fetchWebsiteMenu();
+    const res = await fetchWebsiteMenu({ next: { revalidate: 60 } });
     categories = res.categories;
   } catch {
     fetchFailed = true;

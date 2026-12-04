@@ -100,20 +100,22 @@ export async function getMenu(req: Request, res: Response) {
         orderBy: { sortOrder: 'asc' },
       });
 
-      const websiteCategories = categories.map((cat) => ({
-        ...cat,
-        products: cat.products.map((prod) => ({
-          ...prod,
-          variants: prod.variants.map((v) => ({
-            id: v.id,
-            productId: v.productId,
-            name: v.name,
-            price: Number(v.websitePrice ?? v.price),
-            isDefault: v.isDefault,
-            isAvailable: v.isAvailable,
+      const websiteCategories = categories
+        .map((cat) => ({
+          ...cat,
+          products: cat.products.map((prod) => ({
+            ...prod,
+            variants: prod.variants.map((v) => ({
+              id: v.id,
+              productId: v.productId,
+              name: v.name,
+              price: Number(v.websitePrice ?? v.price),
+              isDefault: v.isDefault,
+              isAvailable: v.isAvailable,
+            })),
           })),
-        })),
-      }));
+        }))
+        .filter((cat) => cat.products.length > 0);
 
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
       return res.json({ categories: websiteCategories });

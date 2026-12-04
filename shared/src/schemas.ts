@@ -39,6 +39,7 @@ export type CashMovementInput = z.infer<typeof CashMovementSchema>;
 export const CloseShiftSchema = z.object({
   countedCash: z.number().finite('Counted cash must be a valid number').nonnegative('Counted cash must be non-negative'),
   notes: z.string().trim().max(250, 'Notes too long').optional(),
+  force: z.boolean().optional(),
 });
 export type CloseShiftInput = z.infer<typeof CloseShiftSchema>;
 

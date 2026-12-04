@@ -169,10 +169,8 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-export async function fetchWebsiteMenu(): Promise<WebsiteMenuResponse> {
-  const data = await requestJson<WebsiteMenuResponse>('/menu?channel=website', {
-    cache: 'no-store',
-  });
+export async function fetchWebsiteMenu(init?: RequestInit): Promise<WebsiteMenuResponse> {
+  const data = await requestJson<WebsiteMenuResponse>('/menu?channel=website', init);
 
   return {
     categories: (data.categories ?? []).map((cat) => ({
@@ -198,10 +196,8 @@ export async function fetchWebsiteMenu(): Promise<WebsiteMenuResponse> {
   };
 }
 
-export async function fetchPublicConfig(): Promise<PublicConfigDTO> {
-  return requestJson<PublicConfigDTO>('/public/config', {
-    cache: 'no-store',
-  });
+export async function fetchPublicConfig(init?: RequestInit): Promise<PublicConfigDTO> {
+  return requestJson<PublicConfigDTO>('/public/config', init);
 }
 
 export async function submitPublicOrder(

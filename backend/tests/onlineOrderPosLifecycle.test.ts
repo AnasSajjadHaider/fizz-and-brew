@@ -12,8 +12,15 @@ describe('POS Backend Support for Online Order Lifecycle', () => {
   let categoryId: string;
   let variantId: string;
   let createdProductId: string | null = null;
+  let settlementProductId: string | null = null;
   let createdShiftId: string | null = null;
   let existingShiftSnapshot: { id: string; status: 'OPEN' | 'CLOSED'; tokenCounter: number } | null = null;
+  let originalWebsiteConfig: {
+    isPaused: boolean;
+    flatDeliveryFee: any;
+    couponsEnabled: boolean;
+    cafePhone: string | null;
+  } | null = null;
   let prevInvoiceCounter: number | null = null;
   const createdOrderIds: string[] = [];
   const testPhone = `0399${Date.now().toString().slice(-7)}`;
@@ -52,6 +59,16 @@ describe('POS Backend Support for Online Order Lifecycle', () => {
     const invCounter = await prisma.systemCounter.findUnique({ where: { id: 'ORDER_INVOICE' } });
     if (invCounter) prevInvoiceCounter = invCounter.value;
 
+    const existingCfg = await prisma.websiteConfig.findUnique({ where: { id: 'default' } });
+    if (existingCfg) {
+      originalWebsiteConfig = {
+        isPaused: existingCfg.isPaused,
+        flatDeliveryFee: existingCfg.flatDeliveryFee,
+        couponsEnabled: existingCfg.couponsEnabled,
+        cafePhone: existingCfg.cafePhone,
+      };
+    }
+
     // Ensure website is not paused
     await prisma.websiteConfig.upsert({
       where: { id: 'default' },
@@ -76,6 +93,10 @@ describe('POS Backend Support for Online Order Lifecycle', () => {
     if (createdOrderIds.length > 0) {
       await prisma.order.deleteMany({ where: { id: { in: createdOrderIds } } });
     }
+    if (settlementProductId) {
+      await prisma.productVariant.deleteMany({ where: { productId: settlementProductId } });
+      await prisma.product.deleteMany({ where: { id: settlementProductId } });
+    }
     if (createdProductId) {
       await prisma.productVariant.deleteMany({ where: { productId: createdProductId } });
       await prisma.product.deleteMany({ where: { id: createdProductId } });
@@ -92,6 +113,13 @@ describe('POS Backend Support for Online Order Lifecycle', () => {
           tokenCounter: existingShiftSnapshot.tokenCounter,
           endTime: null,
         },
+      });
+    }
+    if (originalWebsiteConfig) {
+      await prisma.websiteConfig.upsert({
+        where: { id: 'default' },
+        update: originalWebsiteConfig,
+        create: { id: 'default', ...originalWebsiteConfig },
       });
     }
     if (prevInvoiceCounter !== null) {
@@ -298,6 +326,167 @@ describe('POS Backend Support for Online Order Lifecycle', () => {
       .set('Authorization', `Bearer ${cashierToken}`)
       .send({ reason: 'Should fail without password' });
     expect(noPwdCancelRes.status).toBe(400);
+  });
+
+  it('createPublicOrder and punchOrder bump activeOrdersVersion so sinceVersion polling detects changes', async () => {
+    const initialRes = await request(app)
+      .get('/api/orders/active')
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(initialRes.status).toBe(200);
+    expect(initialRes.body.unchanged).toBe(false);
+    const v1 = initialRes.body.version as number;
+
+    const unchangedRes = await request(app)
+      .get(`/api/orders/active?sinceVersion=${v1}`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(unchangedRes.status).toBe(200);
+    expect(unchangedRes.body.unchanged).toBe(true);
+    expect(unchangedRes.body.version).toBe(v1);
+
+    const createRes = await request(app)
+      .post('/api/public/orders')
+      .send({
+        fulfillmentType: 'PICKUP',
+        customerName: 'Version Bump Test',
+        customerPhone: testPhone,
+        idempotencyKey: randomUUID(),
+        items: [{ productVariantId: variantId, quantity: 1, modifierIds: [] }],
+      });
+    expect(createRes.status).toBe(201);
+    const createdOrder = await prisma.order.findUnique({
+      where: { invoiceNumber: createRes.body.orderNumber },
+      select: { id: true },
+    });
+    expect(createdOrder).not.toBeNull();
+    createdOrderIds.push(createdOrder!.id);
+
+    const afterCreateRes = await request(app)
+      .get(`/api/orders/active?sinceVersion=${v1}`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(afterCreateRes.status).toBe(200);
+    expect(afterCreateRes.body.unchanged).toBe(false);
+    expect(afterCreateRes.body.version).toBeGreaterThan(v1);
+    const v2 = afterCreateRes.body.version as number;
+
+    const punchRes = await request(app)
+      .post(`/api/orders/${createdOrder!.id}/punch`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(punchRes.status).toBe(200);
+
+    const afterPunchRes = await request(app)
+      .get(`/api/orders/active?sinceVersion=${v2}`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(afterPunchRes.status).toBe(200);
+    expect(afterPunchRes.body.unchanged).toBe(false);
+    expect(afterPunchRes.body.version).toBeGreaterThan(v2);
+  });
+
+  it('collectPayment preserves deliveryFee on ONLINE DELIVERY order settlement and receipt print payload', async () => {
+    const product = await prisma.product.create({
+      data: {
+        categoryId,
+        name: `Delivery Settlement Brew ${Date.now()}`,
+        isAvailable: true,
+        showOnWebsite: true,
+        isActive: true,
+        variants: {
+          create: {
+            name: 'Regular',
+            price: 500,
+            costPrice: 100,
+            isDefault: true,
+            isAvailable: true,
+            isActive: true,
+          },
+        },
+      },
+      include: { variants: true },
+    });
+    settlementProductId = product.id;
+    const noRecipeVariantId = product.variants[0].id;
+
+    await prisma.websiteConfig.upsert({
+      where: { id: 'default' },
+      update: { isPaused: false, flatDeliveryFee: 150 },
+      create: { id: 'default', isPaused: false, flatDeliveryFee: 150, couponsEnabled: true },
+    });
+
+    const createRes = await request(app)
+      .post('/api/public/orders')
+      .send({
+        fulfillmentType: 'DELIVERY',
+        customerName: 'Delivery Fee Buyer',
+        customerPhone: testPhone,
+        deliveryAddress: 'Plot 55, Clifton Block 4, Karachi',
+        idempotencyKey: randomUUID(),
+        items: [{ productVariantId: noRecipeVariantId, quantity: 1, modifierIds: [] }],
+      });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.deliveryFee).toBe(150);
+
+    const dbOrder = await prisma.order.findUnique({
+      where: { invoiceNumber: createRes.body.orderNumber },
+      select: { id: true },
+    });
+    expect(dbOrder).not.toBeNull();
+    createdOrderIds.push(dbOrder!.id);
+
+    const punchRes = await request(app)
+      .post(`/api/orders/${dbOrder!.id}/punch`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(punchRes.status).toBe(200);
+
+    const taxCfg = await prisma.taxConfig.findUnique({ where: { id: 'DEFAULT' } });
+    const taxEnabled = taxCfg?.isEnabled ?? true;
+    const cashRate = Number(taxCfg?.cashRate ?? 15);
+    const expectedTax = taxEnabled ? Math.round(((500 * cashRate) / 100) * 100) / 100 : 0;
+    const expectedGrandTotal = Math.round((500 + expectedTax + 150) * 100) / 100;
+
+    // Unpaid receipt print payload includes deliveryFee in cashTotal and text
+    const unpaidPrintRes = await request(app)
+      .get(`/api/orders/${dbOrder!.id}/escpos/receipt?width=80`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(unpaidPrintRes.status).toBe(200);
+    expect(unpaidPrintRes.body.printData.deliveryFee).toBe(150);
+    expect(unpaidPrintRes.body.printData.cashTotal).toBe(expectedGrandTotal);
+    expect(unpaidPrintRes.body.text).toContain('Delivery Fee:');
+    expect(unpaidPrintRes.body.text).toContain('Rs. 150.00');
+
+    // Underpaying without deliveryFee must fail with 400
+    const underpayRes = await request(app)
+      .post(`/api/orders/${dbOrder!.id}/pay`)
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({
+        paymentMethod: 'CASH',
+        amountPaidCash: 500 + expectedTax,
+        cashTendered: 500 + expectedTax,
+      });
+    expect(underpayRes.status).toBe(400);
+
+    // Paying full grandTotal (subtotal + tax + deliveryFee) succeeds and preserves deliveryFee
+    const payRes = await request(app)
+      .post(`/api/orders/${dbOrder!.id}/pay`)
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .send({
+        paymentMethod: 'CASH',
+        amountPaidCash: expectedGrandTotal,
+        cashTendered: expectedGrandTotal,
+      });
+    expect(payRes.status).toBe(200);
+    expect(Number(payRes.body.order.deliveryFee)).toBe(150);
+    expect(Number(payRes.body.order.taxAmount)).toBe(expectedTax);
+    expect(Number(payRes.body.order.grandTotal)).toBe(expectedGrandTotal);
+    expect(Number(payRes.body.order.amountPaidCash)).toBe(expectedGrandTotal);
+
+    // Paid receipt print payload includes deliveryFee line & full grandTotal
+    const paidPrintRes = await request(app)
+      .get(`/api/orders/${dbOrder!.id}/escpos/receipt?width=80`)
+      .set('Authorization', `Bearer ${cashierToken}`);
+    expect(paidPrintRes.status).toBe(200);
+    expect(paidPrintRes.body.printData.deliveryFee).toBe(150);
+    expect(paidPrintRes.body.printData.grandTotal).toBe(expectedGrandTotal);
+    expect(paidPrintRes.body.text).toContain('Delivery Fee:');
+    expect(paidPrintRes.body.text).toContain('Rs. 150.00');
   });
 
   it('closeShift returns 409 with pendingOnlineOrdersCount when ONLINE DRAFT orders exist, and succeeds with force: true', async () => {

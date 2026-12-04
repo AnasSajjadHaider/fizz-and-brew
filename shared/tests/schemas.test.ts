@@ -100,6 +100,7 @@ describe('Zod Validation Schemas', () => {
   it('validates shift closure with counted cash and optional notes', () => {
     const valid = { countedCash: 16500, notes: 'Drawer balanced' };
     expect(CloseShiftSchema.safeParse(valid).success).toBe(true);
+    expect(CloseShiftSchema.safeParse({ countedCash: 16500, force: true }).success).toBe(true);
   });
 
   it('validates admin password override payload', () => {

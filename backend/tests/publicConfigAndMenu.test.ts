@@ -12,6 +12,7 @@ describe('Public Config & Slim Website Menu Endpoints', () => {
   let adminUserId: string;
 
   let createdCategoryId: string | null = null;
+  let hiddenOnlyCategoryId: string | null = null;
   let visibleProductId: string | null = null;
   let hiddenProductId: string | null = null;
 
@@ -133,6 +134,34 @@ describe('Public Config & Slim Website Menu Endpoints', () => {
       },
     });
     hiddenProductId = hiddenProduct.id;
+
+    const hiddenOnlyCategory = await prisma.category.create({
+      data: {
+        name: `WebHiddenOnlyCat_${Date.now()}`,
+        sortOrder: 1000,
+        isActive: true,
+        products: {
+          create: {
+            name: 'Internal POS Only Item',
+            isKitchenItem: true,
+            isAvailable: true,
+            showOnWebsite: false,
+            isActive: true,
+            variants: {
+              create: {
+                name: 'Regular',
+                price: 250,
+                costPrice: 50,
+                isDefault: true,
+                isAvailable: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    hiddenOnlyCategoryId = hiddenOnlyCategory.id;
   });
 
   afterAll(async () => {
@@ -142,6 +171,13 @@ describe('Public Config & Slim Website Menu Endpoints', () => {
       });
       await prisma.product.deleteMany({ where: { categoryId: createdCategoryId } });
       await prisma.category.deleteMany({ where: { id: createdCategoryId } });
+    }
+    if (hiddenOnlyCategoryId) {
+      await prisma.productVariant.deleteMany({
+        where: { product: { categoryId: hiddenOnlyCategoryId } },
+      });
+      await prisma.product.deleteMany({ where: { categoryId: hiddenOnlyCategoryId } });
+      await prisma.category.deleteMany({ where: { id: hiddenOnlyCategoryId } });
     }
 
     if (createdShiftId) {
@@ -188,6 +224,19 @@ describe('Public Config & Slim Website Menu Endpoints', () => {
       expect(regularVar.recipes).toBeUndefined();
       expect(largeVar.costPrice).toBeUndefined();
       expect(largeVar.recipes).toBeUndefined();
+    });
+
+    it('excludes categories with zero showOnWebsite products on channel=website while keeping them on POS menu', async () => {
+      const webRes = await request(app).get('/api/menu?channel=website');
+      expect(webRes.status).toBe(200);
+      const webCat = (webRes.body.categories as any[]).find((c) => c.id === hiddenOnlyCategoryId);
+      expect(webCat).toBeUndefined();
+
+      const posRes = await request(app).get('/api/menu');
+      expect(posRes.status).toBe(200);
+      const posCat = (posRes.body.categories as any[]).find((c) => c.id === hiddenOnlyCategoryId);
+      expect(posCat).toBeDefined();
+      expect(posCat.products.length).toBe(1);
     });
 
     it('preserves full POS menu behavior when channel=website is omitted', async () => {

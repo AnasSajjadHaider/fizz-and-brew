@@ -11,7 +11,7 @@ import {
 import { DiscountService } from '../services/DiscountService.js';
 import { normalizePhone } from './loyaltyController.js';
 import { getOrCreateTaxConfig } from './taxController.js';
-import { isOrderReady } from './orderController.js';
+import { isOrderReady, bumpActiveOrdersVersion } from './orderController.js';
 
 const PUBLIC_ORDER_ITEMS_SELECT = {
   items: {
@@ -51,11 +51,29 @@ const PUBLIC_ORDER_ITEMS_SELECT = {
   },
 } as const;
 
-type PublicOrderWithItems = Prisma.OrderGetPayload<{
-  include: typeof PUBLIC_ORDER_ITEMS_SELECT;
+const PUBLIC_ORDER_SELECT = {
+  id: true,
+  invoiceNumber: true,
+  orderType: true,
+  status: true,
+  fulfillmentType: true,
+  dispatchedAt: true,
+  paidAt: true,
+  cancelReason: true,
+  subtotal: true,
+  discountAmount: true,
+  taxAmount: true,
+  deliveryFee: true,
+  grandTotal: true,
+  createdAt: true,
+  ...PUBLIC_ORDER_ITEMS_SELECT,
+} as const;
+
+type PublicOrderSelected = Prisma.OrderGetPayload<{
+  select: typeof PUBLIC_ORDER_SELECT;
 }>;
 
-function serializePublicOrderItems(items: PublicOrderWithItems['items']) {
+function serializePublicOrderItems(items: PublicOrderSelected['items']) {
   return items.map((item) => ({
     id: item.id,
     productVariantId: item.productVariantId,
@@ -74,7 +92,7 @@ function serializePublicOrderItems(items: PublicOrderWithItems['items']) {
   }));
 }
 
-function serializePublicOrderCreated(order: PublicOrderWithItems) {
+function serializePublicOrderCreated(order: PublicOrderSelected) {
   return {
     orderNumber: order.invoiceNumber,
     status: order.status,
@@ -88,7 +106,7 @@ function serializePublicOrderCreated(order: PublicOrderWithItems) {
   };
 }
 
-function serializePublicOrderTracking(order: PublicOrderWithItems) {
+function serializePublicOrderTracking(order: PublicOrderSelected) {
   return {
     orderNumber: order.invoiceNumber,
     status: order.status,
@@ -149,6 +167,16 @@ async function getNextInvoiceNumber(tx: Prisma.TransactionClient): Promise<strin
   return `FB-${upserted[0].value}`;
 }
 
+function isUniqueViolationOn(
+  err: Prisma.PrismaClientKnownRequestError,
+  field: string
+): boolean {
+  const target = err.meta?.target;
+  if (Array.isArray(target)) return target.includes(field);
+  if (typeof target === 'string') return target.includes(field);
+  return false;
+}
+
 export async function createPublicOrder(req: Request, res: Response) {
   const parsed = CreatePublicOrderSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -174,26 +202,17 @@ export async function createPublicOrder(req: Request, res: Response) {
   // Idempotency replay check
   const existingOrder = await prisma.order.findUnique({
     where: { idempotencyKey },
-    include: PUBLIC_ORDER_ITEMS_SELECT,
+    select: PUBLIC_ORDER_SELECT,
   });
   if (existingOrder) {
     return res.status(200).json(serializePublicOrderCreated(existingOrder));
   }
 
-  // Check shift & website status + batch-fetch variants and modifiers
+  // Batch-fetch variants and modifiers
   const uniqueVariantIds = [...new Set(items.map((i) => i.productVariantId))];
   const uniqueModifierIds = [...new Set(items.flatMap((i) => i.modifierIds))];
 
-  const [openShift, websiteConfig, variants, modifiers] = await Promise.all([
-    prisma.shift.findFirst({
-      where: { status: 'OPEN' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    }),
-    prisma.websiteConfig.findUnique({
-      where: { id: 'default' },
-      select: { isPaused: true, flatDeliveryFee: true, couponsEnabled: true },
-    }),
+  const [variants, modifiers] = await Promise.all([
     prisma.productVariant.findMany({
       where: { id: { in: uniqueVariantIds } },
       select: {
@@ -222,25 +241,6 @@ export async function createPublicOrder(req: Request, res: Response) {
         })
       : Promise.resolve([]),
   ]);
-
-  if (!openShift) {
-    return res.status(409).json({
-      error: 'CAFE_CLOSED',
-      message: 'Cafe is currently closed for online orders.',
-    });
-  }
-
-  if (websiteConfig?.isPaused) {
-    return res.status(409).json({
-      error: 'ONLINE_ORDERS_PAUSED',
-      message: 'Online ordering is temporarily paused.',
-    });
-  }
-
-  const couponsEnabled = websiteConfig?.couponsEnabled ?? true;
-  if (promoCode && !couponsEnabled) {
-    return res.status(400).json({ error: 'Online promo codes are currently disabled' });
-  }
 
   const variantMap = new Map(variants.map((v) => [v.id, v]));
   const modifierMap = new Map(modifiers.map((m) => [m.id, m]));
@@ -302,14 +302,46 @@ export async function createPublicOrder(req: Request, res: Response) {
     });
   }
 
-  const deliveryFee =
-    fulfillmentType === OnlineFulfillmentType.DELIVERY
-      ? Number(websiteConfig?.flatDeliveryFee ?? 0)
-      : 0;
-
   const runOrderTx = () =>
     prisma.$transaction(
       async (tx) => {
+        const [openShiftCheck, websiteConfig] = await Promise.all([
+          tx.shift.findFirst({
+            where: { status: 'OPEN' },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true },
+          }),
+          tx.websiteConfig.findUnique({
+            where: { id: 'default' },
+            select: { isPaused: true, flatDeliveryFee: true, couponsEnabled: true },
+          }),
+        ]);
+
+        if (!openShiftCheck) {
+          return { noShift: true as const };
+        }
+
+        if (websiteConfig?.isPaused) {
+          return {
+            errorStatus: 409 as const,
+            errorCode: 'ONLINE_ORDERS_PAUSED' as const,
+            errorMessage: 'Online ordering is temporarily paused.',
+          };
+        }
+
+        const couponsEnabled = websiteConfig?.couponsEnabled ?? true;
+        if (promoCode && !couponsEnabled) {
+          return {
+            errorStatus: 400 as const,
+            errorMessage: 'Online promo codes are currently disabled',
+          };
+        }
+
+        const deliveryFee =
+          fulfillmentType === OnlineFulfillmentType.DELIVERY
+            ? Number(websiteConfig?.flatDeliveryFee ?? 0)
+            : 0;
+
         let discountAmount = 0;
         let appliedPromotionId: string | undefined = undefined;
 
@@ -421,7 +453,7 @@ export async function createPublicOrder(req: Request, res: Response) {
             idempotencyKey,
             items: { create: orderItemsData },
           },
-          include: PUBLIC_ORDER_ITEMS_SELECT,
+          select: PUBLIC_ORDER_SELECT,
         });
 
         return { order };
@@ -434,19 +466,29 @@ export async function createPublicOrder(req: Request, res: Response) {
     result = await runOrderTx();
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      const target = err.meta?.target;
-      if (Array.isArray(target) && target.includes('idempotencyKey')) {
-        const replayed = await prisma.order.findUnique({
-          where: { idempotencyKey },
-          include: PUBLIC_ORDER_ITEMS_SELECT,
-        });
-        if (replayed) {
-          return res.status(200).json(serializePublicOrderCreated(replayed));
-        }
+      const replayed = await prisma.order.findUnique({
+        where: { idempotencyKey },
+        select: PUBLIC_ORDER_SELECT,
+      });
+      if (replayed) {
+        return res.status(200).json(serializePublicOrderCreated(replayed));
       }
-      if (Array.isArray(target) && target.includes('invoiceNumber')) {
+      if (isUniqueViolationOn(err, 'invoiceNumber')) {
         await syncOrderInvoiceCounter();
-        result = await runOrderTx();
+        try {
+          result = await runOrderTx();
+        } catch (retryErr) {
+          if (retryErr instanceof Prisma.PrismaClientKnownRequestError && retryErr.code === 'P2002') {
+            const replayedOnRetry = await prisma.order.findUnique({
+              where: { idempotencyKey },
+              select: PUBLIC_ORDER_SELECT,
+            });
+            if (replayedOnRetry) {
+              return res.status(200).json(serializePublicOrderCreated(replayedOnRetry));
+            }
+          }
+          throw retryErr;
+        }
       } else {
         throw err;
       }
@@ -463,9 +505,13 @@ export async function createPublicOrder(req: Request, res: Response) {
   }
 
   if ('errorStatus' in result && result.errorStatus) {
-    return res.status(result.errorStatus).json({ error: result.errorMessage });
+    return res.status(result.errorStatus).json({
+      error: 'errorCode' in result && result.errorCode ? result.errorCode : result.errorMessage,
+      ...('errorCode' in result && result.errorCode ? { message: result.errorMessage } : {}),
+    });
   }
 
+  bumpActiveOrdersVersion();
   return res.status(201).json(serializePublicOrderCreated(result.order));
 }
 
@@ -477,8 +523,8 @@ export async function getPublicOrderStatus(req: Request, res: Response) {
   }
 
   const order = await prisma.order.findUnique({
-    where: { invoiceNumber: trimmed },
-    include: PUBLIC_ORDER_ITEMS_SELECT,
+    where: { invoiceNumber: trimmed.toUpperCase() },
+    select: PUBLIC_ORDER_SELECT,
   });
 
   if (!order || order.orderType !== OrderType.ONLINE) {

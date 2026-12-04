@@ -163,4 +163,59 @@ describe('EscPosGenerator (TDD)', () => {
       expect(line.length).toBeLessThanOrEqual(32);
     }
   });
+
+  it('prints Delivery Fee line before TOTAL on 80mm and 58mm receipts within column limits', () => {
+    const paidDeliveryOrder: PrintOrderData = {
+      ...sampleOrder,
+      orderType: 'ONLINE',
+      tableNumber: null,
+      deliveryFee: 150,
+      taxRate: 15,
+      taxAmount: 229.5,
+      grandTotal: 1909.5,
+      cashTendered: 2000,
+      changeDue: 90.5,
+    };
+
+    const text80 = EscPosGenerator.generateTextReceipt(paidDeliveryOrder, 80);
+    expect(text80).toContain('Delivery Fee:');
+    expect(text80).toContain('Rs. 150.00');
+    expect(text80.indexOf('Delivery Fee:')).toBeLessThan(text80.indexOf('TOTAL PAYABLE:'));
+    for (const line of text80.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(42);
+    }
+
+    const text58 = EscPosGenerator.generateTextReceipt(paidDeliveryOrder, 58);
+    expect(text58).toContain('Delivery Fee:');
+    expect(text58).toContain('Rs. 150.00');
+    expect(text58.indexOf('Delivery Fee:')).toBeLessThan(text58.indexOf('TOTAL PAYABLE:'));
+    for (const line of text58.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(32);
+    }
+
+    const unpaidDeliveryOrder: PrintOrderData = {
+      ...paidDeliveryOrder,
+      paymentMethod: null,
+      cashTendered: null,
+      changeDue: null,
+      isUnpaid: true,
+      cashTaxRate: 15,
+      cashTaxAmount: 229.5,
+      cashTotal: 1909.5,
+      cardTaxRate: 8,
+      cardTaxAmount: 122.4,
+      cardTotal: 1802.4,
+    };
+
+    const unpaid58 = EscPosGenerator.generateTextReceipt(unpaidDeliveryOrder, 58);
+    expect(unpaid58).toContain('Delivery Fee:');
+    expect(unpaid58.indexOf('Delivery Fee:')).toBeLessThan(unpaid58.indexOf('Cash (15% Tax):'));
+    for (const line of unpaid58.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(32);
+    }
+
+    const escpos80 = EscPosGenerator.generateCustomerReceipt(paidDeliveryOrder, 80).toString('latin1');
+    expect(escpos80).toContain('Delivery Fee:');
+    expect(escpos80).toContain('Rs. 150.00');
+  });
 });

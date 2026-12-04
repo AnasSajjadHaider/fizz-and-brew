@@ -574,11 +574,24 @@ describe('Public Online Order & Sanitized Tracking Endpoints', () => {
     expect(res.body).not.toHaveProperty('deliveryNotes');
     expect(res.body).not.toHaveProperty('shiftId');
     expect(res.body).not.toHaveProperty('createdByUserId');
+    expect(res.body).not.toHaveProperty('idempotencyKey');
+    expect(res.body).not.toHaveProperty('customerId');
     for (const item of res.body.items) {
       expect(item).not.toHaveProperty('costPrice');
     }
 
     const notFoundRes = await request(app).get('/api/public/orders/FB-99999999');
     expect(notFoundRes.status).toBe(404);
+  });
+
+  it('GET /api/public/orders/:orderNumber supports case-insensitive lookup (fb-1001)', async () => {
+    const orderNumber = createdOrderNumbers[0];
+    expect(orderNumber).toBeTruthy();
+
+    const lowerRes = await request(app).get(`/api/public/orders/${orderNumber.toLowerCase()}`);
+    expect(lowerRes.status).toBe(200);
+    expect(lowerRes.body.orderNumber).toBe(orderNumber);
+    expect(lowerRes.body).not.toHaveProperty('customerPhone');
+    expect(lowerRes.body).not.toHaveProperty('customerName');
   });
 });

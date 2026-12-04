@@ -116,11 +116,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         setError('All size/variant rows must have a name (e.g. Regular, Large)');
         return;
       }
-      if (typeof v.price !== 'number' || v.price <= 0) {
+      if (typeof v.price !== 'number' || !Number.isFinite(v.price) || v.price <= 0) {
         setError(`Please enter a valid price greater than zero for "${v.name}"`);
         return;
       }
-      if (v.websitePrice !== '' && (typeof v.websitePrice !== 'number' || v.websitePrice <= 0)) {
+      if (v.websitePrice !== '' && (typeof v.websitePrice !== 'number' || !Number.isFinite(v.websitePrice) || v.websitePrice <= 0)) {
         setError(`Website price must be greater than zero for "${v.name}"`);
         return;
       }
@@ -140,8 +140,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         variants: variants.map((v, idx) => ({
           name: v.name.trim(),
           price: Number(v.price),
-          websitePrice: typeof v.websitePrice === 'number' ? v.websitePrice : null,
-          costPrice: typeof v.costPrice === 'number' ? v.costPrice : 0,
+          websitePrice: typeof v.websitePrice === 'number' && Number.isFinite(v.websitePrice) ? v.websitePrice : null,
+          costPrice: typeof v.costPrice === 'number' && Number.isFinite(v.costPrice) ? v.costPrice : 0,
           isDefault: v.isDefault ?? idx === 0,
         })),
       });

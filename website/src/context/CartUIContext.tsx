@@ -9,7 +9,7 @@ interface CartUIContextValue {
   closeCart: () => void;
   toggleCart: () => void;
   publicConfig: PublicConfigDTO | null;
-  refreshPublicConfig: () => Promise<void>;
+  refreshPublicConfig: (init?: RequestInit) => Promise<void>;
 }
 
 const CartUIContext = createContext<CartUIContextValue | undefined>(undefined);
@@ -22,9 +22,9 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
   const closeCart = useCallback(() => setIsCartOpen(false), []);
   const toggleCart = useCallback(() => setIsCartOpen((prev) => !prev), []);
 
-  const refreshPublicConfig = useCallback(async () => {
+  const refreshPublicConfig = useCallback(async (init?: RequestInit) => {
     try {
-      const cfg = await fetchPublicConfig();
+      const cfg = await fetchPublicConfig(init);
       setPublicConfig(cfg);
     } catch {
       // Keep previous config or null if backend is unreachable

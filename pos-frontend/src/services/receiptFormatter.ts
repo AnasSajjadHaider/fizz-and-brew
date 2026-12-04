@@ -20,6 +20,7 @@ export interface ReceiptFormatInput {
   }[];
   subtotal: number;
   discountAmount: number;
+  deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;
   grandTotal: number;
@@ -222,8 +223,12 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   if (data.discountAmount > 0) {
     out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
+  const deliveryFee = Number(data.deliveryFee ?? 0);
   const d = data as any;
   if (d.isUnpaid) {
+    if (deliveryFee > 0) {
+      out += padRow('Delivery Fee:', `Rs. ${formatPrice(deliveryFee)}`, lineWidth) + '\n';
+    }
     const hasDualTax = (d.cashTaxRate || 0) > 0 || (d.cardTaxRate || 0) > 0;
     if (hasDualTax) {
       out += padRow(`Cash (${d.cashTaxRate || 0}% Tax):`, `Rs. ${formatPrice(d.cashTotal ?? data.grandTotal)}`, lineWidth) + '\n';
@@ -237,6 +242,9 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
     if ((data.taxAmount || 0) > 0) {
       const rateLabel = data.taxRate ? ` (${data.taxRate}%)` : '';
       out += padRow(`GST${rateLabel}:`, `Rs. ${formatPrice(data.taxAmount!)}`, lineWidth) + '\n';
+    }
+    if (deliveryFee > 0) {
+      out += padRow('Delivery Fee:', `Rs. ${formatPrice(deliveryFee)}`, lineWidth) + '\n';
     }
     out += padRow('TOTAL PAYABLE:', `Rs. ${formatPrice(data.grandTotal)}`, lineWidth) + '\n';
     out += divider('-');

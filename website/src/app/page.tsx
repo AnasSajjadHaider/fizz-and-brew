@@ -7,7 +7,7 @@ export default async function HomePage() {
   let featuredProducts: WebsiteProductDTO[] = [];
 
   try {
-    const menu = await fetchWebsiteMenu();
+    const menu = await fetchWebsiteMenu({ next: { revalidate: 60 } });
     featuredProducts = menu.categories
       .flatMap((cat) => cat.products)
       .filter((prod) => prod.isAvailable)

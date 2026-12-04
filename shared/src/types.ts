@@ -119,6 +119,7 @@ export interface OrderDTO {
   status: OrderStatus;
   subtotal: number;
   discountAmount: number;
+  deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;
   grandTotal: number;
@@ -156,6 +157,7 @@ export interface PrintOrderData {
   items: PrintOrderItem[];
   subtotal: number;
   discountAmount: number;
+  deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;
   grandTotal: number;

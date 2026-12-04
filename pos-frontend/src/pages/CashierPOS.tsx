@@ -196,7 +196,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   }, []);
 
   const applyActiveOrdersPayload = useCallback((orders: any[]) => {
-    setPunchedOrders(orders.filter((o: any) => o.status === 'PUNCHED'));
+    setPunchedOrders(orders.filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE'));
     const nextOnline = orders.filter((o: any) => o.orderType === 'ONLINE');
     setOnlineOrders(nextOnline);
 
@@ -899,6 +899,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       0,
       Math.round((Number(order.subtotal || 0) - Number(order.discountAmount || 0)) * 100) / 100
     );
+    const deliveryFee = Number(order.deliveryFee || 0);
     const isUnpaid = order.status !== 'PAID';
     const taxEnabled = Boolean(taxConfig?.isEnabled);
     const cashTaxRate = taxEnabled ? Number(taxConfig?.cashRate || 0) : 0;
@@ -915,6 +916,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       items: mappedItems,
       subtotal: Number(order.subtotal || 0),
       discountAmount: Number(order.discountAmount || 0),
+      deliveryFee,
       taxRate: Number(order.taxRate || 0),
       taxAmount: Number(order.taxAmount || 0),
       grandTotal: Number(order.grandTotal || 0),
@@ -928,10 +930,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             isUnpaid: true,
             cashTaxRate,
             cashTaxAmount,
-            cashTotal: Math.round((netTotal + cashTaxAmount) * 100) / 100,
+            cashTotal: Math.round((netTotal + cashTaxAmount + deliveryFee) * 100) / 100,
             cardTaxRate,
             cardTaxAmount,
-            cardTotal: Math.round((netTotal + cardTaxAmount) * 100) / 100,
+            cardTotal: Math.round((netTotal + cardTaxAmount + deliveryFee) * 100) / 100,
           }
         : {}),
     };
@@ -971,6 +973,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         0,
         Math.round((Number(targetOrder.subtotal || 0) - Number(targetOrder.discountAmount || 0)) * 100) / 100
       );
+      const deliveryFee = Number(targetOrder.deliveryFee || 0);
       const appliedTaxRate =
         !taxConfig.isEnabled || netVal <= 0
           ? 0
@@ -980,7 +983,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               ? taxConfig.cardRate
               : taxConfig.cashRate;
       const appliedTaxAmount = Math.round(((netVal * appliedTaxRate) / 100) * 100) / 100;
-      const finalGrandTotal = Math.round((netVal + appliedTaxAmount) * 100) / 100;
+      const finalGrandTotal = Math.round((netVal + appliedTaxAmount + deliveryFee) * 100) / 100;
 
       setIsTenderOpen(false);
       setPayingOrder(null);
@@ -1003,6 +1006,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         items: mappedItems,
         subtotal: Number(targetOrder.subtotal || 0),
         discountAmount: Number(targetOrder.discountAmount || 0),
+        deliveryFee,
         taxRate: appliedTaxRate,
         taxAmount: appliedTaxAmount,
         grandTotal: finalGrandTotal,
@@ -1035,6 +1039,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           dailyTokenNumber: paidRes.order.dailyTokenNumber,
           subtotal: Number(paidRes.order.subtotal ?? optimisticReceipt.subtotal),
           discountAmount: Number(paidRes.order.discountAmount ?? optimisticReceipt.discountAmount),
+          deliveryFee: Number(paidRes.order.deliveryFee ?? deliveryFee),
           taxRate: Number(paidRes.order.taxRate || 0),
           taxAmount: Number(paidRes.order.taxAmount || 0),
           grandTotal: Number(paidRes.order.grandTotal || finalGrandTotal),
@@ -1734,6 +1739,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             )
             : netTotal
         }
+        deliveryFee={payingOrder ? Number(payingOrder.deliveryFee || 0) : 0}
         taxConfig={taxConfig}
         onClose={() => {
           setIsTenderOpen(false);

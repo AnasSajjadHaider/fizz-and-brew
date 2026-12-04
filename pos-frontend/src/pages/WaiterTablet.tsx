@@ -140,7 +140,9 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
 
     if (ordersRes.status === 'fulfilled' && !ordersRes.value.unchanged) {
       activeOrdersVersionRef.current = ordersRes.value.version;
-      setActiveOrders(ordersRes.value.orders || []);
+      setActiveOrders(
+        (ordersRes.value.orders || []).filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE')
+      );
     }
   };
 
@@ -154,7 +156,9 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         .then((res) => {
           if (!res.unchanged) {
             activeOrdersVersionRef.current = res.version;
-            setActiveOrders(res.orders || []);
+            setActiveOrders(
+              (res.orders || []).filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE')
+            );
           }
         })
         .catch(() => {});
@@ -427,7 +431,14 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         sessionStorage.setItem('fb_waiter_cart', JSON.stringify(currentCart));
       } catch {}
       if (targetEditOrder) {
-        api.getActiveOrders().then((r) => setActiveOrders(r.orders || [])).catch(() => {});
+        api
+          .getActiveOrders()
+          .then((r) =>
+            setActiveOrders(
+              (r.orders || []).filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE')
+            )
+          )
+          .catch(() => {});
       }
       setErrorToast(err.message || 'Failed to punch order to kitchen');
       setTimeout(() => setErrorToast(null), 5000);
@@ -448,7 +459,9 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         .then((res) => {
           if (!res.unchanged) {
             activeOrdersVersionRef.current = res.version;
-            setActiveOrders(res.orders || []);
+            setActiveOrders(
+              (res.orders || []).filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE')
+            );
           }
         })
         .catch(() => {});
@@ -487,7 +500,9 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   );
 
   const displayTables = tables.length > 0 ? tables : DEFAULT_TABLES;
-  const punchedOrdersCount = activeOrders.filter((o: any) => o.status === 'PUNCHED').length;
+  const punchedOrdersCount = activeOrders.filter(
+    (o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE'
+  ).length;
   const readyOrders = activeOrders.filter((o: any) => o.isReady);
   const activeTargetLabel = orderType === 'DINE_IN' ? tableNumber : 'Takeaway';
 

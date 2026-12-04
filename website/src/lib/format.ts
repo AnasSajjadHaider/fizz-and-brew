@@ -1,6 +1,10 @@
 export function formatPrice(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
-  return `Rs. ${Math.round(safe).toLocaleString('en-PK')}`;
+  const safe = Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0;
+  const decimals = Number.isInteger(safe) ? 0 : 2;
+  return `Rs. ${safe.toLocaleString('en-PK', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function formatPhoneHref(phone: string | null | undefined): string | null {

@@ -33,6 +33,17 @@ export function MenuClient({
   const [loadError, setLoadError] = useState(initialFetchFailed);
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
 
+  const applyCartReconciliation = (menuCategories: WebsiteCategoryDTO[]) => {
+    const res = reconcileWithMenu(menuCategories);
+    if (res.unavailableCount > 0) {
+      setReconcileNotice(
+        `${res.unavailableCount} item(s) in your cart just sold out. Open your cart to review.`
+      );
+    } else if (res.updatedCount > 0) {
+      setReconcileNotice('Your cart prices were updated to match the live menu.');
+    }
+  };
+
   const syncLiveMenu = async () => {
     setIsSyncing(true);
     setLoadError(false);
@@ -40,14 +51,7 @@ export function MenuClient({
       const data = await fetchWebsiteMenu();
       setCategories(data.categories);
       if (isHydrated) {
-        const res = reconcileWithMenu(data.categories);
-        if (res.unavailableCount > 0) {
-          setReconcileNotice(
-            `${res.unavailableCount} item(s) in your cart just sold out. Open your cart to review.`
-          );
-        } else if (res.updatedCount > 0) {
-          setReconcileNotice('Your cart prices were updated to match the live menu.');
-        }
+        applyCartReconciliation(data.categories);
       }
     } catch {
       if (categories.length === 0) {
@@ -60,7 +64,11 @@ export function MenuClient({
 
   useEffect(() => {
     if (!isHydrated) return;
-    void syncLiveMenu();
+    if (initialCategories.length === 0) {
+      void syncLiveMenu();
+    } else {
+      applyCartReconciliation(initialCategories);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated]);
 
@@ -138,7 +146,7 @@ export function MenuClient({
             <button
               type="button"
               onClick={openCart}
-              className="min-h-[36px] rounded-pill bg-primary px-4 font-label text-xs uppercase text-darkBrown shrink-0"
+              className="min-h-[44px] rounded-pill bg-primary px-4 font-label text-xs uppercase text-darkBrown shrink-0"
             >
               View Cart
             </button>
