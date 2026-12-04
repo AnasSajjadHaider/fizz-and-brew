@@ -2,6 +2,10 @@ import type { Metadata } from 'next';
 import { Bayon, Boldonse, Cabin_Condensed } from 'next/font/google';
 import './globals.css';
 import { CartProvider } from '@/context/CartContext';
+import { CartUIProvider } from '@/context/CartUIContext';
+import { Navbar } from '@/components/Navbar';
+import { Footer } from '@/components/Footer';
+import { CartDrawer } from '@/components/CartDrawer';
 
 const boldonse = Boldonse({
   weight: '400',
@@ -40,8 +44,15 @@ export default function RootLayout({
       lang="en"
       className={`${boldonse.variable} ${bayon.variable} ${cabinCondensed.variable}`}
     >
-      <body className="min-h-screen bg-white text-darkBrown font-body antialiased">
-        <CartProvider>{children}</CartProvider>
+      <body className="min-h-screen flex flex-col bg-white text-darkBrown font-body antialiased overflow-x-hidden">
+        <CartProvider>
+          <CartUIProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <CartDrawer />
+          </CartUIProvider>
+        </CartProvider>
       </body>
     </html>
   );

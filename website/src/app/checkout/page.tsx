@@ -1,0 +1,549 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Phone,
+  ShoppingBag,
+  Store,
+  Trash2,
+  Truck,
+} from 'lucide-react';
+import type { OnlineFulfillmentType } from '@fizz-and-brew/shared';
+import {
+  ApiError,
+  fetchWebsiteMenu,
+  submitPublicOrder,
+} from '@/lib/api';
+import { useCart } from '@/context/CartContext';
+import { useCartUI } from '@/context/CartUIContext';
+import { formatPhoneHref, formatPrice } from '@/lib/format';
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const {
+    items,
+    subtotal,
+    guestDetails,
+    isHydrated,
+    removeItem,
+    clearCart,
+    addRecentOrder,
+    saveGuestDetails,
+    reconcileWithMenu,
+  } = useCart();
+  const { publicConfig, refreshPublicConfig } = useCartUI();
+
+  const [fulfillmentType, setFulfillmentType] = useState<OnlineFulfillmentType>('PICKUP');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [hasPrefilled, setHasPrefilled] = useState(false);
+
+  const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
+
+  // Prefill saved guest info once hydrated
+  useEffect(() => {
+    if (!isHydrated || hasPrefilled) return;
+    setCustomerName(guestDetails.customerName ?? '');
+    setCustomerPhone(guestDetails.customerPhone ?? '');
+    setDeliveryAddress(guestDetails.deliveryAddress ?? '');
+    setDeliveryNotes(guestDetails.deliveryNotes ?? '');
+    setHasPrefilled(true);
+  }, [isHydrated, hasPrefilled, guestDetails]);
+
+  // Reconcile cart & refresh public config on mount
+  useEffect(() => {
+    if (!isHydrated) return;
+    let active = true;
+    (async () => {
+      await refreshPublicConfig();
+      try {
+        const menu = await fetchWebsiteMenu();
+        if (!active) return;
+        const res = reconcileWithMenu(menu.categories);
+        if (res.unavailableCount > 0) {
+          setReconcileNotice(
+            `${res.unavailableCount} item(s) in your cart are currently sold out. Please remove them below to continue.`
+          );
+        } else if (res.updatedCount > 0) {
+          setReconcileNotice('Cart prices were refreshed to match the live cafe menu.');
+        }
+      } catch {
+        // Ignore silent sync error
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isHydrated, reconcileWithMenu, refreshPublicConfig]);
+
+  const hasUnavailable = items.some((i) => i.unavailable);
+  const isStoreClosed = publicConfig !== null && (!publicConfig.isOpen || publicConfig.isPaused);
+  const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
+
+  const deliveryFee =
+    fulfillmentType === 'DELIVERY' ? Number(publicConfig?.flatDeliveryFee ?? 0) : 0;
+  const estimatedTax =
+    publicConfig?.taxEnabled && publicConfig.taxRate > 0
+      ? Math.round((subtotal * publicConfig.taxRate) / 100)
+      : 0;
+  const estimatedTotal = useMemo(
+    () => subtotal + estimatedTax + deliveryFee,
+    [subtotal, estimatedTax, deliveryFee]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (items.length === 0) {
+      setFormError('Your cart is empty.');
+      return;
+    }
+    if (hasUnavailable) {
+      setFormError('Please remove sold-out items before placing your order.');
+      return;
+    }
+    if (isStoreClosed) {
+      setFormError('Online ordering is currently closed or paused.');
+      return;
+    }
+
+    const cleanName = customerName.trim();
+    const cleanPhone = customerPhone.trim().replace(/[\s-]+/g, '');
+    const cleanAddress = deliveryAddress.trim();
+    const cleanNotes = deliveryNotes.trim();
+
+    if (cleanName.length < 2) {
+      setFormError('Please enter your name (at least 2 characters).');
+      return;
+    }
+    if (!/^(\+92|0)?3\d{9}$/.test(cleanPhone)) {
+      setFormError('Please enter a valid Pakistani mobile number (e.g., 03001234567).');
+      return;
+    }
+    if (fulfillmentType === 'DELIVERY' && cleanAddress.length < 5) {
+      setFormError('Please enter a delivery address (at least 5 characters).');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const created = await submitPublicOrder({
+        fulfillmentType,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        deliveryAddress: fulfillmentType === 'DELIVERY' ? cleanAddress : undefined,
+        deliveryNotes: cleanNotes || undefined,
+        promoCode:
+          publicConfig?.couponsEnabled && promoCode.trim().length > 0
+            ? promoCode.trim()
+            : undefined,
+        idempotencyKey: idempotencyKeyRef.current,
+        items: items.map((item) => ({
+          productVariantId: item.productVariantId,
+          quantity: item.quantity,
+          modifierIds: item.modifiers.map((m) => m.modifierId),
+          notes: item.notes,
+        })),
+      });
+
+      saveGuestDetails({
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        deliveryAddress: cleanAddress,
+        deliveryNotes: cleanNotes,
+      });
+
+      addRecentOrder({
+        orderNumber: created.orderNumber,
+        fulfillmentType: created.fulfillmentType,
+        grandTotal: created.grandTotal,
+        createdAt: new Date().toISOString(),
+      });
+
+      clearCart();
+      idempotencyKeyRef.current = createIdempotencyKey();
+      router.push(`/track/${encodeURIComponent(created.orderNumber)}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setFormError(err.message);
+      } else {
+        setFormError('Unable to place order right now. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (!isHydrated) {
+    return (
+      <div className="mx-auto max-w-content px-5 tablet:px-[30px] py-16">
+        <p className="font-label text-xl uppercase text-darkBrown/70">
+          Loading checkout...
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full bg-white pb-16">
+      {/* Header */}
+      <section className="bg-darkBrown text-textOnDark py-10 border-b border-textOnDark/15">
+        <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-2">
+          <Link
+            href="/menu"
+            className="inline-flex min-h-[44px] items-center gap-2 font-label text-sm uppercase tracking-wider text-primary hover:text-textOnDark transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Menu</span>
+          </Link>
+          <h1 className="font-heading text-3xl tablet:text-5xl uppercase text-textOnDark">
+            GUEST CHECKOUT
+          </h1>
+          <p className="font-body text-base text-textOnDark/80">
+            No account needed. Confirm your details and pay on pickup or delivery.
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-content px-5 tablet:px-[30px] pt-8 space-y-6">
+        {/* Closed / Paused Banner */}
+        {isStoreClosed && (
+          <div className="rounded-card border border-amber-300 bg-amber-50 p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-amber-800 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-label text-lg uppercase text-amber-950">
+                  {publicConfig?.isPaused
+                    ? 'Online Ordering Temporarily Paused'
+                    : 'Cafe Is Currently Closed'}
+                </p>
+                <p className="font-body text-sm text-amber-900">
+                  Online checkout is unavailable until the cafe opens its next shift.
+                </p>
+              </div>
+            </div>
+            {publicConfig?.cafePhone && phoneHref && (
+              <a
+                href={phoneHref}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill bg-darkBrown px-5 font-label text-sm uppercase tracking-wider text-textOnDark shrink-0"
+              >
+                <Phone className="h-4 w-4" />
+                <span>Call {publicConfig.cafePhone}</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Reconcile Notice */}
+        {reconcileNotice && (
+          <div className="rounded-faq border border-hairline bg-warmWhite px-4 py-3 font-body text-sm text-darkBrown">
+            {reconcileNotice}
+          </div>
+        )}
+
+        {items.length === 0 ? (
+          <div className="rounded-card border border-hairline bg-warmWhite p-10 text-center space-y-4">
+            <ShoppingBag className="mx-auto h-10 w-10 text-darkBrown/40" />
+            <h2 className="font-label text-2xl uppercase text-darkBrown">
+              Your cart is empty
+            </h2>
+            <p className="font-body text-base text-darkBrown/75">
+              Add drinks or snacks from our live menu before checking out.
+            </p>
+            <Link
+              href="/menu"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-pill bg-primary px-7 font-label text-lg uppercase tracking-wider text-darkBrown"
+            >
+              Browse Live Menu
+            </Link>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="grid grid-cols-1 tablet:grid-cols-12 gap-8 items-start"
+          >
+            {/* Left Column: Guest Form */}
+            <div className="tablet:col-span-7 space-y-6">
+              {/* Fulfillment Toggle */}
+              <div className="rounded-card border border-hairline bg-warmWhite p-5 space-y-3">
+                <h2 className="font-label text-xl uppercase text-darkBrown">
+                  1. Fulfillment Method
+                </h2>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFulfillmentType('PICKUP')}
+                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${
+                      fulfillmentType === 'PICKUP'
+                        ? 'border-darkBrown bg-darkBrown text-textOnDark'
+                        : 'border-hairline bg-white text-darkBrown hover:border-darkBrown/40'
+                    }`}
+                  >
+                    <Store className="h-4 w-4" />
+                    <span>Counter Pickup</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFulfillmentType('DELIVERY')}
+                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${
+                      fulfillmentType === 'DELIVERY'
+                        ? 'border-darkBrown bg-darkBrown text-textOnDark'
+                        : 'border-hairline bg-white text-darkBrown hover:border-darkBrown/40'
+                    }`}
+                  >
+                    <Truck className="h-4 w-4" />
+                    <span>Delivery</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Contact Details */}
+              <div className="rounded-card border border-hairline bg-warmWhite p-5 space-y-4">
+                <h2 className="font-label text-xl uppercase text-darkBrown">
+                  2. Your Contact Details
+                </h2>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="customerName"
+                    className="block font-label text-base uppercase text-darkBrown"
+                  >
+                    Full Name *
+                  </label>
+                  <input
+                    id="customerName"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    autoComplete="name"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="e.g., Hamza Ali"
+                    className="w-full min-h-[48px] rounded-faq border border-hairline bg-white px-4 font-body text-base text-darkBrown placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="customerPhone"
+                    className="block font-label text-base uppercase text-darkBrown"
+                  >
+                    Mobile Number *
+                  </label>
+                  <input
+                    id="customerPhone"
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    autoComplete="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="03001234567"
+                    className="w-full min-h-[48px] rounded-faq border border-hairline bg-white px-4 font-body text-base text-darkBrown placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
+                  />
+                  <p className="font-body text-xs text-darkBrown/65">
+                    Pakistani mobile format (e.g. 03001234567 or +923001234567).
+                  </p>
+                </div>
+
+                {fulfillmentType === 'DELIVERY' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="deliveryAddress"
+                        className="block font-label text-base uppercase text-darkBrown"
+                      >
+                        Delivery Address *
+                      </label>
+                      <textarea
+                        id="deliveryAddress"
+                        required
+                        minLength={5}
+                        maxLength={300}
+                        rows={3}
+                        autoComplete="street-address"
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        placeholder="House/Flat #, Street, Block / Sector, Landmark..."
+                        className="w-full rounded-faq border border-hairline bg-white px-4 py-3 font-body text-base text-darkBrown placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="deliveryNotes"
+                        className="block font-label text-base uppercase text-darkBrown"
+                      >
+                        Delivery Notes (Optional)
+                      </label>
+                      <input
+                        id="deliveryNotes"
+                        type="text"
+                        maxLength={250}
+                        value={deliveryNotes}
+                        onChange={(e) => setDeliveryNotes(e.target.value)}
+                        placeholder="Gate code, call upon arrival, etc."
+                        className="w-full min-h-[48px] rounded-faq border border-hairline bg-white px-4 font-body text-base text-darkBrown placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Promo Code (Only when couponsEnabled) */}
+              {publicConfig?.couponsEnabled && (
+                <div className="rounded-card border border-hairline bg-warmWhite p-5 space-y-2">
+                  <label
+                    htmlFor="promoCode"
+                    className="block font-label text-xl uppercase text-darkBrown"
+                  >
+                    Promo Code (Optional)
+                  </label>
+                  <input
+                    id="promoCode"
+                    type="text"
+                    maxLength={40}
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                    placeholder="Enter promo code"
+                    className="w-full min-h-[48px] rounded-faq border border-hairline bg-white px-4 font-label text-base uppercase tracking-wider text-darkBrown placeholder:text-darkBrown/45 focus:border-darkBrown focus:outline-none"
+                  />
+                  <p className="font-body text-xs text-darkBrown/65">
+                    Valid promo discounts are applied automatically on the server when
+                    your order is confirmed.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: Order Summary */}
+            <div className="tablet:col-span-5 rounded-card border border-hairline bg-warmWhite p-5 space-y-5">
+              <h2 className="font-label text-xl uppercase text-darkBrown">
+                Order Summary
+              </h2>
+
+              <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                {items.map((item) => {
+                  const modExtra = item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
+                  const lineTotal = (item.unitPrice + modExtra) * item.quantity;
+                  return (
+                    <div
+                      key={item.cartKey}
+                      className={`rounded-faq border p-3 ${
+                        item.unavailable
+                          ? 'border-red-300 bg-red-50'
+                          : 'border-hairline bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-label text-base uppercase text-darkBrown">
+                            {item.quantity}x {item.productName}
+                          </p>
+                          <p className="font-body text-xs text-darkBrown/70">
+                            {item.variantName}
+                            {item.modifiers.length > 0
+                              ? ` · + ${item.modifiers.map((m) => m.name).join(', ')}`
+                              : ''}
+                          </p>
+                          {item.unavailable && (
+                            <p className="font-label text-xs uppercase text-red-700 mt-1">
+                              Sold Out — Remove to continue
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-label text-base text-darkBrown">
+                            {formatPrice(lineTotal)}
+                          </span>
+                          {item.unavailable && (
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.cartKey)}
+                              aria-label={`Remove ${item.productName}`}
+                              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-pill border border-red-200 bg-white text-red-700"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2 border-t border-hairline pt-4 font-body text-base text-darkBrown">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>{formatPrice(subtotal)}</span>
+                </div>
+                {publicConfig?.taxEnabled && publicConfig.taxRate > 0 && (
+                  <div className="flex justify-between text-darkBrown/80">
+                    <span>Estimated Tax ({publicConfig.taxRate}%)</span>
+                    <span>{formatPrice(estimatedTax)}</span>
+                  </div>
+                )}
+                {fulfillmentType === 'DELIVERY' && (
+                  <div className="flex justify-between text-darkBrown/80">
+                    <span>Delivery Fee</span>
+                    <span>
+                      {deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-hairline pt-3 font-heading text-xl text-darkBrown">
+                  <span>Estimated Total</span>
+                  <span>{formatPrice(estimatedTotal)}</span>
+                </div>
+              </div>
+
+              {formError && (
+                <div className="rounded-faq border border-red-200 bg-red-50 px-4 py-3 font-body text-sm text-red-800">
+                  {formError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting || isStoreClosed || hasUnavailable}
+                className="flex w-full min-h-[52px] items-center justify-center gap-2 rounded-pill bg-primary px-6 font-label text-lg uppercase tracking-wider text-darkBrown transition-colors duration-300 hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 disabled:bg-hairline disabled:text-darkBrown/45 disabled:cursor-not-allowed"
+              >
+                <CheckCircle2 className="h-5 w-5" />
+                <span>
+                  {isSubmitting
+                    ? 'Placing Order...'
+                    : `Place ${fulfillmentType === 'PICKUP' ? 'Pickup' : 'Delivery'} Order`}
+                </span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
