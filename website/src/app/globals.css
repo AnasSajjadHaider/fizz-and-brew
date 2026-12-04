@@ -3,9 +3,6 @@
 @tailwind utilities;
 
 :root {
-  --font-boldonse: 'Boldonse', sans-serif;
-  --font-bayon: 'Bayon', sans-serif;
-  --font-cabin-condensed: 'Cabin Condensed', sans-serif;
   --color-primary: #F5BD03;
   --color-text-on-dark: #FEEBB4;
   --color-dark-brown: #46291D;

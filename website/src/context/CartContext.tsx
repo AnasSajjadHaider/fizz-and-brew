@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { OnlineFulfillmentType } from '@fizz-and-brew/shared';
@@ -125,14 +126,69 @@ function safeWriteStorage<T>(key: string, value: T): void {
   }
 }
 
+function normalizeStoredCartItems(raw: unknown): CartItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.reduce<CartItem[]>((acc, entry) => {
+    if (!entry || typeof entry !== 'object') return acc;
+    const item = entry as Partial<CartItem>;
+    if (
+      typeof item.cartKey !== 'string' ||
+      typeof item.productId !== 'string' ||
+      typeof item.productName !== 'string' ||
+      typeof item.productVariantId !== 'string' ||
+      typeof item.variantName !== 'string'
+    ) {
+      return acc;
+    }
+    const unitPrice = Number(item.unitPrice);
+    const quantity = Math.floor(Number(item.quantity));
+    if (!Number.isFinite(unitPrice) || !Number.isFinite(quantity) || quantity < 1) {
+      return acc;
+    }
+    const modifiers: CartItemModifier[] = Array.isArray(item.modifiers)
+      ? item.modifiers
+          .filter(
+            (m): m is CartItemModifier =>
+              Boolean(m) &&
+              typeof m === 'object' &&
+              typeof m.modifierId === 'string' &&
+              typeof m.name === 'string' &&
+              Number.isFinite(Number(m.extraPrice))
+          )
+          .map((m) => ({
+            modifierId: m.modifierId,
+            name: m.name,
+            extraPrice: Number(m.extraPrice),
+          }))
+      : [];
+
+    acc.push({
+      cartKey: item.cartKey,
+      productId: item.productId,
+      productName: item.productName,
+      imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : null,
+      productVariantId: item.productVariantId,
+      variantName: item.variantName,
+      unitPrice,
+      quantity,
+      modifiers,
+      notes: typeof item.notes === 'string' ? item.notes : undefined,
+      unavailable: Boolean(item.unavailable),
+    });
+    return acc;
+  }, []);
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const itemsRef = useRef<CartItem[]>(items);
+  itemsRef.current = items;
   const [recentOrders, setRecentOrders] = useState<RecentOrderSummary[]>([]);
   const [guestDetails, setGuestDetails] = useState<GuestDetails>(DEFAULT_GUEST_DETAILS);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
-    const storedCart = safeReadStorage<CartItem[]>(CART_STORAGE_KEY, []);
+    const storedCart = safeReadStorage<unknown>(CART_STORAGE_KEY, []);
     const storedOrders = safeReadStorage<RecentOrderSummary[]>(
       RECENT_ORDERS_STORAGE_KEY,
       []
@@ -142,9 +198,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       DEFAULT_GUEST_DETAILS
     );
 
-    if (Array.isArray(storedCart)) {
-      setItems(storedCart);
-    }
+    const normalizedCart = normalizeStoredCartItems(storedCart);
+    itemsRef.current = normalizedCart;
+    setItems(normalizedCart);
     if (Array.isArray(storedOrders)) {
       setRecentOrders(storedOrders.slice(0, MAX_RECENT_ORDERS));
     }
@@ -277,50 +333,51 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       let updatedCount = 0;
       let unavailableCount = 0;
 
-      setItems((prev) =>
-        prev.map((item) => {
-          const live = variantLookup.get(item.productVariantId);
-          if (!live || !live.productAvailable || !live.variantAvailable) {
-            if (!item.unavailable) updatedCount += 1;
-            unavailableCount += 1;
-            return { ...item, unavailable: true };
-          }
+      const nextItems = itemsRef.current.map((item) => {
+        const live = variantLookup.get(item.productVariantId);
+        if (!live || !live.productAvailable || !live.variantAvailable) {
+          if (!item.unavailable) updatedCount += 1;
+          unavailableCount += 1;
+          return { ...item, unavailable: true };
+        }
 
-          let changed = Boolean(item.unavailable);
-          const nextModifiers = item.modifiers.map((mod) => {
-            const liveMod = live.modifiersById.get(mod.modifierId);
-            if (!liveMod) return mod;
-            if (liveMod.extraPrice !== mod.extraPrice || liveMod.name !== mod.name) {
-              changed = true;
-              return { ...mod, name: liveMod.name, extraPrice: liveMod.extraPrice };
-            }
-            return mod;
-          });
-
-          if (
-            live.price !== item.unitPrice ||
-            live.productName !== item.productName ||
-            live.variantName !== item.variantName ||
-            live.imageUrl !== item.imageUrl
-          ) {
+        let changed = Boolean(item.unavailable);
+        const nextModifiers = item.modifiers.map((mod) => {
+          const liveMod = live.modifiersById.get(mod.modifierId);
+          if (!liveMod) return mod;
+          if (liveMod.extraPrice !== mod.extraPrice || liveMod.name !== mod.name) {
             changed = true;
+            return { ...mod, name: liveMod.name, extraPrice: liveMod.extraPrice };
           }
+          return mod;
+        });
 
-          if (changed) {
-            updatedCount += 1;
-          }
+        if (
+          live.price !== item.unitPrice ||
+          live.productName !== item.productName ||
+          live.variantName !== item.variantName ||
+          live.imageUrl !== item.imageUrl
+        ) {
+          changed = true;
+        }
 
-          return {
-            ...item,
-            productName: live.productName,
-            variantName: live.variantName,
-            imageUrl: live.imageUrl,
-            unitPrice: live.price,
-            modifiers: nextModifiers,
-            unavailable: false,
-          };
-        })
-      );
+        if (changed) {
+          updatedCount += 1;
+        }
+
+        return {
+          ...item,
+          productName: live.productName,
+          variantName: live.variantName,
+          imageUrl: live.imageUrl,
+          unitPrice: live.price,
+          modifiers: nextModifiers,
+          unavailable: false,
+        };
+      });
+
+      itemsRef.current = nextItems;
+      setItems(nextItems);
 
       return { updatedCount, unavailableCount };
     },
