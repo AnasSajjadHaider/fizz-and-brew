@@ -29,6 +29,81 @@ function safeUnlink(relativeUrl?: string | null) {
 
 export async function getMenu(req: Request, res: Response) {
   try {
+    if (req.query.channel === 'website') {
+      const categories = await prisma.category.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          sortOrder: true,
+          products: {
+            where: { isActive: true, showOnWebsite: true },
+            select: {
+              id: true,
+              categoryId: true,
+              name: true,
+              description: true,
+              imageUrl: true,
+              isKitchenItem: true,
+              isAvailable: true,
+              variants: {
+                where: { isActive: true },
+                select: {
+                  id: true,
+                  productId: true,
+                  name: true,
+                  price: true,
+                  websitePrice: true,
+                  isDefault: true,
+                  isAvailable: true,
+                },
+              },
+              modifierGroups: {
+                select: {
+                  modifierGroup: {
+                    select: {
+                      id: true,
+                      name: true,
+                      isRequired: true,
+                      minSelection: true,
+                      maxSelection: true,
+                      modifiers: {
+                        select: {
+                          id: true,
+                          modifierGroupId: true,
+                          name: true,
+                          extraPrice: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { sortOrder: 'asc' },
+      });
+
+      const websiteCategories = categories.map((cat) => ({
+        ...cat,
+        products: cat.products.map((prod) => ({
+          ...prod,
+          variants: prod.variants.map((v) => ({
+            id: v.id,
+            productId: v.productId,
+            name: v.name,
+            price: Number(v.websitePrice ?? v.price),
+            isDefault: v.isDefault,
+            isAvailable: v.isAvailable,
+          })),
+        })),
+      }));
+
+      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      return res.json({ categories: websiteCategories });
+    }
+
     const cached = menuCache.get();
     if (cached) {
       return res.json({ categories: cached });

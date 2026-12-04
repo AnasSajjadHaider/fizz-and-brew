@@ -82,6 +82,11 @@ import {
   getTaxConfig,
   updateTaxConfig,
 } from '../controllers/taxController.js';
+import {
+  getPublicConfig,
+  updateWebsiteConfig,
+  toggleWebsitePause,
+} from '../controllers/websiteController.js';
 import { uploadProductImageMiddleware } from '../middleware/upload.js';
 import {
   createOrder,
@@ -209,6 +214,11 @@ router.get('/customers/lookup', requireAuth, requireRole([UserRole.COUNTER, User
 // --- Tax Settings Routes ---
 router.get('/tax/config', requireAuth, getTaxConfig);
 router.put('/tax/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateTaxConfig);
+
+// --- Public & Website Config Routes ---
+router.get('/public/config', getPublicConfig);
+router.put('/admin/website/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateWebsiteConfig);
+router.post('/admin/website/pause', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleWebsitePause);
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);
