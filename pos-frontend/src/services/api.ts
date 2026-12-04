@@ -35,7 +35,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       localStorage.removeItem('fb_user');
       window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
     }
-    throw new Error(data.error || 'Request failed');
+    const err = new Error(data.error || 'Request failed') as Error & { status?: number; data?: any };
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
 
   return data;
@@ -73,7 +76,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  closeShift: (payload: { countedCash: number; notes?: string }) =>
+  closeShift: (payload: { countedCash: number; notes?: string; force?: boolean }) =>
     request<{ summary: any }>('/shifts/close', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -269,6 +272,11 @@ export const api = {
       { method: 'POST' }
     ),
 
+  dispatchOrder: (id: string) =>
+    request<{ success: boolean; order: any }>(`/orders/${id}/dispatch`, {
+      method: 'POST',
+    }),
+
   addOrderItems: (id: string, items: any[]) =>
     request<{ order: any }>(`/orders/${id}/items`, {
       method: 'POST',
@@ -292,10 +300,37 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  cancelOrder: (id: string, payload: { reason: string; adminPassword: string }) =>
+  cancelOrder: (id: string, payload: { reason: string; adminPassword?: string }) =>
     request<{ success: boolean; order: any }>(`/orders/${id}/cancel`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  // Website & Online Ordering
+  getPublicConfig: () =>
+    request<{
+      isOpen: boolean;
+      isPaused: boolean;
+      flatDeliveryFee: number;
+      couponsEnabled: boolean;
+      taxRate: number;
+      taxEnabled: boolean;
+      cafePhone: string | null;
+    }>('/public/config'),
+
+  toggleWebsitePause: (isPaused: boolean) =>
+    request<{
+      success: boolean;
+      config: {
+        id: string;
+        isPaused: boolean;
+        flatDeliveryFee: number;
+        couponsEnabled: boolean;
+        cafePhone: string | null;
+      };
+    }>('/admin/website/pause', {
+      method: 'POST',
+      body: JSON.stringify({ isPaused }),
     }),
 
   getActiveOrders: (sinceVersion?: number) =>

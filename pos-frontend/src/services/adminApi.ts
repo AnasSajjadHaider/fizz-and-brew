@@ -285,6 +285,14 @@ export interface PromotionItem {
   createdAt: string;
 }
 
+export interface WebsiteConfig {
+  id: string;
+  isPaused: boolean;
+  flatDeliveryFee: number;
+  couponsEnabled: boolean;
+  cafePhone: string | null;
+}
+
 export interface LoyaltyConfigItem {
   id: string;
   targetOrders: number;
@@ -399,7 +407,14 @@ export const adminApi = {
     description?: string;
     isKitchenItem?: boolean;
     isAvailable?: boolean;
-    variants: Array<{ name: string; price: number; costPrice?: number; isDefault?: boolean }>;
+    showOnWebsite?: boolean;
+    variants: Array<{
+      name: string;
+      price: number;
+      websitePrice?: number | null;
+      costPrice?: number;
+      isDefault?: boolean;
+    }>;
   }) =>
     adminRequest<{ success: boolean; product: any }>('/menu/products', {
       method: 'POST',
@@ -414,8 +429,16 @@ export const adminApi = {
       description?: string | null;
       isKitchenItem?: boolean;
       isAvailable?: boolean;
+      showOnWebsite?: boolean;
       isActive?: boolean;
-      variants?: Array<{ id?: string; name: string; price: number; costPrice?: number; isDefault?: boolean }>;
+      variants?: Array<{
+        id?: string;
+        name: string;
+        price: number;
+        websitePrice?: number | null;
+        costPrice?: number;
+        isDefault?: boolean;
+      }>;
     }
   ) =>
     adminRequest<{ success: boolean; product: any }>(`/menu/products/${id}`, {
@@ -713,5 +736,16 @@ export const adminApi = {
         body: JSON.stringify(payload),
       }
     ),
+
+  updateWebsiteConfig: (payload: {
+    isPaused: boolean;
+    flatDeliveryFee: number;
+    couponsEnabled: boolean;
+    cafePhone?: string | null;
+  }) =>
+    adminRequest<{ success: boolean; config: WebsiteConfig }>('/admin/website/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 };
 

@@ -14,6 +14,7 @@ interface MenuVariant {
   id: string;
   name: string;
   price: number;
+  websitePrice?: number | null;
   isAvailable: boolean;
   recipes?: Array<{ id: string; _count?: { items: number } }>;
 }
@@ -25,6 +26,7 @@ interface MenuProduct {
   imageUrl?: string | null;
   isKitchenItem: boolean;
   isAvailable: boolean;
+  showOnWebsite?: boolean;
   variants: MenuVariant[];
 }
 
@@ -310,9 +312,16 @@ export const MenuTab: React.FC = () => {
                   </button>
 
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block truncate">
-                      {p.categoryName}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-cafe-grey block truncate">
+                        {p.categoryName}
+                      </span>
+                      {p.showOnWebsite === false && (
+                        <span className="px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                          Web Off
+                        </span>
+                      )}
+                    </div>
                     <h4 className="font-extrabold text-sm tracking-tight text-cafe-black leading-tight truncate">{p.name}</h4>
                     {p.description && (
                       <p className="text-[11px] text-cafe-grey line-clamp-1 mt-0.5">{p.description}</p>
@@ -373,6 +382,11 @@ export const MenuTab: React.FC = () => {
                           <span className="font-mono tabular-nums text-cafe-grey text-[11px]">
                             Rs. {Number(v.price).toLocaleString()}
                           </span>
+                          {v.websitePrice !== undefined && v.websitePrice !== null && (
+                            <span className="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800">
+                              Web Rs. {Number(v.websitePrice).toLocaleString()}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">

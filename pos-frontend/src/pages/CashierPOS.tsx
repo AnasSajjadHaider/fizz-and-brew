@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet } from 'lucide-react';
+import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet, Globe, X } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel, ActiveCouponOption, CartDiscountMode } from '../components/pos/OrderReceiptPanel';
@@ -107,6 +107,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [loyaltyTarget, setLoyaltyTarget] = useState<number>(5);
   const skipNextSearchRef = React.useRef(false);
   const activeOrdersVersionRef = React.useRef<number | undefined>(undefined);
+  const prevPendingOnlineIdsRef = React.useRef<Set<string> | null>(null);
   const [taxConfig, setTaxConfig] = useState<{
     isEnabled: boolean;
     cashRate: number;
@@ -139,7 +140,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     tab: 'PUNCHED',
   });
   const [punchedOrders, setPunchedOrders] = useState<any[]>([]);
+  const [onlineOrders, setOnlineOrders] = useState<any[]>([]);
   const [shiftOrders, setShiftOrders] = useState<any[]>([]);
+  const [isWebsitePaused, setIsWebsitePaused] = useState(false);
+  const [websitePauseLoading, setWebsitePauseLoading] = useState(false);
+  const [onlineAlertBanner, setOnlineAlertBanner] = useState<{ tokenNumber: number; customerName?: string } | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
   const [payingOrder, setPayingOrder] = useState<any | null>(null);
@@ -163,9 +168,56 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     posOrdersModal.isOpen ||
     slipModal.isOpen;
 
+  const playOnlineOrderChime = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      [587.33, 880].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.3);
+      });
+      setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 900);
+    } catch {
+      // ignore audio autoplay restrictions
+    }
+  }, []);
+
+  const applyActiveOrdersPayload = useCallback((orders: any[]) => {
+    setPunchedOrders(orders.filter((o: any) => o.status === 'PUNCHED'));
+    const nextOnline = orders.filter((o: any) => o.orderType === 'ONLINE');
+    setOnlineOrders(nextOnline);
+
+    const pendingDrafts = nextOnline.filter((o: any) => o.status === 'DRAFT');
+    const nextPendingIds = new Set(pendingDrafts.map((o: any) => String(o.id)));
+    if (prevPendingOnlineIdsRef.current !== null) {
+      const newlyArrived = pendingDrafts.find((o: any) => !prevPendingOnlineIdsRef.current!.has(String(o.id)));
+      if (newlyArrived) {
+        playOnlineOrderChime();
+        setOnlineAlertBanner({
+          tokenNumber: newlyArrived.dailyTokenNumber,
+          customerName: newlyArrived.customerName || undefined,
+        });
+      }
+    }
+    prevPendingOnlineIdsRef.current = nextPendingIds;
+  }, [playOnlineOrderChime]);
+
   // Load Menu, Shift, Tables, Promotions, and Tax Config in parallel (SWR)
   const loadInitialData = async () => {
-    const [menuRes, shiftRes, tableRes, promoRes, taxRes, activeOrdersRes, shiftOrdersRes] = await Promise.allSettled([
+    const [menuRes, shiftRes, tableRes, promoRes, taxRes, activeOrdersRes, shiftOrdersRes, publicCfgRes] = await Promise.allSettled([
       api.getMenu(),
       api.getActiveShift(),
       api.getTables(),
@@ -173,6 +225,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       api.getTaxConfig(),
       api.getActiveOrders(),
       api.getShiftOrders(),
+      api.getPublicConfig(),
     ]);
 
     if (menuRes.status === 'fulfilled' && menuRes.value.categories?.length > 0) {
@@ -205,7 +258,11 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
 
     if (activeOrdersRes.status === 'fulfilled' && !activeOrdersRes.value.unchanged) {
       activeOrdersVersionRef.current = activeOrdersRes.value.version;
-      setPunchedOrders((activeOrdersRes.value.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+      applyActiveOrdersPayload(activeOrdersRes.value.orders || []);
+    }
+
+    if (publicCfgRes.status === 'fulfilled') {
+      setIsWebsitePaused(Boolean(publicCfgRes.value.isPaused));
     }
 
     if (shiftOrdersRes.status === 'fulfilled') {
@@ -256,7 +313,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         .then((res) => {
           if (!res.unchanged) {
             activeOrdersVersionRef.current = res.version;
-            setPunchedOrders((res.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+            applyActiveOrdersPayload(res.orders || []);
           }
         })
         .catch(() => { });
@@ -771,7 +828,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       ]);
       if (activeRes.status === 'fulfilled' && !activeRes.value.unchanged) {
         activeOrdersVersionRef.current = activeRes.value.version;
-        setPunchedOrders((activeRes.value.orders || []).filter((o: any) => o.status === 'PUNCHED'));
+        applyActiveOrdersPayload(activeRes.value.orders || []);
       }
       if (shiftRes.status === 'fulfilled') {
         setShiftOrders(shiftRes.value.orders || []);
@@ -783,8 +840,48 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     }
   }, []);
 
+  const handleToggleWebsitePause = async () => {
+    setWebsitePauseLoading(true);
+    try {
+      const res = await api.toggleWebsitePause(!isWebsitePaused);
+      setIsWebsitePaused(Boolean(res.config?.isPaused));
+    } catch (err: any) {
+      alert(err.message || 'Failed to update online ordering status');
+    } finally {
+      setWebsitePauseLoading(false);
+    }
+  };
+
+  const handleAcceptOnlineOrder = async (order: any) => {
+    try {
+      await api.punchOrder(order.id);
+      await refreshPosOrders();
+    } catch (err: any) {
+      alert(err.message || 'Failed to accept online order');
+    }
+  };
+
+  const handleRejectOnlineOrder = async (order: any, reason: string) => {
+    await api.cancelOrder(order.id, { reason });
+    await refreshPosOrders();
+  };
+
+  const handleDispatchOnlineOrder = async (order: any) => {
+    try {
+      await api.dispatchOrder(order.id);
+      await refreshPosOrders();
+    } catch (err: any) {
+      alert(err.message || 'Failed to mark order out for delivery');
+    }
+  };
+
+  const pendingOnlineCount = onlineOrders.filter((o) => o.status === 'DRAFT').length;
+
   const openPosOrdersModal = (tab: PosOrdersTab) => {
     setPosOrdersModal({ isOpen: true, tab });
+    if (tab === 'ONLINE') {
+      setOnlineAlertBanner(null);
+    }
     refreshPosOrders();
   };
 
@@ -955,6 +1052,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             : prev
         );
         setPunchedOrders((prev) => prev.filter((o) => o.id !== targetOrder.id));
+        setOnlineOrders((prev) => prev.filter((o) => o.id !== targetOrder.id));
         const settledOrder = { ...targetOrder, ...paidRes.order, status: 'PAID' };
         setShiftOrders((prev) => [settledOrder, ...prev.filter((o) => o.id !== targetOrder.id)]);
         const paidCash = Number(paidRes.order.amountPaidCash ?? cashAmount);
@@ -1249,6 +1347,31 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             </span>
           </button>
 
+          {/* Online Orders Button */}
+          <button
+            type="button"
+            onClick={() => openPosOrdersModal('ONLINE')}
+            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
+              pendingOnlineCount > 0
+                ? 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
+                : 'bg-cafe-surface border-cafe-border hover:border-cafe-black/40 text-cafe-black'
+            }`}
+          >
+            <Globe size={13} className={pendingOnlineCount > 0 ? 'text-amber-700 animate-pulse' : 'text-cafe-grey'} />
+            <span className={pendingOnlineCount > 0 ? 'text-amber-950' : 'text-cafe-grey'}>Online</span>
+            <span
+              className={`font-mono font-extrabold px-1.5 py-0.5 rounded-md text-[11px] ${
+                pendingOnlineCount > 0
+                  ? 'bg-amber-500 text-white'
+                  : isWebsitePaused
+                  ? 'bg-red-100 text-red-700'
+                  : 'bg-cafe-bg text-cafe-black'
+              }`}
+            >
+              {pendingOnlineCount > 0 ? pendingOnlineCount : isWebsitePaused ? 'Paused' : onlineOrders.length}
+            </span>
+          </button>
+
           {/* Punched Orders Button */}
           <button
             type="button"
@@ -1327,6 +1450,36 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           )}
         </div>
       </header>
+
+      {/* New Online Order Visual Alert Banner */}
+      {onlineAlertBanner && (
+        <div className="shrink-0 relative z-20 rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2 flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
+            <Globe size={15} className="text-amber-700 animate-pulse shrink-0" />
+            <span>
+              New Online Order #{onlineAlertBanner.tokenNumber}
+              {onlineAlertBanner.customerName ? ` from ${onlineAlertBanner.customerName}` : ''} awaiting acceptance!
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openPosOrdersModal('ONLINE')}
+              className="h-7 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold cursor-pointer transition-colors"
+            >
+              Review Online Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlineAlertBanner(null)}
+              aria-label="Dismiss online order alert"
+              className="w-7 h-7 rounded-lg hover:bg-amber-200/70 text-amber-900 flex items-center justify-center cursor-pointer"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Workspace: Left Menu Stage + Right Receipt Cart */}
       <div className="flex-1 min-h-0 flex gap-4 overflow-hidden">
@@ -1594,10 +1747,17 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         activeTab={posOrdersModal.tab}
         onChangeTab={(tab) => setPosOrdersModal((prev) => ({ ...prev, tab }))}
         punchedOrders={punchedOrders}
+        onlineOrders={onlineOrders}
         shiftOrders={shiftOrders}
+        isWebsitePaused={isWebsitePaused}
+        websitePauseLoading={websitePauseLoading}
+        onToggleWebsitePause={handleToggleWebsitePause}
         loading={ordersLoading}
         error={ordersError}
         onRefresh={refreshPosOrders}
+        onAcceptOnlineOrder={handleAcceptOnlineOrder}
+        onRejectOnlineOrder={handleRejectOnlineOrder}
+        onDispatchOnlineOrder={handleDispatchOnlineOrder}
         onPayPunchedOrder={(order) => {
           setPosOrdersModal((prev) => ({ ...prev, isOpen: false }));
           setPayingOrder(order);
@@ -1606,6 +1766,9 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         onToggleReady={async (order) => {
           const nextReady = !order.isReady;
           setPunchedOrders((prev) =>
+            prev.map((o) => (o.id === order.id ? { ...o, isReady: nextReady } : o))
+          );
+          setOnlineOrders((prev) =>
             prev.map((o) => (o.id === order.id ? { ...o, isReady: nextReady } : o))
           );
           try {
@@ -1679,8 +1842,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           setIsShiftOpen(false);
           refreshPosOrders();
         }}
-        onCloseShift={async (countedCash, notes) => {
-          const res = await api.closeShift({ countedCash, notes });
+        onCloseShift={async (countedCash, notes, force) => {
+          const res = await api.closeShift({ countedCash, notes, force });
           setActiveShift(null);
           setShiftOrders([]);
           try {
@@ -1688,6 +1851,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           } catch { }
           return res.summary;
         }}
+        onReviewPendingOnlineOrders={() => openPosOrdersModal('ONLINE')}
       />
 
       <CashMovementModal

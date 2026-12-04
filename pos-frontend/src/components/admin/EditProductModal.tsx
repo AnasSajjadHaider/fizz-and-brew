@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Save, Trash2, Edit3, Plus, AlertTriangle, Coffee, Camera, Upload } from 'lucide-react';
+import { X, Save, Trash2, Edit3, Plus, AlertTriangle, Coffee, Camera, Upload, Globe } from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 
 interface EditProductModalProps {
@@ -19,7 +19,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isKitchenItem, setIsKitchenItem] = useState(true);
-  const [variants, setVariants] = useState<Array<{ id?: string; name: string; price: number | ''; costPrice: number | ''; isDefault: boolean }>>([]);
+  const [showOnWebsite, setShowOnWebsite] = useState(true);
+  const [variants, setVariants] = useState<Array<{ id?: string; name: string; price: number | ''; websitePrice: number | ''; costPrice: number | ''; isDefault: boolean }>>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
@@ -36,14 +37,16 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       setName(product.name || '');
       setDescription(product.description || '');
       setIsKitchenItem(product.isKitchenItem ?? true);
+      setShowOnWebsite(product.showOnWebsite ?? true);
       setVariants(
         product.variants?.map((v: any) => ({
           id: v.id,
           name: v.name,
           price: Number(v.price),
+          websitePrice: v.websitePrice !== undefined && v.websitePrice !== null ? Number(v.websitePrice) : '',
           costPrice: v.costPrice !== undefined && v.costPrice !== null ? Number(v.costPrice) : '',
           isDefault: v.isDefault ?? false,
-        })) || [{ name: 'Regular', price: '', costPrice: '', isDefault: true }]
+        })) || [{ name: 'Regular', price: '', websitePrice: '', costPrice: '', isDefault: true }]
       );
       setSelectedFile(null);
       setPreviewUrl(product.imageUrl || null);
@@ -83,7 +86,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const handleAddVariant = () => {
     setVariants((prev) => [
       ...prev,
-      { name: '', price: '', costPrice: '', isDefault: false },
+      { name: '', price: '', websitePrice: '', costPrice: '', isDefault: false },
     ]);
   };
 
@@ -109,6 +112,10 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         setError(`Please enter a valid price for "${v.name}"`);
         return;
       }
+      if (v.websitePrice !== '' && (typeof v.websitePrice !== 'number' || v.websitePrice <= 0)) {
+        setError(`Website price must be greater than zero for "${v.name}"`);
+        return;
+      }
     }
 
     setLoading(true);
@@ -120,10 +127,12 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         name: name.trim(),
         description: description.trim() || null,
         isKitchenItem,
+        showOnWebsite,
         variants: variants.map((v) => ({
           id: v.id,
           name: v.name.trim(),
           price: Number(v.price),
+          websitePrice: typeof v.websitePrice === 'number' ? v.websitePrice : null,
           costPrice: typeof v.costPrice === 'number' ? v.costPrice : 0,
         })),
       });
@@ -328,6 +337,23 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
             </label>
           </div>
 
+          {/* Show on Website Toggle */}
+          <div className="px-3 py-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Globe size={15} className="text-cafe-mocha" />
+              <span className="text-xs font-bold text-cafe-black">Show on Website</span>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showOnWebsite}
+                onChange={(e) => setShowOnWebsite(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cafe-black"></div>
+            </label>
+          </div>
+
           {/* Sizes / Variants & Prices */}
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
@@ -348,9 +374,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
               {variants.map((v, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center gap-2"
+                  className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex flex-wrap items-center gap-2"
                 >
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-[100px]">
                     <input
                       type="text"
                       value={v.name}
@@ -374,7 +400,20 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                       min={1}
                     />
                   </div>
-                  <div className="w-24 flex items-center">
+                  <div className="w-24 flex items-center" title="Optional Website Price Override">
+                    <span className="text-[10px] font-bold text-cafe-grey mr-1">Web</span>
+                    <input
+                      type="number"
+                      value={v.websitePrice}
+                      onChange={(e) =>
+                        handleVariantChange(idx, 'websitePrice', e.target.value === '' ? '' : Number(e.target.value))
+                      }
+                      placeholder="Same"
+                      className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
+                      min={1}
+                    />
+                  </div>
+                  <div className="w-22 flex items-center">
                     <span className="text-[10px] font-bold text-cafe-grey mr-1">Cost</span>
                     <input
                       type="number"

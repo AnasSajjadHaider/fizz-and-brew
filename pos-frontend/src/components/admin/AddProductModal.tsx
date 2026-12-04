@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, Trash2, ShoppingBag, Coffee, Camera, Upload } from 'lucide-react';
+import { X, Plus, Trash2, ShoppingBag, Coffee, Camera, Upload, Globe } from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 
 interface AddProductModalProps {
@@ -13,6 +13,7 @@ interface AddProductModalProps {
 interface VariantRow {
   name: string;
   price: number | '';
+  websitePrice: number | '';
   costPrice: number | '';
   isDefault: boolean;
 }
@@ -28,8 +29,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isKitchenItem, setIsKitchenItem] = useState(true);
+  const [showOnWebsite, setShowOnWebsite] = useState(true);
   const [variants, setVariants] = useState<VariantRow[]>([
-    { name: 'Regular', price: '', costPrice: '', isDefault: true },
+    { name: 'Regular', price: '', websitePrice: '', costPrice: '', isDefault: true },
   ]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -44,7 +46,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       setName('');
       setDescription('');
       setIsKitchenItem(true);
-      setVariants([{ name: 'Regular', price: '', costPrice: '', isDefault: true }]);
+      setShowOnWebsite(true);
+      setVariants([{ name: 'Regular', price: '', websitePrice: '', costPrice: '', isDefault: true }]);
       setSelectedFile(null);
       setPreviewUrl(null);
       setError('');
@@ -73,7 +76,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const handleAddVariant = () => {
     setVariants((prev) => [
       ...prev,
-      { name: '', price: '', costPrice: '', isDefault: false },
+      { name: '', price: '', websitePrice: '', costPrice: '', isDefault: false },
     ]);
   };
 
@@ -117,6 +120,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         setError(`Please enter a valid price greater than zero for "${v.name}"`);
         return;
       }
+      if (v.websitePrice !== '' && (typeof v.websitePrice !== 'number' || v.websitePrice <= 0)) {
+        setError(`Website price must be greater than zero for "${v.name}"`);
+        return;
+      }
     }
 
     setLoading(true);
@@ -129,9 +136,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
         description: description.trim() || undefined,
         isKitchenItem,
         isAvailable: true,
+        showOnWebsite,
         variants: variants.map((v, idx) => ({
           name: v.name.trim(),
           price: Number(v.price),
+          websitePrice: typeof v.websitePrice === 'number' ? v.websitePrice : null,
           costPrice: typeof v.costPrice === 'number' ? v.costPrice : 0,
           isDefault: v.isDefault ?? idx === 0,
         })),
@@ -305,6 +314,23 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </label>
           </div>
 
+          {/* Show on Website Toggle */}
+          <div className="px-3 py-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Globe size={15} className="text-cafe-mocha" />
+              <span className="text-xs font-bold text-cafe-black">Show on Website</span>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showOnWebsite}
+                onChange={(e) => setShowOnWebsite(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cafe-black"></div>
+            </label>
+          </div>
+
           {/* Sizes / Variants & Prices Builder */}
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
@@ -325,9 +351,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               {variants.map((v, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex items-center gap-2"
+                  className="p-2.5 rounded-xl border border-cafe-border/80 bg-cafe-bg/40 flex flex-wrap items-center gap-2"
                 >
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-[100px]">
                     <input
                       type="text"
                       value={v.name}
@@ -351,7 +377,20 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                       min={1}
                     />
                   </div>
-                  <div className="w-24 flex items-center">
+                  <div className="w-24 flex items-center" title="Optional Website Price Override">
+                    <span className="text-[10px] font-bold text-cafe-grey mr-1">Web</span>
+                    <input
+                      type="number"
+                      value={v.websitePrice}
+                      onChange={(e) =>
+                        handleVariantChange(idx, 'websitePrice', e.target.value === '' ? '' : Number(e.target.value))
+                      }
+                      placeholder="Same"
+                      className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-cafe-surface text-xs font-semibold font-mono tabular-nums focus:border-cafe-black focus:outline-hidden"
+                      min={1}
+                    />
+                  </div>
+                  <div className="w-22 flex items-center">
                     <span className="text-[10px] font-bold text-cafe-grey mr-1">Cost</span>
                     <input
                       type="number"

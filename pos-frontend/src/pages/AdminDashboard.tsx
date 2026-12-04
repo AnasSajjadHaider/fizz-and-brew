@@ -9,6 +9,7 @@ import { ShiftsTab } from '../components/admin/ShiftsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { BackupSettingsPanel } from '../components/admin/BackupSettingsPanel';
+import { WebsiteSettingsPanel } from '../components/admin/WebsiteSettingsPanel';
 import { VendorsTab } from '../components/admin/VendorsTab';
 import { VendorPaymentsTab } from '../components/admin/VendorPaymentsTab';
 import { api } from '../services/api';
@@ -37,6 +38,7 @@ type TabType =
   | 'shifts'
   | 'coupons'
   | 'customers'
+  | 'website'
   | 'backup';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -59,6 +61,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       'shifts',
       'coupons',
       'customers',
+      'website',
       'backup',
     ];
     if (match && validTabs.includes(match[1] as TabType)) {
@@ -195,6 +198,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'shifts', label: 'Shifts' },
     { id: 'coupons', label: 'Coupons' },
     { id: 'customers', label: 'Customers' },
+    { id: 'website', label: 'Website' },
     { id: 'backup', label: 'Backup' },
   ];
 
@@ -439,6 +443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'shifts' && <ShiftsTab />}
             {activeTab === 'coupons' && <CouponsTab />}
             {activeTab === 'customers' && <CustomersTab />}
+            {activeTab === 'website' && <WebsiteSettingsPanel />}
             {activeTab === 'backup' && <BackupSettingsPanel />}
           </div>
         </main>

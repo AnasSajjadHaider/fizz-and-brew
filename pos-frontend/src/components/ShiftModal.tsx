@@ -7,7 +7,8 @@ interface ShiftModalProps {
   activeShift: any;
   onClose: () => void;
   onOpenShift: (openingFloat: number) => Promise<void>;
-  onCloseShift: (countedCash: number, notes?: string) => Promise<any>;
+  onCloseShift: (countedCash: number, notes?: string, force?: boolean) => Promise<any>;
+  onReviewPendingOnlineOrders?: () => void;
 }
 
 const roundCurrency = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -18,12 +19,14 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
   onClose,
   onOpenShift,
   onCloseShift,
+  onReviewPendingOnlineOrders,
 }) => {
   const [openingFloat, setOpeningFloat] = useState('5000');
   const [countedCash, setCountedCash] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
   const [shiftSummary, setShiftSummary] = useState<any>(null);
   const [error, setError] = useState<string>('');
+  const [pendingOnlineConflict, setPendingOnlineConflict] = useState<{ count: number; message: string } | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const timerDetails = useShiftTimerDetails(activeShift?.startTime);
@@ -34,6 +37,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
       setCountedCash('');
       setClosingNotes('');
       setError('');
+      setPendingOnlineConflict(null);
     }
   }, [isOpen]);
 
@@ -168,8 +172,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
   const hasValidCounted = countedCash.trim() !== '' && Number.isFinite(parsedCounted) && parsedCounted >= 0;
   const liveVariance = hasValidCounted ? roundCurrency(parsedCounted - expectedCash) : null;
 
-  const handleCloseShift = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const submitCloseShift = async (forceClose = false) => {
     if (!hasValidCounted) {
       setError('Enter a valid non-negative counted cash amount.');
       return;
@@ -177,17 +180,31 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
 
     setLoading(true);
     setError('');
+    setPendingOnlineConflict(null);
     try {
       const summary = await onCloseShift(
         roundCurrency(parsedCounted),
-        closingNotes.trim() || undefined
+        closingNotes.trim() || undefined,
+        forceClose
       );
       setShiftSummary(summary);
     } catch (err: any) {
-      setError(err.message || 'Failed to close shift');
+      if (err?.status === 409 && typeof err?.data?.pendingOnlineOrdersCount === 'number') {
+        setPendingOnlineConflict({
+          count: err.data.pendingOnlineOrdersCount,
+          message: err.message || `${err.data.pendingOnlineOrdersCount} pending online order(s) unresolved.`,
+        });
+      } else {
+        setError(err.message || 'Failed to close shift');
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCloseShift = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await submitCloseShift(false);
   };
 
   return (
@@ -339,6 +356,45 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({
           </div>
 
           {error && <p className="text-xs text-red-600 font-bold">{error}</p>}
+
+          {pendingOnlineConflict && (
+            <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 space-y-2.5 text-xs">
+              <div className="flex items-start gap-2 text-amber-950">
+                <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-extrabold">
+                    {pendingOnlineConflict.count} Pending Online Order{pendingOnlineConflict.count === 1 ? '' : 's'}
+                  </div>
+                  <p className="text-[11px] text-amber-800 mt-0.5 leading-snug">
+                    {pendingOnlineConflict.message}
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {onReviewPendingOnlineOrders && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingOnlineConflict(null);
+                      onClose();
+                      onReviewPendingOnlineOrders();
+                    }}
+                    className="flex-1 h-8 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    Review Online Orders
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => submitCloseShift(true)}
+                  className="flex-1 h-8 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {loading ? '...' : 'Force Close Shift'}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-2 pt-1">
             <button
