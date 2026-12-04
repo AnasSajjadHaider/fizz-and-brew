@@ -6,7 +6,8 @@
   "workspaces": [
     "shared",
     "backend",
-    "pos-frontend"
+    "pos-frontend",
+    "website"
   ],
   "scripts": {
     "build": "node node_modules/typescript/bin/tsc -b shared backend",
