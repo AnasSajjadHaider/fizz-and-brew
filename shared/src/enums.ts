@@ -114,3 +114,9 @@ export const SupplierBalanceType = {
 
 export type SupplierBalanceType = (typeof SupplierBalanceType)[keyof typeof SupplierBalanceType];
 
+export const OnlineFulfillmentType = {
+  PICKUP: 'PICKUP',
+  DELIVERY: 'DELIVERY',
+} as const;
+
+export type OnlineFulfillmentType = (typeof OnlineFulfillmentType)[keyof typeof OnlineFulfillmentType];

@@ -9,6 +9,7 @@ import {
   IngredientType,
   VendorPaymentMethod,
   SupplierBalanceType,
+  OnlineFulfillmentType,
 } from './enums.js';
 
 export const LoginSchema = z.object({
@@ -323,4 +324,45 @@ export const DeleteIngredientSchema = z.object({
 });
 export type DeleteIngredientInput = z.infer<typeof DeleteIngredientSchema>;
 
+export const CreatePublicOrderSchema = z
+  .object({
+    fulfillmentType: z.nativeEnum(OnlineFulfillmentType),
+    customerName: z.string().trim().min(2, 'Name must be at least 2 characters').max(80, 'Name too long'),
+    customerPhone: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/[\s-]+/g, ''))
+      .pipe(z.string().regex(/^(\+92|0)?3\d{9}$/, 'Enter a valid Pakistani mobile number')),
+    deliveryAddress: z.string().trim().max(300, 'Delivery address too long').optional(),
+    deliveryNotes: z.string().trim().max(250, 'Delivery notes too long').optional(),
+    promoCode: z.string().trim().max(40, 'Promo code too long').optional(),
+    idempotencyKey: z.string().uuid('Valid idempotency key is required'),
+    items: z.array(OrderItemInputSchema).min(1, 'Order must contain at least 1 item'),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.fulfillmentType === OnlineFulfillmentType.DELIVERY &&
+      (!data.deliveryAddress || data.deliveryAddress.length < 5)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Delivery address must be at least 5 characters for delivery orders',
+        path: ['deliveryAddress'],
+      });
+    }
+  });
+export type CreatePublicOrderInput = z.infer<typeof CreatePublicOrderSchema>;
+
+export const UpdateWebsiteConfigSchema = z.object({
+  isPaused: z.boolean(),
+  flatDeliveryFee: z.number().finite('Delivery fee must be a valid number').nonnegative('Delivery fee must be non-negative'),
+  couponsEnabled: z.boolean(),
+  cafePhone: z.string().trim().max(30, 'Phone number too long').optional().nullable(),
+});
+export type UpdateWebsiteConfigInput = z.infer<typeof UpdateWebsiteConfigSchema>;
+
+export const RejectOnlineOrderSchema = z.object({
+  reason: z.string().trim().min(1, 'Rejection reason is required').max(120, 'Reason too long'),
+});
+export type RejectOnlineOrderInput = z.infer<typeof RejectOnlineOrderSchema>;
 
