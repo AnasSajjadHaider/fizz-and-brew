@@ -8,7 +8,7 @@ import { HeroRibbonTicker } from '@/components/motion/HeroRibbonTicker';
 import { CupFrame } from '@/components/motion/CoffeeMotion';
 
 const FOOTER_LEFT_LINKS = [
-  { href: '/about', label: 'ABOUT' },
+  { href: '/', label: 'HOME' },
   { href: '/menu', label: 'MENU' },
   { href: '/track', label: 'TRACK ORDER' },
   { href: '/contact', label: 'CONTACT' },

@@ -10,7 +10,6 @@ import { useCartUI } from '@/context/CartUIContext';
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/menu', label: 'Menu' },
-  { href: '/about', label: 'About' },
   { href: '/track', label: 'Track Order' },
   { href: '/contact', label: 'Contact' },
 ];

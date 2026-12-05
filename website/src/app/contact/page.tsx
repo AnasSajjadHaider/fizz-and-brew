@@ -8,7 +8,6 @@ import { formatPhoneHref } from '@/lib/format';
 import {
   BlockReveal,
   HeroTitleReveal,
-  SectionHeadingReveal,
 } from '@/components/motion/CoffeeMotion';
 
 export default function ContactPage() {
@@ -126,36 +125,6 @@ export default function ContactPage() {
               </div>
             </div>
           </BlockReveal>
-        </div>
-      </section>
-
-      {/* Ambiance Banner */}
-      <section className="bg-warmWhite border-t border-hairline py-[60px] tablet:py-[80px]">
-        <div className="mx-auto max-w-content px-5 tablet:px-[30px] grid grid-cols-1 tablet:grid-cols-12 gap-8 items-center">
-          <div className="tablet:col-span-6 space-y-4">
-            <SectionHeadingReveal
-              text="SKIP THE LINE WITH LIVE ORDERING"
-              as="h2"
-              className="font-heading text-3xl tablet:text-4xl uppercase text-darkBrown"
-            />
-            <p className="font-body text-lg text-darkBrown/80">
-              Place your order from your phone before you arrive. We will notify you on
-              the live tracking page the moment your drinks hit the pickup counter.
-            </p>
-            <Link
-              href="/menu"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-pill bg-primary px-7 font-label text-lg uppercase tracking-wider text-darkBrown hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 transition-colors"
-            >
-              Order Now
-            </Link>
-          </div>
-          <div className="tablet:col-span-6 overflow-hidden rounded-card border border-hairline bg-white">
-            <img
-              src="/images/ambiance-1.png"
-              alt="Fizz & Brew Interior"
-              className="w-full h-[260px] tablet:h-[320px] object-cover"
-            />
-          </div>
         </div>
       </section>
     </div>
