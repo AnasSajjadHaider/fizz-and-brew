@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, ShoppingBag, X } from 'lucide-react';
@@ -20,22 +20,50 @@ export function Navbar() {
   const { itemCount, isHydrated } = useCart();
   const { openCart } = useCartUI();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      if (mobileOpen || currentY < 80) {
+        setHidden(false);
+        lastScrollY.current = currentY;
+        return;
+      }
+      const delta = currentY - lastScrollY.current;
+      if (delta > 6) {
+        setHidden(true);
+        lastScrollY.current = currentY;
+      } else if (delta < -6) {
+        setHidden(false);
+        lastScrollY.current = currentY;
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-darkBrown/95 backdrop-blur-sm text-textOnDark">
-      <div className="mx-auto flex h-[72px] max-w-content items-center justify-between px-5 tablet:px-[30px]">
+    <header
+      className={`sticky top-0 z-40 w-full bg-darkBrown text-textOnDark transition-transform duration-300 ease-out ${
+        hidden ? '-translate-y-full' : 'translate-y-0'
+      }`}
+    >
+      <div className="mx-auto flex h-[68px] max-w-content items-center justify-between px-5 tablet:px-[30px]">
         {/* Brand Logo */}
         <Link
           href="/"
-          className="flex min-h-[44px] items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          className="flex min-h-[40px] items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
           onClick={() => setMobileOpen(false)}
         >
           <img
-            src="/images/logo.png"
+            src="/images/logo-icon.png"
             alt="Fizz & Brew"
-            className="h-8 w-auto object-contain"
+            className="h-6 w-auto object-contain"
           />
-          <span className="font-heading text-sm tablet:text-base tracking-wide text-textOnDark uppercase">
+          <span className="font-label text-lg tracking-[0.08em] text-textOnDark uppercase">
             Fizz &amp; Brew
           </span>
         </Link>
@@ -43,7 +71,7 @@ export function Navbar() {
         {/* Desktop / Tablet Nav Links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden tablet:flex items-center gap-8"
+          className="hidden tablet:flex items-center gap-7"
         >
           {NAV_LINKS.map((link) => {
             const isActive =
@@ -54,8 +82,8 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`nav-link-underline font-label text-sm uppercase tracking-widest py-1.5 transition-colors ${
-                  isActive ? 'text-primary' : 'text-textOnDark/90 hover:text-primary'
+                className={`nav-link-underline font-label text-sm uppercase tracking-[0.14em] py-1 transition-colors ${
+                  isActive ? 'text-primary' : 'text-textOnDark hover:text-primary'
                 }`}
               >
                 {link.label}
@@ -65,16 +93,16 @@ export function Navbar() {
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={openCart}
             aria-label={`Open cart${isHydrated && itemCount > 0 ? ` with ${itemCount} items` : ''}`}
-            className="relative inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-2 rounded-pill border border-textOnDark/25 px-3 text-textOnDark hover:border-primary hover:text-primary transition-colors"
+            className="relative inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-pill border border-textOnDark/25 px-2 text-textOnDark hover:border-primary hover:text-primary transition-colors"
           >
-            <ShoppingBag className="h-4 w-4" />
+            <ShoppingBag className="h-3.5 w-3.5" />
             {isHydrated && itemCount > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-pill bg-primary px-1.5 font-label text-xs text-darkBrown">
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-pill bg-primary px-1 font-label text-[10px] text-darkBrown">
                 {itemCount}
               </span>
             )}
@@ -82,7 +110,7 @@ export function Navbar() {
 
           <Link
             href="/menu"
-            className="hidden tablet:inline-flex min-h-[40px] items-center justify-center rounded-pill bg-primary px-6 font-label text-sm uppercase tracking-widest text-darkBrown transition-colors duration-300 hover:bg-textOnDark"
+            className="hidden tablet:inline-flex h-[30px] items-center justify-center rounded-pill bg-primary px-4 font-label text-xs uppercase tracking-[0.12em] text-darkBrown transition-colors duration-300 hover:bg-textOnDark"
           >
             Order Now
           </Link>

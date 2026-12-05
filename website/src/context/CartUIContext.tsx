@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { fetchPublicConfig, type PublicConfigDTO } from '@/lib/api';
+import { fetchPublicConfig, fetchWebsiteMenu, type PublicConfigDTO } from '@/lib/api';
 
 interface CartUIContextValue {
   isCartOpen: boolean;
@@ -9,6 +9,7 @@ interface CartUIContextValue {
   closeCart: () => void;
   toggleCart: () => void;
   publicConfig: PublicConfigDTO | null;
+  menuTickerItems: string[];
   refreshPublicConfig: (init?: RequestInit) => Promise<void>;
 }
 
@@ -17,6 +18,7 @@ const CartUIContext = createContext<CartUIContextValue | undefined>(undefined);
 export function CartUIProvider({ children }: { children: React.ReactNode }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [publicConfig, setPublicConfig] = useState<PublicConfigDTO | null>(null);
+  const [menuTickerItems, setMenuTickerItems] = useState<string[]>([]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
@@ -33,6 +35,22 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void refreshPublicConfig();
+    void (async () => {
+      try {
+        const menu = await fetchWebsiteMenu();
+        const names = menu.categories
+          .flatMap((cat) => cat.products)
+          .filter((prod) => prod.isAvailable)
+          .map((prod) => prod.name.trim().toUpperCase())
+          .filter((name, idx, arr) => name.length > 0 && arr.indexOf(name) === idx)
+          .slice(0, 12);
+        if (names.length > 0) {
+          setMenuTickerItems(names);
+        }
+      } catch {
+        // Fallback to default ticker items if backend is unreachable
+      }
+    })();
   }, [refreshPublicConfig]);
 
   return (
@@ -43,6 +61,7 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
         closeCart,
         toggleCart,
         publicConfig,
+        menuTickerItems,
         refreshPublicConfig,
       }}
     >

@@ -371,14 +371,16 @@ export function CupHover({
 export function CupFrame({
   children,
   amplitude = 5,
+  duration = 3600,
   className = '',
 }: {
   children: React.ReactNode;
   amplitude?: number;
+  duration?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => cupFrame(ref.current, { amplitude }), [amplitude]);
+  useEffect(() => cupFrame(ref.current, { amplitude, duration }), [amplitude, duration]);
   return (
     <div ref={ref} className={className}>
       {children}
@@ -471,6 +473,7 @@ export function SectionHeadingReveal({
 
 /**
  * HeroTitleReveal: Per word · fade + 10px rise + 10px blur · spring 400/100 · 0.6s delay (on page load).
+ * Supports explicit "\n" line breaks.
  */
 export function HeroTitleReveal({
   text,
@@ -480,33 +483,54 @@ export function HeroTitleReveal({
   className?: string;
 }) {
   const shouldReduce = useReducedMotion();
-  const words = text.split(' ');
+  const lines = text.split('\n');
 
   if (shouldReduce) {
-    return <h1 className={className}>{text}</h1>;
+    return (
+      <h1 className={className}>
+        {lines.map((line, lIdx) => (
+          <React.Fragment key={lIdx}>
+            {line}
+            {lIdx < lines.length - 1 && <br />}
+          </React.Fragment>
+        ))}
+      </h1>
+    );
   }
 
+  let wordCounter = 0;
+
   return (
-    <h1 className={className} aria-label={text}>
-      {words.map((word, idx) => (
-        <React.Fragment key={idx}>
-          <motion.span
-            aria-hidden="true"
-            className="inline-block"
-            initial={{ opacity: 0, y: 10, filter: 'blur(10px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{
-              type: 'spring',
-              stiffness: 400,
-              damping: 100,
-              delay: 0.6 + idx * 0.08,
-            }}
-          >
-            {word}
-          </motion.span>
-          {idx < words.length - 1 && ' '}
-        </React.Fragment>
-      ))}
+    <h1 className={className} aria-label={text.replace(/\n/g, ' ')}>
+      {lines.map((line, lIdx) => {
+        const words = line.split(' ');
+        return (
+          <span key={lIdx} className="block">
+            {words.map((word, wIdx) => {
+              const idx = wordCounter++;
+              return (
+                <React.Fragment key={`${lIdx}-${wIdx}`}>
+                  <motion.span
+                    aria-hidden="true"
+                    className="inline-block"
+                    initial={{ opacity: 0, y: 10, filter: 'blur(10px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 400,
+                      damping: 100,
+                      delay: 0.6 + idx * 0.08,
+                    }}
+                  >
+                    {word}
+                  </motion.span>
+                  {wIdx < words.length - 1 && ' '}
+                </React.Fragment>
+              );
+            })}
+          </span>
+        );
+      })}
     </h1>
   );
 }
@@ -551,85 +575,104 @@ export function BlockReveal({
 }
 
 /**
- * CoffeeBeanIntro: Brief, crisp coffee-bean split reveal on initial home load.
+ * CoffeeBeanIntro: Full-screen brand preloader bar followed by the split coffee-bean curtain reveal.
  */
 export function CoffeeBeanIntro() {
   const shouldReduce = useReducedMotion();
-  const [visible, setVisible] = useState(true);
+  const [showLoader, setShowLoader] = useState(true);
+  const [showBean, setShowBean] = useState(true);
 
   useEffect(() => {
     if (shouldReduce) {
-      setVisible(false);
+      setShowLoader(false);
+      setShowBean(false);
       return;
     }
-    const timer = window.setTimeout(() => setVisible(false), 1150);
-    return () => window.clearTimeout(timer);
+    const loaderTimer = window.setTimeout(() => setShowLoader(false), 950);
+    const beanTimer = window.setTimeout(() => setShowBean(false), 2350);
+    return () => {
+      window.clearTimeout(loaderTimer);
+      window.clearTimeout(beanTimer);
+    };
   }, [shouldReduce]);
 
-  if (!visible || shouldReduce) return null;
+  if (shouldReduce) return null;
 
   return (
-    <motion.div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-darkBrown"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: 0 }}
-      transition={{ duration: 0.35, delay: 0.78, ease: 'easeOut' }}
-    >
-      <div className="relative flex items-center justify-center">
-        {/* Left Bean Half */}
-        <motion.svg
-          width="110"
-          height="220"
-          viewBox="0 0 110 220"
-          className="drop-shadow-2xl"
-          initial={{ x: 0, rotate: 0, opacity: 1 }}
-          animate={{ x: -160, rotate: -14, opacity: 0 }}
-          transition={{ duration: 0.65, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+    <>
+      {showLoader && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center bg-darkBrown px-6"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 0.25, delay: 0.7, ease: 'easeOut' }}
         >
-          <path
-            d="M108 10 C42 14, 12 62, 12 110 C12 158, 42 206, 108 210 C96 176, 94 144, 104 110 C112 76, 96 44, 108 10 Z"
-            fill="#6A3317"
-            stroke="#381D12"
-            strokeWidth="4"
-          />
-          <path
-            d="M84 36 C56 62, 54 158, 84 184"
-            fill="none"
-            stroke="#381D12"
-            strokeWidth="5"
-            strokeLinecap="round"
-            opacity="0.65"
-          />
-        </motion.svg>
+          <div className="flex flex-col items-center gap-4">
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/logo-icon.png"
+                alt="Fizz & Brew"
+                className="h-9 w-auto object-contain select-none"
+              />
+              <span className="font-heading text-xl uppercase tracking-wide text-textOnDark">
+                FIZZ &amp; BREW
+              </span>
+            </div>
 
-        {/* Right Bean Half */}
-        <motion.svg
-          width="110"
-          height="220"
-          viewBox="0 0 110 220"
-          className="-ml-2 drop-shadow-2xl"
-          initial={{ x: 0, rotate: 0, opacity: 1 }}
-          animate={{ x: 160, rotate: 14, opacity: 0 }}
-          transition={{ duration: 0.65, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            <div className="h-[2px] w-[150px] overflow-hidden rounded-pill bg-textOnDark/20">
+              <motion.div
+                className="h-full bg-primary"
+                initial={{ width: '0%' }}
+                animate={{ width: '100%' }}
+                transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+
+            <p className="font-label text-xs uppercase tracking-[0.25em] text-textOnDark/85">
+              FUEL YOUR MOMENT
+            </p>
+          </div>
+        </motion.div>
+      )}
+
+      {showBean && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 flex justify-center"
         >
-          <path
-            d="M2 10 C68 14, 98 62, 98 110 C98 158, 68 206, 2 210 C14 176, 16 144, 6 110 C-2 76, 14 44, 2 10 Z"
-            fill="#7B3C1C"
-            stroke="#381D12"
-            strokeWidth="4"
-          />
-          <path
-            d="M26 36 C54 62, 56 158, 26 184"
-            fill="none"
-            stroke="#381D12"
-            strokeWidth="5"
-            strokeLinecap="round"
-            opacity="0.65"
-          />
-        </motion.svg>
-      </div>
-    </motion.div>
+          <div className="relative flex h-full w-full max-w-[920px] overflow-hidden">
+            {/* Left Bean Curtain */}
+            <motion.div
+              className="relative flex h-full w-1/2 justify-end overflow-hidden bg-darkBrown"
+              initial={{ x: '0%' }}
+              animate={{ x: '-102%' }}
+              transition={{ duration: 1.15, delay: 0.9, ease: [0.65, 0, 0.35, 1] }}
+            >
+              <img
+                src="/images/hero-splash-left.png"
+                alt=""
+                className="h-full w-auto max-w-none object-contain select-none"
+              />
+            </motion.div>
+
+            {/* Right Bean Curtain */}
+            <motion.div
+              className="relative flex h-full w-1/2 justify-start overflow-hidden bg-darkBrown"
+              initial={{ x: '0%' }}
+              animate={{ x: '102%' }}
+              transition={{ duration: 1.15, delay: 0.9, ease: [0.65, 0, 0.35, 1] }}
+            >
+              <img
+                src="/images/hero-splash-right.png"
+                alt=""
+                className="h-full w-auto max-w-none object-contain select-none"
+              />
+            </motion.div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -652,12 +695,12 @@ function ScrollWordItem({
     return (
       <motion.span
         style={{ opacity }}
-        className="mx-2 inline-flex h-[36px] tablet:h-[46px] items-center justify-center rounded-pill bg-deepBrown px-4 align-middle border border-hairline"
+        className="mx-1.5 inline-flex h-[30px] w-[58px] tablet:h-[38px] tablet:w-[76px] overflow-hidden rounded-pill align-middle -translate-y-[2px]"
       >
         <img
           src={token.image}
           alt={token.alt}
-          className="h-6 tablet:h-8 w-auto object-contain"
+          className="h-full w-full object-cover select-none"
         />
       </motion.span>
     );
@@ -694,9 +737,9 @@ export function ScrollWordReveal({
           t.type === 'pill' ? (
             <span
               key={i}
-              className="mx-2 inline-flex h-[36px] tablet:h-[46px] items-center justify-center rounded-pill bg-deepBrown px-4 align-middle"
+              className="mx-1.5 inline-flex h-[30px] w-[58px] tablet:h-[38px] tablet:w-[76px] overflow-hidden rounded-pill align-middle -translate-y-[2px]"
             >
-              <img src={t.image} alt={t.alt} className="h-6 tablet:h-8 w-auto object-contain" />
+              <img src={t.image} alt={t.alt} className="h-full w-full object-cover select-none" />
             </span>
           ) : (
             <span key={i} className="inline-block mr-[0.28em]">
@@ -774,9 +817,9 @@ export function ScrollSpreadGallery({
         style={{ y: badgeY, opacity: badgeOpacity }}
         className="mb-6 flex justify-center"
       >
-        <div className="inline-flex items-center gap-3 rounded-pill bg-deepBrown px-5 py-2 text-textOnDark border border-primary/30">
+        <div className="inline-flex items-center gap-3 rounded-pill bg-darkBrown px-5 py-2 text-textOnDark border border-primary/30">
           <img src="/images/statement-pill-1.png" alt="" className="h-7 w-auto object-contain" />
-          <span className="font-heading text-lg tracking-wider uppercase text-textOnDark">
+          <span className="font-label text-lg tracking-wider uppercase text-textOnDark">
             FIZZ &amp; BREW
           </span>
           <img src="/images/statement-pill-2.png" alt="" className="h-7 w-auto object-contain" />

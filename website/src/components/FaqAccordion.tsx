@@ -10,29 +10,24 @@ export interface FaqItem {
 
 const DEFAULT_FAQS: FaqItem[] = [
   {
-    question: 'How does online ordering for pickup or delivery work?',
+    question: 'DO YOU OFFER TAKEAWAY AND GRAB-AND-GO ORDERS?',
     answer:
-      'Browse our live menu, customize your drink size, milk, or fizz add-ons, and check out as a guest in under 30 seconds. Your order goes straight to our baristas, and you can track every step live.',
+      'Yes! Order ahead online for quick counter pickup and enjoy your favorite drink on the go.',
   },
   {
-    question: 'Do I need to create an account to place an order?',
+    question: 'CAN I ORDER ONLINE FOR PICKUP OR DELIVERY?',
     answer:
-      'No account or password is required. Just enter your name and mobile number at checkout. We save your recent order numbers locally on your device so you can check status anytime.',
+      'Yes! Order directly from our menu for express pickup or doorstep delivery.',
   },
   {
-    question: 'How do I pay for my online order?',
+    question: 'DO YOU OFFER COMPLIMENTARY WI-FI AT THE CAFE?',
     answer:
-      'You can pay at the pickup counter or cash on delivery when your rider arrives. Your order total, tax, and delivery fee are shown clearly before you confirm.',
+      'Yes, enjoy cozy seating and complimentary high-speed Wi-Fi all day.',
   },
   {
-    question: 'What if an item sells out while it is in my cart?',
+    question: 'WHAT ARE YOUR OPENING HOURS?',
     answer:
-      'Our menu syncs directly with the cafe inventory. If an item sells out before you check out, we will highlight it in your cart and checkout screen so you can remove it or swap it.',
-  },
-  {
-    question: 'Can I customize my espresso or craft soda?',
-    answer:
-      'Yes! Tap any item on the menu to choose your size, sweetness, extra espresso shots, oat/almond milk, or signature fizz toppings.',
+      'We are open all 7 days from 9:00 AM to 3:00 AM.',
   },
 ];
 

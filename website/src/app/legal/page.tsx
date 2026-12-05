@@ -12,7 +12,7 @@ export default function LegalPage() {
           </p>
           <HeroTitleReveal
             text="PRIVACY & TERMS"
-            className="font-heading text-4xl tablet:text-6xl uppercase text-textOnDark"
+            className="font-label text-4xl tablet:text-6xl uppercase tracking-wide text-textOnDark"
           />
         </div>
       </section>
@@ -20,23 +20,16 @@ export default function LegalPage() {
       <section className="bg-white py-[60px] tablet:py-[80px]">
         <div className="mx-auto max-w-block px-5 tablet:px-[30px] space-y-10">
           <div className="rounded-card border border-hairline bg-warmWhite p-6 tablet:p-8 space-y-4">
-            <h2 className="font-heading text-2xl uppercase text-darkBrown">
+            <h2 className="font-label text-2xl uppercase tracking-wide text-darkBrown">
               Privacy Policy
             </h2>
             <div className="space-y-3 font-body text-base tablet:text-lg text-darkBrown/85 leading-relaxed">
               <p>
-                Fizz &amp; Brew respects your privacy. When you place a guest order online,
-                we collect only the details needed to prepare and fulfill your order: your
-                name, mobile phone number, and (for delivery orders) your delivery address
-                and notes.
+                We only ask for your name, phone number, and delivery address so we can
+                prepare and deliver your order smoothly.
               </p>
               <p>
-                Your active cart, recent order numbers, and saved guest details are stored
-                locally in your browser&apos;s <code>localStorage</code> for convenience so you
-                do not need to create an account or remember a password.
-              </p>
-              <p>
-                We do not sell or rent your phone number or order history to third parties.
+                We never sell or share your personal details with anyone outside Fizz &amp; Brew.
               </p>
             </div>
           </div>
@@ -45,19 +38,17 @@ export default function LegalPage() {
             id="terms"
             className="rounded-card border border-hairline bg-warmWhite p-6 tablet:p-8 space-y-4"
           >
-            <h2 className="font-heading text-2xl uppercase text-darkBrown">
+            <h2 className="font-label text-2xl uppercase tracking-wide text-darkBrown">
               Terms of Service
             </h2>
             <div className="space-y-3 font-body text-base tablet:text-lg text-darkBrown/85 leading-relaxed">
               <p>
-                All menu prices, taxes, and flat delivery fees are displayed in Pakistani
-                Rupees (PKR) before you submit your order. Menu availability syncs directly
-                with our live cafe inventory.
+                All prices and delivery charges are shown clearly in PKR before you confirm
+                your order.
               </p>
               <p>
-                Orders are subject to active cafe shift hours. If an item becomes
-                unavailable or an order cannot be fulfilled, our team will update your
-                tracking status with a reason and you may contact the cafe directly.
+                Orders are freshly prepared during our daily cafe hours (9:00 AM – 3:00 AM).
+                If an item is unavailable, our team will reach out right away.
               </p>
             </div>
           </div>

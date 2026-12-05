@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Clock, MapPin, Phone, ShoppingBag, Truck } from 'lucide-react';
+import { Clock, Mail, MapPin, Phone, ShoppingBag, Truck } from 'lucide-react';
 import { useCartUI } from '@/context/CartUIContext';
 import { formatPhoneHref } from '@/lib/format';
 import {
@@ -13,8 +13,8 @@ import {
 
 export default function ContactPage() {
   const { publicConfig } = useCartUI();
-  const cafePhone = publicConfig?.cafePhone ?? null;
-  const phoneHref = formatPhoneHref(cafePhone);
+  const cafePhone = publicConfig?.cafePhone || '+92 311 0044032';
+  const phoneHref = formatPhoneHref(cafePhone) || 'tel:+923110044032';
 
   return (
     <div className="w-full overflow-x-hidden">
@@ -26,12 +26,8 @@ export default function ContactPage() {
           </p>
           <HeroTitleReveal
             text="VISIT OR CALL FIZZ & BREW"
-            className="font-heading text-4xl tablet:text-6xl uppercase text-textOnDark leading-tight"
+            className="font-label text-4xl tablet:text-6xl uppercase tracking-wide text-textOnDark leading-tight"
           />
-          <p className="max-w-headingBlock font-body text-lg tablet:text-xl text-textOnDark/85">
-            Questions about an active order, allergens, or catering? Reach our counter
-            team directly.
-          </p>
         </div>
       </section>
 
@@ -45,25 +41,28 @@ export default function ContactPage() {
                   <Phone className="h-5 w-5" />
                 </div>
                 <h2 className="font-label text-2xl uppercase text-darkBrown">
-                  Cafe Counter Phone
+                  Phone &amp; Email
                 </h2>
                 <p className="font-body text-base text-darkBrown/80">
-                  Call our front counter directly for urgent order updates or pickup help.
+                  Call or email us directly for orders, table inquiries, or feedback.
                 </p>
               </div>
-              {cafePhone && phoneHref ? (
+              <div className="space-y-2.5">
                 <a
                   href={phoneHref}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-pill bg-primary px-6 font-label text-lg uppercase tracking-wider text-darkBrown hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 transition-colors"
+                  className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-pill bg-primary px-5 font-label text-base uppercase tracking-wider text-darkBrown hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 transition-colors"
                 >
                   <Phone className="h-4 w-4" />
                   <span>{cafePhone}</span>
                 </a>
-              ) : (
-                <p className="rounded-faq border border-hairline bg-white px-4 py-3 font-body text-sm text-darkBrown/75">
-                  Counter phone line is available during active cafe hours.
-                </p>
-              )}
+                <a
+                  href="mailto:fizzandbrew1@gmail.com"
+                  className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-pill border border-hairline bg-white px-5 font-body text-sm font-medium text-darkBrown hover:border-darkBrown transition-colors"
+                >
+                  <Mail className="h-4 w-4 shrink-0" />
+                  <span>fizzandbrew1@gmail.com</span>
+                </a>
+              </div>
             </div>
           </BlockReveal>
 
@@ -77,8 +76,7 @@ export default function ContactPage() {
                   Opening Hours
                 </h2>
                 <p className="font-body text-base text-darkBrown/80">
-                  Open daily from 8:00 AM to 11:30 PM. Online ordering automatically syncs
-                  with our live cafe shift status.
+                  Open all days from 9:00 AM to 3:00 AM.
                 </p>
               </div>
               <div className="rounded-faq border border-hairline bg-white px-4 py-3 font-label text-base uppercase text-darkBrown">

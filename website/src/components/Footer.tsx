@@ -15,7 +15,7 @@ const FOOTER_LEFT_LINKS = [
 ];
 
 export function Footer() {
-  const { publicConfig } = useCartUI();
+  const { publicConfig, menuTickerItems } = useCartUI();
   const cafePhone = publicConfig?.cafePhone ?? null;
   const phoneHref = formatPhoneHref(cafePhone);
 
@@ -23,7 +23,11 @@ export function Footer() {
     <footer className="w-full bg-darkBrown text-textOnDark overflow-hidden">
       {/* Curved Ribbon Ticker across top of Footer */}
       <div className="w-full pt-4">
-        <HeroRibbonTicker separator="  -  " speed={65} />
+        <HeroRibbonTicker
+          items={menuTickerItems.length > 0 ? menuTickerItems : undefined}
+          separator="  -  "
+          speed={65}
+        />
       </div>
 
       {/* 3-Column Middle: Left Links | Center Splash Cup | Right Info */}
@@ -59,19 +63,13 @@ export function Footer() {
           {/* Right Hours / Contact Column */}
           <div className="flex flex-col items-center tablet:items-end gap-2.5 text-center tablet:text-right">
             <span className="font-label text-sm uppercase tracking-widest text-textOnDark/90">
-              DAILY: 8AM – 11:30PM
+              ALL DAYS OPEN: 9AM – 3AM
             </span>
             <Link
               href="/menu"
               className="nav-link-underline font-label text-sm uppercase tracking-widest text-primary hover:text-textOnDark transition-colors py-1"
             >
-              EXPRESS PICKUP
-            </Link>
-            <Link
-              href="/menu"
-              className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
-            >
-              LOCAL DELIVERY
+              ORDER
             </Link>
             {cafePhone && phoneHref ? (
               <a
@@ -85,7 +83,7 @@ export function Footer() {
                 href="/contact"
                 className="nav-link-underline font-label text-sm uppercase tracking-widest text-textOnDark/90 hover:text-primary transition-colors py-1"
               >
-                VISIT ROASTERY
+                LOCATION
               </Link>
             )}
           </div>
@@ -106,10 +104,10 @@ export function Footer() {
       </div>
 
       {/* Massive Full-Width Display Wordmark */}
-      <div className="w-full px-2 pt-2 leading-none select-none overflow-hidden">
+      <div className="w-full px-3 pt-2 pb-4 tablet:pb-6 select-none overflow-hidden">
         <p
           aria-hidden="true"
-          className="font-heading uppercase text-textOnDark text-center whitespace-nowrap text-[clamp(3.2rem,14vw,12.5rem)] leading-[0.82] tracking-tight translate-y-[6%]"
+          className="font-label uppercase text-textOnDark text-center whitespace-nowrap text-[clamp(3.4rem,16vw,14.5rem)] leading-[0.92] tracking-[0.02em]"
         >
           FIZZ &amp; BREW
         </p>

@@ -161,7 +161,7 @@ export function MenuClient({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search espresso, cold brew, fizz, pastries..."
+              placeholder="Search item..."
               className="w-full min-h-[48px] rounded-pill border border-hairline bg-warmWhite pl-12 pr-5 font-body text-base text-darkBrown placeholder:text-darkBrown/50 focus:border-darkBrown focus:outline-none"
             />
           </div>

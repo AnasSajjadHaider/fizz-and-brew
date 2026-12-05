@@ -4,7 +4,7 @@ import type {
   OrderStatus,
 } from '@fizz-and-brew/shared';
 
-const DEFAULT_API_URL = 'http://localhost:3001/api';
+const DEFAULT_API_URL = 'http://localhost:5000/api';
 
 export function getApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
