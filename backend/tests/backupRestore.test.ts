@@ -4,6 +4,7 @@ import { app } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
 import {
   exportDatabaseSnapshot,
+  getMsUntilNextRun,
   restoreDatabaseSnapshot,
 } from '../src/services/backup.service.js';
 
@@ -51,6 +52,22 @@ describe('Backup Restore Service', () => {
     const unitsAfter = await prisma.unit.findMany();
     expect(unitsAfter.length).toBe(snapshot.data.units.length);
   }, 60000);
+
+  it('calculates exact delay until next scheduled backup without polling', () => {
+    // 10:00 AM today, schedule is 23:00 -> 13 hours (46,800,000 ms)
+    const morning = new Date(2026, 10, 20, 10, 0, 0, 0);
+    expect(getMsUntilNextRun('23:00', null, morning)).toBe(13 * 60 * 60 * 1000);
+
+    // 23:30 today, lastBackupAt is null -> missed today's 23:00 -> due immediately (0 ms)
+    const lateNight = new Date(2026, 10, 20, 23, 30, 0, 0);
+    expect(getMsUntilNextRun('23:00', null, lateNight)).toBe(0);
+
+    // 23:30 today, already backed up at 23:05 today -> next run is tomorrow 23:00 (23h 30m)
+    const backedUpToday = new Date(2026, 10, 20, 23, 5, 0, 0);
+    expect(getMsUntilNextRun('23:00', backedUpToday, lateNight)).toBe(
+      (23 * 60 + 30) * 60 * 1000
+    );
+  });
 });
 
 describe('POST /api/admin/backup/restore', () => {

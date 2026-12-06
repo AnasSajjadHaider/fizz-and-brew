@@ -1,4 +1,6 @@
 import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import { ShiftAccountingService } from '../services/ShiftAccountingService.js';
 import { OpenShiftSchema, CashMovementSchema, CloseShiftSchema } from '@fizz-and-brew/shared';
@@ -436,4 +438,70 @@ export async function closeShift(req: Request, res: Response) {
   invalidateAnalyticsCache();
 
   return res.json({ summary: result.summary });
+}
+
+const DeleteShiftSchema = z.object({
+  adminPassword: z.string().min(1, 'Admin password is required'),
+});
+
+export async function deleteShift(req: Request, res: Response) {
+  const shiftId = req.params.id;
+  if (!shiftId) {
+    return res.status(400).json({ error: 'Shift ID is required' });
+  }
+
+  const parsed = DeleteShiftSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Admin password is required' });
+  }
+
+  const userId = req.user?.userId;
+  if (!userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const adminUser = await prisma.user.findUnique({ where: { id: userId } });
+  if (!adminUser || !adminUser.isActive || adminUser.role !== 'SUPER_ADMIN') {
+    return res.status(403).json({ error: 'Forbidden: SUPER_ADMIN access required' });
+  }
+
+  const passwordValid = await bcrypt.compare(parsed.data.adminPassword, adminUser.passwordHash);
+  if (!passwordValid) {
+    return res.status(401).json({ error: 'Invalid Admin password' });
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const shift = await tx.shift.findUnique({
+      where: { id: shiftId },
+      select: { id: true, status: true },
+    });
+
+    if (!shift) {
+      return { error: 'Shift not found', status: 404 as const };
+    }
+
+    if (shift.status === 'OPEN') {
+      return { error: 'Cannot delete an active OPEN shift. Close the shift first.', status: 409 as const };
+    }
+
+    // Preserve sales and vendor ledger history by unlinking optional shiftId references
+    await tx.order.updateMany({ where: { shiftId }, data: { shiftId: null } });
+    await tx.vendorPayment.updateMany({ where: { shiftId }, data: { shiftId: null } });
+    await tx.vendorReturn.updateMany({ where: { shiftId }, data: { shiftId: null } });
+
+    // Remove cash movements belonging strictly to this shift
+    await tx.cashMovement.deleteMany({ where: { shiftId } });
+
+    await tx.shift.delete({ where: { id: shiftId } });
+    return { status: 200 as const };
+  });
+
+  if ('error' in result) {
+    return res.status(result.status).json({ error: result.error });
+  }
+
+  bumpActiveShiftVersion();
+  invalidateAnalyticsCache();
+
+  return res.json({ success: true, message: 'Shift deleted successfully' });
 }

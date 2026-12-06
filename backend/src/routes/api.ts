@@ -38,6 +38,7 @@ import {
   getActiveShift,
   recordCashMovement,
   closeShift,
+  deleteShift,
 } from '../controllers/shiftController.js';
 import {
   getMenu,
@@ -138,6 +139,7 @@ router.post('/users', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createSt
 
 // --- Super Admin Portal & Auditing Routes ---
 router.get('/admin/shifts/history', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getShiftHistory);
+router.delete('/admin/shifts/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteShift);
 router.get('/admin/analytics/summary', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getAnalyticsSummary);
 router.put('/admin/users/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateStaffUser);
 router.post('/admin/users/:id/toggle', requireAuth, requireRole([UserRole.SUPER_ADMIN]), toggleUserStatus);

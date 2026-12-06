@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi, ShiftHistoryItem } from '../../services/adminApi';
 import { ShiftDetailModal } from './ShiftDetailModal';
-import { Search, RefreshCw, Clock, Eye } from 'lucide-react';
+import { Search, RefreshCw, Clock, Eye, Trash2, AlertTriangle, X } from 'lucide-react';
 
 export const ShiftsTab: React.FC = () => {
   // SWR: Initialize instantly from cache
@@ -23,6 +23,10 @@ export const ShiftsTab: React.FC = () => {
   });
   const [selectedShift, setSelectedShift] = useState<ShiftHistoryItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [shiftToDelete, setShiftToDelete] = useState<ShiftHistoryItem | null>(null);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   const fetchShifts = async (isManual = false) => {
@@ -46,6 +50,33 @@ export const ShiftsTab: React.FC = () => {
   const handleOpenDetail = (shift: ShiftHistoryItem) => {
     setSelectedShift(shift);
     setIsModalOpen(true);
+  };
+
+  const handleOpenDelete = (shift: ShiftHistoryItem) => {
+    setShiftToDelete(shift);
+    setDeletePassword('');
+    setDeleteError('');
+  };
+
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shiftToDelete || !deletePassword.trim() || deleting) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await adminApi.deleteShift(shiftToDelete.id, deletePassword);
+      setShifts((prev) => {
+        const next = prev.filter((item) => item.id !== shiftToDelete.id);
+        sessionStorage.setItem('fb_cache_shifts', JSON.stringify(next));
+        return next;
+      });
+      setShiftToDelete(null);
+      setDeletePassword('');
+    } catch (err: any) {
+      setDeleteError(err.message || 'Failed to delete shift');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const parsedMinVariance = minVariance.trim() !== '' ? Number(minVariance) : null;
@@ -243,14 +274,26 @@ export const ShiftsTab: React.FC = () => {
                     )}
                   </div>
 
-                  <button
-                    onClick={() => handleOpenDetail(s)}
-                    title="Audit"
-                    aria-label="View Shift Audit"
-                    className="w-9 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                  >
-                    <Eye size={14} />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => handleOpenDetail(s)}
+                      title="Audit"
+                      aria-label="View Shift Audit"
+                      className="w-9 h-9 rounded-xl border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <Eye size={14} />
+                    </button>
+                    {s.status === 'CLOSED' && (
+                      <button
+                        onClick={() => handleOpenDelete(s)}
+                        title="Delete Shift"
+                        aria-label="Delete Shift"
+                        className="w-9 h-9 rounded-xl border border-red-200 bg-red-50/70 text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -353,14 +396,26 @@ export const ShiftsTab: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => handleOpenDetail(s)}
-                          title="Audit"
-                          aria-label="View Shift Audit"
-                          className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center ml-auto transition-colors cursor-pointer"
-                        >
-                          <Eye size={13} />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleOpenDetail(s)}
+                            title="Audit"
+                            aria-label="View Shift Audit"
+                            className="w-7 h-7 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-black hover:text-cafe-bg hover:border-cafe-black inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Eye size={13} />
+                          </button>
+                          {s.status === 'CLOSED' && (
+                            <button
+                              onClick={() => handleOpenDelete(s)}
+                              title="Delete Shift"
+                              aria-label="Delete Shift"
+                              className="w-7 h-7 rounded-lg border border-red-200 bg-red-50/70 text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -377,6 +432,94 @@ export const ShiftsTab: React.FC = () => {
         shift={selectedShift}
         tolerance={tolerance}
       />
+
+      {shiftToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-cafe-border bg-cafe-bg shadow-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-cafe-border bg-cafe-surface flex items-center justify-between">
+              <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
+                <Trash2 size={16} />
+                <span>Delete Shift Record</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => !deleting && setShiftToDelete(null)}
+                className="w-7 h-7 rounded-lg hover:bg-cafe-bg inline-flex items-center justify-center text-cafe-grey cursor-pointer"
+                aria-label="Close"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDelete} className="p-5 space-y-4">
+              <div className="rounded-xl border border-cafe-border bg-cafe-surface/70 p-3 text-xs space-y-1">
+                <div className="font-bold text-cafe-black">
+                  {shiftToDelete.cashierName} <span className="font-mono text-cafe-grey font-normal">@{shiftToDelete.cashierUsername}</span>
+                </div>
+                <div className="text-cafe-grey">
+                  Opened: {new Date(shiftToDelete.startTime).toLocaleString()}
+                </div>
+                <div className="flex items-center gap-4 pt-1 font-mono text-[11px]">
+                  <span>Float: Rs. {shiftToDelete.openingFloat.toLocaleString()}</span>
+                  <span>Cash: Rs. {shiftToDelete.cashSales.toLocaleString()}</span>
+                </div>
+              </div>
+
+              {shiftToDelete.ordersCount > 0 ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" />
+                  <div>
+                    This shift has <strong>{shiftToDelete.ordersCount}</strong> paid order(s). Deleting removes this shift and its cash movements; orders stay preserved in Sales History.
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-cafe-grey">
+                  This will permanently delete this closed shift and its cash movements.
+                </p>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-cafe-grey mb-1.5">
+                  Admin Password
+                </label>
+                <input
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter Super Admin password"
+                  autoFocus
+                  required
+                  className="w-full px-3 py-2 rounded-xl border border-cafe-border bg-cafe-surface text-xs focus:outline-none focus:border-cafe-black"
+                />
+              </div>
+
+              {deleteError && (
+                <div className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShiftToDelete(null)}
+                  disabled={deleting}
+                  className="px-4 py-2 rounded-xl border border-cafe-border bg-cafe-surface text-xs font-bold hover:bg-cafe-bg cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deleting || !deletePassword.trim()}
+                  className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {deleting ? 'Deleting...' : 'Delete Shift'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

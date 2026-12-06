@@ -323,10 +323,13 @@ export async function runBackup(trigger: BackupTrigger) {
     });
 
     if (anyOk) {
-      await prisma.backupConfig.update({
+      const updatedConfig = await prisma.backupConfig.update({
         where: { id: 1 },
         data: { lastBackupAt: now },
       });
+      if (schedulerStarted) {
+        scheduleNextBackup(updatedConfig);
+      }
     }
 
     return log;
@@ -335,45 +338,106 @@ export async function runBackup(trigger: BackupTrigger) {
   }
 }
 
+export function getMsUntilNextRun(
+  scheduleTime: string,
+  lastBackupAt: Date | null,
+  now: Date = new Date()
+): number | null {
+  const [hourStr, minStr] = scheduleTime.split(':');
+  const hour = Number(hourStr);
+  const minute = Number(minStr);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return null;
+
+  if (isCatchupNeeded(scheduleTime, lastBackupAt, now)) {
+    return 0;
+  }
+
+  const nextRun = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute,
+    0,
+    0
+  );
+  if (now >= nextRun) {
+    nextRun.setDate(nextRun.getDate() + 1);
+  }
+
+  return Math.max(1000, nextRun.getTime() - now.getTime());
+}
+
+let schedulerTimer: NodeJS.Timeout | null = null;
+let schedulerStarted = false;
+
+export function scheduleNextBackup(config: {
+  scheduleTime: string;
+  localEnabled: boolean;
+  gdriveEnabled: boolean;
+  lastBackupAt: Date | null;
+}): void {
+  if (schedulerTimer) {
+    clearTimeout(schedulerTimer);
+    schedulerTimer = null;
+  }
+
+  if (!config.localEnabled && !config.gdriveEnabled) return;
+
+  const delayMs = getMsUntilNextRun(config.scheduleTime, config.lastBackupAt, new Date());
+  if (delayMs === null) return;
+
+  schedulerTimer = setTimeout(async () => {
+    schedulerTimer = null;
+    try {
+      const freshConfig = await getOrCreateBackupConfig();
+      if (!freshConfig.localEnabled && !freshConfig.gdriveEnabled) return;
+
+      if (isCatchupNeeded(freshConfig.scheduleTime, freshConfig.lastBackupAt, new Date())) {
+        console.log('[Backup] Running scheduled daily backup...');
+        await runBackup('SCHEDULED');
+        console.log('[Backup] Scheduled daily backup completed.');
+      } else {
+        scheduleNextBackup(freshConfig);
+      }
+    } catch (err) {
+      console.error('[Backup] Scheduled backup failed:', err);
+      // Retry in 15 minutes on transient failure instead of polling every 60s
+      schedulerTimer = setTimeout(() => {
+        void checkAndRunCatchupBackup();
+      }, 15 * 60_000);
+    }
+  }, delayMs);
+}
+
 export async function checkAndRunCatchupBackup(): Promise<void> {
   try {
     const config = await getOrCreateBackupConfig();
-    if (!config.localEnabled && !config.gdriveEnabled) return;
+    if (!config.localEnabled && !config.gdriveEnabled) {
+      scheduleNextBackup(config);
+      return;
+    }
 
     if (isCatchupNeeded(config.scheduleTime, config.lastBackupAt, new Date())) {
       console.log('[Backup] Missed scheduled backup detected — running silent startup catch-up...');
       await runBackup('STARTUP_CATCHUP');
       console.log('[Backup] Silent startup catch-up completed.');
+    } else {
+      scheduleNextBackup(config);
     }
   } catch (err) {
     console.error('[Backup] Startup catch-up failed:', err);
   }
 }
 
-let schedulerTimer: NodeJS.Timeout | null = null;
-
 export function startBackupScheduler(): void {
-  if (schedulerTimer) return;
+  if (schedulerStarted) return;
+  schedulerStarted = true;
 
-  // Run silent catch-up check shortly after server boot
+  // Run silent catch-up check once shortly after server boot, then arm a single setTimeout
   setTimeout(() => {
     void checkAndRunCatchupBackup();
   }, 3000);
-
-  // Check every 60 seconds if scheduled time has arrived
-  schedulerTimer = setInterval(async () => {
-    try {
-      const config = await getOrCreateBackupConfig();
-      if (!config.localEnabled && !config.gdriveEnabled) return;
-      if (isCatchupNeeded(config.scheduleTime, config.lastBackupAt, new Date())) {
-        console.log('[Backup] Running scheduled daily backup...');
-        await runBackup('SCHEDULED');
-        console.log('[Backup] Scheduled daily backup completed.');
-      }
-    } catch (err) {
-      console.error('[Backup] Scheduled backup failed:', err);
-    }
-  }, 60_000);
 }
 
 const snapshotRowSchema = z.record(z.any());

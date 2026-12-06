@@ -339,6 +339,12 @@ export const adminApi = {
 
   getShiftHistory: () => adminRequest<{ shifts: ShiftHistoryItem[] }>('/admin/shifts/history'),
 
+  deleteShift: (id: string, adminPassword: string) =>
+    adminRequest<{ success: boolean; message: string }>(`/admin/shifts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ adminPassword }),
+    }),
+
   getAnalyticsSummary: (period: AnalyticsPeriod = 'today') =>
     adminRequest<AnalyticsSummary>(`/admin/analytics/summary?period=${encodeURIComponent(period)}`),
 

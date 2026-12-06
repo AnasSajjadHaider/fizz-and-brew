@@ -10,6 +10,7 @@ import {
   isBackupOrRestoreInProgress,
   restoreDatabaseSnapshot,
   runBackup,
+  scheduleNextBackup,
 } from '../services/backup.service';
 
 const updateBackupConfigSchema = z.object({
@@ -70,6 +71,8 @@ export async function updateBackupConfig(req: Request, res: Response): Promise<v
       where: { id: 1 },
       data,
     });
+
+    scheduleNextBackup(updated);
 
     res.json(maskConfig(updated));
   } catch (err) {
