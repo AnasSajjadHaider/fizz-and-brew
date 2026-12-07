@@ -91,7 +91,7 @@ export function CartDrawer() {
                 </p>
               </div>
               <Link
-                href="/menu"
+                href="/#menu"
                 onClick={closeCart}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-primary px-6 font-label text-base uppercase tracking-wider text-darkBrown hover:bg-textOnDark transition-colors"
               >

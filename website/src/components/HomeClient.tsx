@@ -3,14 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import { Coffee } from 'lucide-react';
-import type { WebsiteProductDTO } from '@/lib/api';
-import { formatPrice } from '@/lib/format';
+import type { WebsiteCategoryDTO } from '@/lib/api';
 import {
   BlockReveal,
   CoffeeBeanIntro,
   CupFrame,
-  CupHover,
   HeroTitleReveal,
   PhotoReveal,
   ScrollParallaxCup,
@@ -22,48 +19,8 @@ import {
 } from '@/components/motion/CoffeeMotion';
 import { HeroRibbonTicker } from '@/components/motion/HeroRibbonTicker';
 import { FaqAccordion } from '@/components/FaqAccordion';
-import { ProductModal } from '@/components/ProductModal';
-import { StickyMobileCartBar } from '@/components/StickyMobileCartBar';
+import { MenuClient } from '@/components/MenuClient';
 import { useCartUI } from '@/context/CartUIContext';
-
-const FALLBACK_SIGNATURES = [
-  {
-    id: 'sig-1',
-    name: 'Classic Latte',
-    price: 580,
-    image: '/images/hero-cup-1.png',
-  },
-  {
-    id: 'sig-2',
-    name: 'Signature Espresso',
-    price: 390,
-    image: '/images/hero-cup-2.png',
-  },
-  {
-    id: 'sig-3',
-    name: 'Caramel Macchiato',
-    price: 670,
-    image: '/images/hero-cup-3.png',
-  },
-  {
-    id: 'sig-4',
-    name: 'Vanilla Cold Brew',
-    price: 650,
-    image: '/images/choose-card-1.png',
-  },
-  {
-    id: 'sig-5',
-    name: 'Velvet Mocha',
-    price: 720,
-    image: '/images/choose-card-2.png',
-  },
-  {
-    id: 'sig-6',
-    name: 'Hazelnut Cappuccino',
-    price: 630,
-    image: '/images/choose-card-3.png',
-  },
-];
 
 const STATEMENT_TOKENS: StatementToken[] = [
   { type: 'word', text: 'AT' },
@@ -134,7 +91,7 @@ const BRANCHES = [
     image: '/images/ambiance-1.png',
     mapEmbedUrl: null as string | null,
     cta: 'ORDER PICKUP',
-    href: '/menu',
+    href: '/#menu',
     external: false,
   },
   {
@@ -169,20 +126,21 @@ const TESTIMONIALS = [
 ];
 
 export function HomeClient({
-  featuredProducts,
+  initialCategories,
+  initialFetchFailed,
   tickerItems = [],
 }: {
-  featuredProducts: WebsiteProductDTO[];
+  initialCategories: WebsiteCategoryDTO[];
+  initialFetchFailed: boolean;
   tickerItems?: string[];
 }) {
-  const { openCart, menuTickerItems } = useCartUI();
+  const { menuTickerItems } = useCartUI();
   const ribbonItems =
     tickerItems.length > 0
       ? tickerItems
       : menuTickerItems.length > 0
         ? menuTickerItems
         : undefined;
-  const [selectedProduct, setSelectedProduct] = useState<WebsiteProductDTO | null>(null);
   const [activeTestimonial, setActiveTestimonial] = useState(0);
 
   const cup1Ref = useRef<HTMLDivElement | null>(null);
@@ -230,8 +188,6 @@ export function HomeClient({
     }, 4500);
     return () => window.clearInterval(timer);
   }, []);
-
-  const hasLiveFeatured = featuredProducts.length > 0;
 
   return (
     <div className="w-full overflow-x-hidden">
@@ -343,103 +299,30 @@ export function HomeClient({
         </div>
       </section>
 
-      {/* 3. FIND YOUR PERFECT BREW — Clean 3x2 Menu Grid + Centered Yellow Pill */}
-      <section className="bg-white py-[60px] tablet:py-[90px]">
-        <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-12">
-          <div className="text-center">
-            <SectionHeadingReveal
-              text="FIND YOUR PERFECT BREW"
-              as="h2"
-              className="font-label text-4xl tablet:text-5xl desktop:text-[54px] uppercase leading-[1.08] tracking-[0.02em] text-darkBrown"
-            />
-          </div>
-
-          {hasLiveFeatured ? (
-            <div className="grid grid-cols-1 tablet:grid-cols-3 gap-6">
-              {featuredProducts.slice(0, 6).map((prod) => {
-                const defaultVar =
-                  prod.variants.find((v) => v.isDefault) ?? prod.variants[0];
-                const minPrice = prod.variants.reduce(
-                  (min, v) => (v.price < min ? v.price : min),
-                  defaultVar?.price ?? 0
-                );
-                const soldOut =
-                  !prod.isAvailable || prod.variants.every((v) => !v.isAvailable);
-
-                return (
-                  <CupHover key={prod.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProduct(prod)}
-                      className="group flex h-full w-full flex-col overflow-hidden rounded-card bg-warmWhite p-5 text-left transition-colors hover:bg-[#F2ECE4]"
-                    >
-                      <div className="relative flex h-56 w-full items-center justify-center overflow-hidden">
-                        {prod.imageUrl ? (
-                          <img
-                            src={prod.imageUrl}
-                            alt={prod.name}
-                            className="h-48 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <Coffee className="h-14 w-14 text-darkBrown/30" />
-                        )}
-                        {soldOut && (
-                          <span className="absolute right-0 top-0 rounded-pill bg-deepBrown px-3 py-1 font-label text-xs uppercase text-textOnDark">
-                            Sold Out
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-4 flex items-center justify-between gap-3 pt-2">
-                        <h3 className="font-label text-base tablet:text-lg uppercase tracking-wide text-darkBrown">
-                          {prod.name}
-                        </h3>
-                        <span className="font-label text-base tablet:text-lg text-darkBrown shrink-0">
-                          {formatPrice(minPrice)}
-                        </span>
-                      </div>
-                    </button>
-                  </CupHover>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 tablet:grid-cols-3 gap-6">
-              {FALLBACK_SIGNATURES.map((item) => (
-                <CupHover key={item.id}>
-                  <Link
-                    href="/menu"
-                    className="group flex h-full flex-col overflow-hidden rounded-card bg-warmWhite p-5 transition-colors hover:bg-[#F2ECE4]"
-                  >
-                    <div className="flex h-56 w-full items-center justify-center overflow-hidden">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-48 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="mt-4 flex items-center justify-between gap-3 pt-2">
-                      <h3 className="font-label text-base tablet:text-lg uppercase tracking-wide text-darkBrown">
-                        {item.name}
-                      </h3>
-                      <span className="font-label text-base tablet:text-lg text-darkBrown shrink-0">
-                        {formatPrice(item.price)}
-                      </span>
-                    </div>
-                  </Link>
-                </CupHover>
-              ))}
-            </div>
-          )}
-
-          <div className="flex justify-center pt-2">
-            <Link
-              href="/menu"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-primary px-8 font-label text-sm uppercase tracking-widest text-darkBrown transition-colors duration-300 hover:bg-darkBrown hover:text-textOnDark"
-            >
-              EXPLORE MENU
-            </Link>
-          </div>
+      {/* 3. LIVE CAFE MENU — Full Interactive Menu Embedded on Home */}
+      <section
+        id="menu"
+        className="bg-white py-[60px] tablet:py-[80px] border-t border-darkBrown/10 scroll-mt-20"
+      >
+        <div className="mx-auto max-w-content px-5 tablet:px-[30px] text-center space-y-3 mb-4">
+          <p className="font-label text-xs uppercase tracking-[0.22em] text-deepBrown/70">
+            LIVE CAFE MENU
+          </p>
+          <SectionHeadingReveal
+            text="CRAFT BREWS & FIZZ"
+            as="h2"
+            className="font-label text-4xl tablet:text-5xl desktop:text-[54px] uppercase leading-[1.08] tracking-[0.02em] text-darkBrown"
+          />
+          <p className="mx-auto max-w-headingBlock font-body text-sm tablet:text-base text-darkBrown/75">
+            Tap any drink or bite to customize size, milk, or fizz add-ons.
+          </p>
         </div>
+
+        <MenuClient
+          initialCategories={initialCategories}
+          initialFetchFailed={initialFetchFailed}
+          embedded
+        />
       </section>
 
       {/* 4. EVERY CUP, PERFECTLY BREWED — 4 Dark Feature Cards Around Centered Floating Cup */}
@@ -695,12 +578,6 @@ export function HomeClient({
         </div>
       </section>
 
-      <ProductModal
-        product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
-        onAdded={openCart}
-      />
-      <StickyMobileCartBar />
     </div>
   );
 }

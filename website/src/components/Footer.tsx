@@ -9,7 +9,7 @@ import { CupFrame } from '@/components/motion/CoffeeMotion';
 
 const FOOTER_LEFT_LINKS = [
   { href: '/', label: 'HOME' },
-  { href: '/menu', label: 'MENU' },
+  { href: '/#menu', label: 'MENU' },
   { href: '/track', label: 'TRACK ORDER' },
   { href: '/contact', label: 'CONTACT' },
 ];
@@ -66,7 +66,7 @@ export function Footer() {
               ALL DAYS OPEN: 9AM – 3AM
             </span>
             <Link
-              href="/menu"
+              href="/#menu"
               className="nav-link-underline font-label text-sm uppercase tracking-widest text-primary hover:text-textOnDark transition-colors py-1"
             >
               ORDER

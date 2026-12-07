@@ -9,7 +9,7 @@ import { useCartUI } from '@/context/CartUIContext';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
-  { href: '/menu', label: 'Menu' },
+  { href: '/#menu', label: 'Menu' },
   { href: '/track', label: 'Track Order' },
   { href: '/contact', label: 'Contact' },
 ];
@@ -108,7 +108,7 @@ export function Navbar() {
           </button>
 
           <Link
-            href="/menu"
+            href="/#menu"
             className="hidden tablet:inline-flex h-[30px] items-center justify-center rounded-pill bg-primary px-4 font-label text-xs uppercase tracking-[0.12em] text-darkBrown transition-colors duration-300 hover:bg-textOnDark"
           >
             Order Now
@@ -152,7 +152,7 @@ export function Navbar() {
               );
             })}
             <Link
-              href="/menu"
+              href="/#menu"
               onClick={() => setMobileOpen(false)}
               className="mt-3 flex min-h-[48px] items-center justify-center rounded-pill bg-primary px-6 font-label text-lg uppercase tracking-wider text-darkBrown transition-colors hover:bg-textOnDark"
             >

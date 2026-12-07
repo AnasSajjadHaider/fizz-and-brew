@@ -784,6 +784,32 @@
       "norm_label": "modifiersmanagermodalprops"
     },
     {
+      "label": "PosOrdersModalProps",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L27",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal_posordersmodalprops",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "posordersmodalprops"
+    },
+    {
+      "label": "PosOrdersTab",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L25",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal_posorderstab",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "posorderstab"
+    },
+    {
       "label": "ProductModalProps",
       "file_type": "code",
       "source_file": "website/src/components/ProductModal.tsx",
@@ -1109,6 +1135,19 @@
       "norm_label": "tabtype"
     },
     {
+      "label": "CustomerLoyaltyItem",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L303",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_customerloyaltyitem",
+      "community": 114,
+      "community_name": "AdminDashboard.tsx",
+      "norm_label": "customerloyaltyitem"
+    },
+    {
       "label": "PromotionItem",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/adminApi.ts",
@@ -1135,56 +1174,69 @@
       "norm_label": "shifthistoryitem"
     },
     {
-      "label": "VendorAccountDrawerProps",
+      "label": "IngredientOption",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
-      "source_location": "L25",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L12",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_vendoraccountdrawerprops",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_ingredientoption",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "vendoraccountdrawerprops"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "ingredientoption"
     },
     {
-      "label": "PurchaseInvoiceRecord",
+      "label": "PurchaseInvoiceModalProps",
       "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L179",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L33",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_purchaseinvoicerecord",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaseinvoicemodalprops",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "purchaseinvoicerecord"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "purchaseinvoicemodalprops"
     },
     {
-      "label": "VendorLedgerEntryItem",
+      "label": "PurchaseLineDraft",
       "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L219",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L22",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_vendorledgerentryitem",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaselinedraft",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "vendorledgerentryitem"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "purchaselinedraft"
     },
     {
-      "label": "VendorLedgerResponse",
+      "label": "VendorAccountSummary",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L236",
+      "source_location": "L139",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_vendorledgerresponse",
+      "id": "pos_frontend_src_services_adminapi_vendoraccountsummary",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "vendorledgerresponse"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "vendoraccountsummary"
+    },
+    {
+      "label": "VendorPaymentRecord",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L202",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_vendorpaymentrecord",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "vendorpaymentrecord"
     },
     {
       "label": "CategoryHeroCardProps",
@@ -1196,73 +1248,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_pos_categoryherocard_categoryherocardprops",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "categoryherocardprops"
-    },
-    {
-      "label": "Product",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
-      "source_location": "L12",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_productcard_product",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "product"
-    },
-    {
-      "label": "ProductCardProps",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
-      "source_location": "L22",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_productcard_productcardprops",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "productcardprops"
-    },
-    {
-      "label": "ProductVariant",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
-      "source_location": "L5",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_productcard_productvariant",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "productvariant"
-    },
-    {
-      "label": "Category",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
-      "source_location": "L40",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_cashierpos_category",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "category"
-    },
-    {
-      "label": "WaiterTabletProps",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
-      "source_location": "L25",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_waitertablet_waitertabletprops",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "waitertabletprops"
     },
     {
       "label": "CategoryArt",
@@ -1274,7 +1261,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_categoryart",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "categoryart"
     },
     {
@@ -1681,43 +1668,17 @@
       "norm_label": "productvariant"
     },
     {
-      "label": "IngredientOption",
+      "label": "VendorAccountDrawerProps",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L12",
+      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
+      "source_location": "L25",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_ingredientoption",
+      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_vendoraccountdrawerprops",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "ingredientoption"
-    },
-    {
-      "label": "PurchaseInvoiceModalProps",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L33",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaseinvoicemodalprops",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "purchaseinvoicemodalprops"
-    },
-    {
-      "label": "PurchaseLineDraft",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L22",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaselinedraft",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "purchaselinedraft"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "vendoraccountdrawerprops"
     },
     {
       "label": "VendorFormModalProps",
@@ -1729,7 +1690,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorformmodal_vendorformmodalprops",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorformmodalprops"
     },
     {
@@ -1742,7 +1703,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorpaymentmodal_vendorpaymentmodalprops",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorpaymentmodalprops"
     },
     {
@@ -1755,7 +1716,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal_ingredientoption",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "ingredientoption"
     },
     {
@@ -1768,7 +1729,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal_returnlinedraft",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "returnlinedraft"
     },
     {
@@ -1781,8 +1742,21 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal_vendorreturnmodalprops",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorreturnmodalprops"
+    },
+    {
+      "label": "PurchaseInvoiceRecord",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L179",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_purchaseinvoicerecord",
+      "community": 18,
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "purchaseinvoicerecord"
     },
     {
       "label": "VendorAccountItem",
@@ -1794,34 +1768,34 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_adminapi_vendoraccountitem",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendoraccountitem"
     },
     {
-      "label": "VendorAccountSummary",
+      "label": "VendorLedgerEntryItem",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L139",
+      "source_location": "L219",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_vendoraccountsummary",
+      "id": "pos_frontend_src_services_adminapi_vendorledgerentryitem",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "vendoraccountsummary"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "vendorledgerentryitem"
     },
     {
-      "label": "VendorPaymentRecord",
+      "label": "VendorLedgerResponse",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L202",
+      "source_location": "L236",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_vendorpaymentrecord",
+      "id": "pos_frontend_src_services_adminapi_vendorledgerresponse",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "vendorpaymentrecord"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "vendorledgerresponse"
     },
     {
       "label": "EscPosGenerator",
@@ -1859,7 +1833,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addstaffmodal_addstaffmodalprops",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "addstaffmodalprops"
     },
     {
@@ -1872,7 +1846,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_editstaffmodal_editstaffmodalprops",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "editstaffmodalprops"
     },
     {
@@ -1885,7 +1859,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_stafftab_stafftabprops",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "stafftabprops"
     },
     {
@@ -1898,21 +1872,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_adminapi_staffuser",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "staffuser"
-    },
-    {
-      "label": "ShiftOrderTotals",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L12",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_shiftordertotals",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftordertotals"
     },
     {
       "label": "AuthUser",
@@ -1939,71 +1900,6 @@
       "community": 3,
       "community_name": "prisma.ts",
       "norm_label": "request"
-    },
-    {
-      "label": "OrderPaymentRecord",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L19",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_orderpaymentrecord",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "orderpaymentrecord"
-    },
-    {
-      "label": "ShiftAccountingService",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L26",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftaccountingservice"
-    },
-    {
-      "label": "ShiftReconciliationParams",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L8",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftreconciliationparams",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftreconciliationparams"
-    },
-    {
-      "label": "ShiftReconciliationResult",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L12",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftreconciliationresult",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftreconciliationresult"
-    },
-    {
-      "label": "ShiftTotals",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L1",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shifttotals",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shifttotals"
     },
     {
       "label": "PaperWidth",
@@ -2188,6 +2084,19 @@
       "norm_label": "orderdto"
     },
     {
+      "label": "AdminPasswordModalProps",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
+      "source_location": "L3",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_adminpasswordmodal_adminpasswordmodalprops",
+      "community": 69,
+      "community_name": "CashierPOS.tsx",
+      "norm_label": "adminpasswordmodalprops"
+    },
+    {
       "label": "CartItem",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/CartSidebar.tsx",
@@ -2264,32 +2173,6 @@
       "community": 69,
       "community_name": "CashierPOS.tsx",
       "norm_label": "orderreceiptpanelprops"
-    },
-    {
-      "label": "PosOrdersModalProps",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L27",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal_posordersmodalprops",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "posordersmodalprops"
-    },
-    {
-      "label": "PosOrdersTab",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L25",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal_posorderstab",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "posorderstab"
     },
     {
       "label": "TenderModalProps",
@@ -2446,6 +2329,45 @@
       "community": 75,
       "community_name": "publicOrderController.ts",
       "norm_label": "publicorderselected"
+    },
+    {
+      "label": "DiscountCalculationResult",
+      "file_type": "code",
+      "source_file": "backend/src/services/DiscountService.ts",
+      "source_location": "L8",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_services_discountservice_discountcalculationresult",
+      "community": 75,
+      "community_name": "publicOrderController.ts",
+      "norm_label": "discountcalculationresult"
+    },
+    {
+      "label": "DiscountService",
+      "file_type": "code",
+      "source_file": "backend/src/services/DiscountService.ts",
+      "source_location": "L13",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_services_discountservice_discountservice",
+      "community": 75,
+      "community_name": "publicOrderController.ts",
+      "norm_label": "discountservice"
+    },
+    {
+      "label": "PromotionRule",
+      "file_type": "code",
+      "source_file": "backend/src/services/DiscountService.ts",
+      "source_location": "L1",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_services_discountservice_promotionrule",
+      "community": 75,
+      "community_name": "publicOrderController.ts",
+      "norm_label": "promotionrule"
     },
     {
       "label": "FaqItem",
@@ -2773,6 +2695,19 @@
       "norm_label": "publicconfigdto"
     },
     {
+      "label": "ViewMode",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/App.tsx",
+      "source_location": "L10",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_app_viewmode",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "viewmode"
+    },
+    {
       "label": "AddIngredientModalProps",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/admin/AddIngredientModal.tsx",
@@ -2782,7 +2717,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addingredientmodal_addingredientmodalprops",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "addingredientmodalprops"
     },
     {
@@ -2795,7 +2730,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addingredientmodal_supplieroption",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "supplieroption"
     },
     {
@@ -2808,7 +2743,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addingredientmodal_unitoption",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "unitoption"
     },
     {
@@ -2821,73 +2756,138 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_inventorytab_ingredientitem",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "ingredientitem"
     },
     {
-      "label": "AdminPasswordModalProps",
+      "label": "StockAdjustmentModalProps",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
-      "source_location": "L3",
+      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
+      "source_location": "L17",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_adminpasswordmodal_adminpasswordmodalprops",
+      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodalprops",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
-      "norm_label": "adminpasswordmodalprops"
+      "community_name": "services/api.ts",
+      "norm_label": "stockadjustmentmodalprops"
     },
     {
-      "label": "DiscountCalculationResult",
+      "label": "StockLogEntry",
       "file_type": "code",
-      "source_file": "backend/src/services/DiscountService.ts",
+      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
+      "source_location": "L6",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stocklogentry",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "stocklogentry"
+    },
+    {
+      "label": "StockAdjustmentPayload",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L125",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_stockadjustmentpayload",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "stockadjustmentpayload"
+    },
+    {
+      "label": "VendorPaymentMethodType",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L121",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_vendorpaymentmethodtype",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "vendorpaymentmethodtype"
+    },
+    {
+      "label": "ShiftOrderTotals",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L14",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_shiftordertotals",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftordertotals"
+    },
+    {
+      "label": "OrderPaymentRecord",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L19",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_orderpaymentrecord",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "orderpaymentrecord"
+    },
+    {
+      "label": "ShiftAccountingService",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L26",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftaccountingservice"
+    },
+    {
+      "label": "ShiftReconciliationParams",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
       "source_location": "L8",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "backend_src_services_discountservice_discountcalculationresult",
+      "id": "backend_src_services_shiftaccountingservice_shiftreconciliationparams",
       "community": 93,
-      "community_name": "DiscountService.ts",
-      "norm_label": "discountcalculationresult"
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftreconciliationparams"
     },
     {
-      "label": "DiscountService",
+      "label": "ShiftReconciliationResult",
       "file_type": "code",
-      "source_file": "backend/src/services/DiscountService.ts",
-      "source_location": "L13",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L12",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "backend_src_services_discountservice_discountservice",
+      "id": "backend_src_services_shiftaccountingservice_shiftreconciliationresult",
       "community": 93,
-      "community_name": "DiscountService.ts",
-      "norm_label": "discountservice"
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftreconciliationresult"
     },
     {
-      "label": "PromotionRule",
+      "label": "ShiftTotals",
       "file_type": "code",
-      "source_file": "backend/src/services/DiscountService.ts",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
       "source_location": "L1",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
-      "id": "backend_src_services_discountservice_promotionrule",
+      "id": "backend_src_services_shiftaccountingservice_shifttotals",
       "community": 93,
-      "community_name": "DiscountService.ts",
-      "norm_label": "promotionrule"
-    },
-    {
-      "label": "ViewMode",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/App.tsx",
-      "source_location": "L10",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_app_viewmode",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "viewmode"
+      "community_name": "shiftController.ts",
+      "norm_label": "shifttotals"
     },
     {
       "label": "OrderItemRecord",
@@ -2899,7 +2899,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_orderstab_orderitemrecord",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "orderitemrecord"
     },
     {
@@ -2912,7 +2912,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_orderstab_orderrecord",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "orderrecord"
     },
     {
@@ -2925,7 +2925,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_thermalslipmodal_thermalslipmodalprops",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "thermalslipmodalprops"
     },
     {
@@ -2938,7 +2938,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice_paperwidth",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "paperwidth"
     },
     {
@@ -2951,8 +2951,73 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice_window",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "window"
+    },
+    {
+      "label": "Product",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
+      "source_location": "L12",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_productcard_product",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "product"
+    },
+    {
+      "label": "ProductCardProps",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
+      "source_location": "L22",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_productcard_productcardprops",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "productcardprops"
+    },
+    {
+      "label": "ProductVariant",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
+      "source_location": "L5",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_productcard_productvariant",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "productvariant"
+    },
+    {
+      "label": "Category",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
+      "source_location": "L40",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_pages_cashierpos_category",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "category"
+    },
+    {
+      "label": "WaiterTabletProps",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
+      "source_location": "L25",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_pages_waitertablet_waitertabletprops",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "waitertabletprops"
     },
     {
       "label": "OverviewTabProps",
@@ -2966,32 +3031,6 @@
       "community": 99,
       "community_name": "adminApi.ts",
       "norm_label": "overviewtabprops"
-    },
-    {
-      "label": "StockAdjustmentModalProps",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
-      "source_location": "L17",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodalprops",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "stockadjustmentmodalprops"
-    },
-    {
-      "label": "StockLogEntry",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
-      "source_location": "L6",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stocklogentry",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "stocklogentry"
     },
     {
       "label": "AnalyticsPeriod",
@@ -3018,19 +3057,6 @@
       "community": 99,
       "community_name": "adminApi.ts",
       "norm_label": "analyticssummary"
-    },
-    {
-      "label": "CustomerLoyaltyItem",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L303",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_customerloyaltyitem",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "customerloyaltyitem"
     },
     {
       "label": "LoyaltyConfigItem",
@@ -3085,19 +3111,6 @@
       "norm_label": "salestrendpoint"
     },
     {
-      "label": "StockAdjustmentPayload",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L125",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_stockadjustmentpayload",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "stockadjustmentpayload"
-    },
-    {
       "label": "TopSellingItem",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/adminApi.ts",
@@ -3122,19 +3135,6 @@
       "community": 99,
       "community_name": "adminApi.ts",
       "norm_label": "vendorledgerentrytype"
-    },
-    {
-      "label": "VendorPaymentMethodType",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L121",
-      "_callable": true,
-      "_callable_class": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_vendorpaymentmethodtype",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "vendorpaymentmethodtype"
     },
     {
       "label": "WebsiteConfig",
@@ -3498,6 +3498,30 @@
       "norm_label": "formatprice()"
     },
     {
+      "label": "formatDateTime()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L51",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal_formatdatetime",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "formatdatetime()"
+    },
+    {
+      "label": "PosOrdersModal()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L69",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal_posordersmodal",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "posordersmodal()"
+    },
+    {
       "label": "TrackOrderDetailPage()",
       "file_type": "code",
       "source_file": "website/src/app/track/[orderNumber]/page.tsx",
@@ -3666,16 +3690,16 @@
       "norm_label": "couponstab()"
     },
     {
-      "label": "OrdersTab()",
+      "label": "CustomersTab()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/OrdersTab.tsx",
-      "source_location": "L61",
+      "source_file": "pos-frontend/src/components/admin/CustomersTab.tsx",
+      "source_location": "L5",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_orderstab_orderstab",
+      "id": "pos_frontend_src_components_admin_customerstab_customerstab",
       "community": 114,
       "community_name": "AdminDashboard.tsx",
-      "norm_label": "orderstab()"
+      "norm_label": "customerstab()"
     },
     {
       "label": "ShiftDetailModal()",
@@ -3700,18 +3724,6 @@
       "community": 114,
       "community_name": "AdminDashboard.tsx",
       "norm_label": "shiftstab()"
-    },
-    {
-      "label": "StaffTab()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/StaffTab.tsx",
-      "source_location": "L11",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_stafftab_stafftab",
-      "community": 114,
-      "community_name": "AdminDashboard.tsx",
-      "norm_label": "stafftab()"
     },
     {
       "label": "VendorsTab()",
@@ -3750,40 +3762,100 @@
       "norm_label": "admindashboard()"
     },
     {
-      "label": "fmtDateTime()",
+      "label": "makeKey()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
       "source_location": "L41",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_fmtdatetime",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_makekey",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "makekey()"
+    },
+    {
+      "label": "PurchaseInvoiceModal()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L55",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaseinvoicemodal",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "purchaseinvoicemodal()"
+    },
+    {
+      "label": "round2()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L52",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_round2",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "round2()"
+    },
+    {
+      "label": "round4()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L53",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_round4",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "round4()"
+    },
+    {
+      "label": "toLocalDateTimeInput()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_location": "L47",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_tolocaldatetimeinput",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "tolocaldatetimeinput()"
+    },
+    {
+      "label": "fmtDateTime()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
+      "source_location": "L24",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_vendorpaymentstab_fmtdatetime",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "fmtdatetime()"
     },
     {
-      "label": "fmtMoney()",
+      "label": "methodBadge()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
-      "source_location": "L37",
+      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
+      "source_location": "L34",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_fmtmoney",
+      "id": "pos_frontend_src_components_admin_vendorpaymentstab_methodbadge",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "fmtmoney()"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "methodbadge()"
     },
     {
-      "label": "VendorAccountDrawer()",
+      "label": "VendorPaymentsTab()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
-      "source_location": "L51",
+      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
+      "source_location": "L49",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_vendoraccountdrawer",
+      "id": "pos_frontend_src_components_admin_vendorpaymentstab_vendorpaymentstab",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "vendoraccountdrawer()"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "vendorpaymentstab()"
     },
     {
       "label": "buildPurchaseBillPdfFilename()",
@@ -3794,7 +3866,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf_buildpurchasebillpdffilename",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "buildpurchasebillpdffilename()"
     },
     {
@@ -3806,7 +3878,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf_downloadpurchasebillpdf",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "downloadpurchasebillpdf()"
     },
     {
@@ -3818,7 +3890,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf_fmtdatetime",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "fmtdatetime()"
     },
     {
@@ -3830,7 +3902,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf_fmtmoney",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "fmtmoney()"
     },
     {
@@ -3842,7 +3914,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf_fmtqty",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "fmtqty()"
     },
     {
@@ -3854,44 +3926,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_pos_categoryherocard_categoryherocard",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "categoryherocard()"
-    },
-    {
-      "label": "ProductCard()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
-      "source_location": "L28",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_productcard_productcard",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "productcard()"
-    },
-    {
-      "label": "readSessionJson()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
-      "source_location": "L47",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_waitertablet_readsessionjson",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "readsessionjson()"
-    },
-    {
-      "label": "WaiterTablet()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
-      "source_location": "L56",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_waitertablet_waitertablet",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "waitertablet()"
     },
     {
       "label": "getCategoryWatermarkKey()",
@@ -3902,20 +3938,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_getcategorywatermarkkey",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "getcategorywatermarkkey()"
-    },
-    {
-      "label": "getProductImage()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/beveragePlaceholders.ts",
-      "source_location": "L203",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_beverageplaceholders_getproductimage",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "getproductimage()"
     },
     {
       "label": "svgToUri()",
@@ -3926,7 +3950,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_svgtouri",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "svgtouri()"
     },
     {
@@ -3954,64 +3978,40 @@
       "norm_label": "productgrid()"
     },
     {
-      "label": "makeKey()",
+      "label": "fmtDateTime()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
       "source_location": "L41",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_makekey",
+      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_fmtdatetime",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "makekey()"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "fmtdatetime()"
     },
     {
-      "label": "PurchaseInvoiceModal()",
+      "label": "fmtMoney()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L55",
+      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
+      "source_location": "L37",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_purchaseinvoicemodal",
+      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_fmtmoney",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "purchaseinvoicemodal()"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "fmtmoney()"
     },
     {
-      "label": "round2()",
+      "label": "VendorAccountDrawer()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L52",
+      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
+      "source_location": "L51",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_round2",
+      "id": "pos_frontend_src_components_admin_vendoraccountdrawer_vendoraccountdrawer",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "round2()"
-    },
-    {
-      "label": "round4()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L53",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_round4",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "round4()"
-    },
-    {
-      "label": "toLocalDateTimeInput()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
-      "source_location": "L47",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal_tolocaldatetimeinput",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "tolocaldatetimeinput()"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "vendoraccountdrawer()"
     },
     {
       "label": "VendorFormModal()",
@@ -4022,7 +4022,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorformmodal_vendorformmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorformmodal()"
     },
     {
@@ -4034,7 +4034,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorpaymentmodal_makekey",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "makekey()"
     },
     {
@@ -4046,7 +4046,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorpaymentmodal_tolocaldatetimeinput",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "tolocaldatetimeinput()"
     },
     {
@@ -4058,44 +4058,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorpaymentmodal_vendorpaymentmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorpaymentmodal()"
-    },
-    {
-      "label": "fmtDateTime()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
-      "source_location": "L24",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendorpaymentstab_fmtdatetime",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "fmtdatetime()"
-    },
-    {
-      "label": "methodBadge()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
-      "source_location": "L34",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendorpaymentstab_methodbadge",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "methodbadge()"
-    },
-    {
-      "label": "VendorPaymentsTab()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
-      "source_location": "L49",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendorpaymentstab_vendorpaymentstab",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "vendorpaymentstab()"
     },
     {
       "label": "makeKey()",
@@ -4106,7 +4070,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal_makekey",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "makekey()"
     },
     {
@@ -4118,7 +4082,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal_vendorreturnmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorreturnmodal()"
     },
     {
@@ -4410,10 +4374,58 @@
       "norm_label": "uploadproductimage()"
     },
     {
+      "label": "createTable()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L68",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_createtable",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "createtable()"
+    },
+    {
+      "label": "deleteTable()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L136",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_deletetable",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "deletetable()"
+    },
+    {
+      "label": "getTables()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L23",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_gettables",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "gettables()"
+    },
+    {
+      "label": "updateTable()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L112",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_updatetable",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "updatetable()"
+    },
+    {
       "label": "wrapAsync()",
       "file_type": "code",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L122",
+      "source_location": "L123",
       "_callable": true,
       "_origin": "ast",
       "id": "backend_src_routes_api_wrapasync",
@@ -4610,7 +4622,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addstaffmodal_addstaffmodal",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "addstaffmodal()"
     },
     {
@@ -4622,8 +4634,20 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_editstaffmodal_editstaffmodal",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "editstaffmodal()"
+    },
+    {
+      "label": "StaffTab()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/StaffTab.tsx",
+      "source_location": "L11",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_stafftab_stafftab",
+      "community": 22,
+      "community_name": "StaffTab.tsx",
+      "norm_label": "stafftab()"
     },
     {
       "label": "corsOriginCheck()",
@@ -4636,150 +4660,6 @@
       "community": 3,
       "community_name": "prisma.ts",
       "norm_label": "corsorigincheck()"
-    },
-    {
-      "label": "getShiftHistory()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/adminController.ts",
-      "source_location": "L38",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_admincontroller_getshifthistory",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "getshifthistory()"
-    },
-    {
-      "label": "createStaffUser()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L123",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller_createstaffuser",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "createstaffuser()"
-    },
-    {
-      "label": "getStaffUsers()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L108",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller_getstaffusers",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "getstaffusers()"
-    },
-    {
-      "label": "login()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L21",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller_login",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "login()"
-    },
-    {
-      "label": "verifyAdminPassword()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L80",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller_verifyadminpassword",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "verifyadminpassword()"
-    },
-    {
-      "label": "closeShift()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L330",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_closeshift",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "closeshift()"
-    },
-    {
-      "label": "formatActiveShift()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L23",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_formatactiveshift",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "formatactiveshift()"
-    },
-    {
-      "label": "getActiveShift()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L196",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_getactiveshift",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "getactiveshift()"
-    },
-    {
-      "label": "getNextInvoicePreview()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L117",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_getnextinvoicepreview",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "getnextinvoicepreview()"
-    },
-    {
-      "label": "getShiftPaidOrderTotals()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L99",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_getshiftpaidordertotals",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "getshiftpaidordertotals()"
-    },
-    {
-      "label": "openShift()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L135",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_openshift",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "openshift()"
-    },
-    {
-      "label": "recordCashMovement()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L232",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_recordcashmovement",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "recordcashmovement()"
     },
     {
       "label": "generateToken()",
@@ -4818,90 +4698,6 @@
       "norm_label": "requirerole()"
     },
     {
-      "label": ".calculateExpectedCash()",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L62",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_calculateexpectedcash",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": ".calculateexpectedcash()"
-    },
-    {
-      "label": ".extractTotalCashSales()",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L94",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_extracttotalcashsales",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": ".extracttotalcashsales()"
-    },
-    {
-      "label": ".reconcileShift()",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L71",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_reconcileshift",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": ".reconcileshift()"
-    },
-    {
-      "label": ".roundCurrency()",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L30",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_roundcurrency",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": ".roundcurrency()"
-    },
-    {
-      "label": ".summarizeMovements()",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L39",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_summarizemovements",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": ".summarizemovements()"
-    },
-    {
-      "label": "CashierPOS()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
-      "source_location": "L61",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_cashierpos_cashierpos",
-      "community": 38,
-      "community_name": "receiptFormatter.ts",
-      "norm_label": "cashierpos()"
-    },
-    {
-      "label": "readSessionJson()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
-      "source_location": "L52",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_cashierpos_readsessionjson",
-      "community": 38,
-      "community_name": "receiptFormatter.ts",
-      "norm_label": "readsessionjson()"
-    },
-    {
       "label": "formatDateSafe()",
       "file_type": "code",
       "source_file": "pos-frontend/src/services/receiptFormatter.ts",
@@ -4924,18 +4720,6 @@
       "community": 38,
       "community_name": "receiptFormatter.ts",
       "norm_label": "formatitemblock()"
-    },
-    {
-      "label": "formatKotText()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/receiptFormatter.ts",
-      "source_location": "L291",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_receiptformatter_formatkottext",
-      "community": 38,
-      "community_name": "receiptFormatter.ts",
-      "norm_label": "formatkottext()"
     },
     {
       "label": "formatPrice()",
@@ -5202,6 +4986,18 @@
       "norm_label": "setsodaimages()"
     },
     {
+      "label": "AdminPasswordModal()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
+      "source_location": "L11",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_adminpasswordmodal_adminpasswordmodal",
+      "community": 69,
+      "community_name": "CashierPOS.tsx",
+      "norm_label": "adminpasswordmodal()"
+    },
+    {
       "label": "CartSidebar()",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/CartSidebar.tsx",
@@ -5238,30 +5034,6 @@
       "norm_label": "orderreceiptpanel()"
     },
     {
-      "label": "formatDateTime()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L51",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal_formatdatetime",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "formatdatetime()"
-    },
-    {
-      "label": "PosOrdersModal()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L69",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal_posordersmodal",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "posordersmodal()"
-    },
-    {
       "label": "TenderModal()",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/TenderModal.tsx",
@@ -5284,6 +5056,30 @@
       "community": 69,
       "community_name": "CashierPOS.tsx",
       "norm_label": "usekeyboardnav()"
+    },
+    {
+      "label": "CashierPOS()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
+      "source_location": "L61",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_pages_cashierpos_cashierpos",
+      "community": 69,
+      "community_name": "CashierPOS.tsx",
+      "norm_label": "cashierpos()"
+    },
+    {
+      "label": "readSessionJson()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/pages/CashierPOS.tsx",
+      "source_location": "L52",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_pages_cashierpos_readsessionjson",
+      "community": 69,
+      "community_name": "CashierPOS.tsx",
+      "norm_label": "readsessionjson()"
     },
     {
       "label": "addOrderItems()",
@@ -5512,18 +5308,6 @@
       "community": 70,
       "community_name": "orderController.ts",
       "norm_label": "verifyadminpasswordvalue()"
-    },
-    {
-      "label": "bumpActiveShiftVersion()",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L8",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller_bumpactiveshiftversion",
-      "community": 70,
-      "community_name": "orderController.ts",
-      "norm_label": "bumpactiveshiftversion()"
     },
     {
       "label": "calculateTaxForPayment()",
@@ -7242,6 +7026,18 @@
       "norm_label": "getorders()"
     },
     {
+      "label": "App()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/App.tsx",
+      "source_location": "L12",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_app_app",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "app()"
+    },
+    {
       "label": "AddIngredientModal()",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/admin/AddIngredientModal.tsx",
@@ -7250,7 +7046,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addingredientmodal_addingredientmodal",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "addingredientmodal()"
     },
     {
@@ -7262,7 +7058,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_inventorytab_formatstockwithunit",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "formatstockwithunit()"
     },
     {
@@ -7274,20 +7070,296 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_inventorytab_inventorytab",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "inventorytab()"
     },
     {
-      "label": "AdminPasswordModal()",
+      "label": "StockAdjustmentModal()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
+      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
+      "source_location": "L33",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodal",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "stockadjustmentmodal()"
+    },
+    {
+      "label": "adminRequest()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L5",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_adminrequest",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "adminrequest()"
+    },
+    {
+      "label": "getAuthToken()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/api.ts",
+      "source_location": "L3",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_api_getauthtoken",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "getauthtoken()"
+    },
+    {
+      "label": "removeAuthToken()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/api.ts",
       "source_location": "L11",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_adminpasswordmodal_adminpasswordmodal",
+      "id": "pos_frontend_src_services_api_removeauthtoken",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
-      "norm_label": "adminpasswordmodal()"
+      "community_name": "services/api.ts",
+      "norm_label": "removeauthtoken()"
+    },
+    {
+      "label": "request()",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/api.ts",
+      "source_location": "L15",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_api_request",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "request()"
+    },
+    {
+      "label": "getShiftHistory()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/adminController.ts",
+      "source_location": "L38",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_admincontroller_getshifthistory",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "getshifthistory()"
+    },
+    {
+      "label": "createStaffUser()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/authController.ts",
+      "source_location": "L123",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_authcontroller_createstaffuser",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "createstaffuser()"
+    },
+    {
+      "label": "getStaffUsers()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/authController.ts",
+      "source_location": "L108",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_authcontroller_getstaffusers",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "getstaffusers()"
+    },
+    {
+      "label": "login()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/authController.ts",
+      "source_location": "L21",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_authcontroller_login",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "login()"
+    },
+    {
+      "label": "verifyAdminPassword()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/authController.ts",
+      "source_location": "L80",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_authcontroller_verifyadminpassword",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "verifyadminpassword()"
+    },
+    {
+      "label": "bumpActiveShiftVersion()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L10",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_bumpactiveshiftversion",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "bumpactiveshiftversion()"
+    },
+    {
+      "label": "closeShift()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L332",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_closeshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "closeshift()"
+    },
+    {
+      "label": "deleteShift()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L447",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_deleteshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "deleteshift()"
+    },
+    {
+      "label": "formatActiveShift()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L25",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_formatactiveshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "formatactiveshift()"
+    },
+    {
+      "label": "getActiveShift()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L198",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_getactiveshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "getactiveshift()"
+    },
+    {
+      "label": "getNextInvoicePreview()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L119",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_getnextinvoicepreview",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "getnextinvoicepreview()"
+    },
+    {
+      "label": "getShiftPaidOrderTotals()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L101",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_getshiftpaidordertotals",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "getshiftpaidordertotals()"
+    },
+    {
+      "label": "openShift()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L137",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_openshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "openshift()"
+    },
+    {
+      "label": "recordCashMovement()",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L234",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_recordcashmovement",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "recordcashmovement()"
+    },
+    {
+      "label": ".calculateExpectedCash()",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L62",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_calculateexpectedcash",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": ".calculateexpectedcash()"
+    },
+    {
+      "label": ".extractTotalCashSales()",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L94",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_extracttotalcashsales",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": ".extracttotalcashsales()"
+    },
+    {
+      "label": ".reconcileShift()",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L71",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_reconcileshift",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": ".reconcileshift()"
+    },
+    {
+      "label": ".roundCurrency()",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L30",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_roundcurrency",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": ".roundcurrency()"
+    },
+    {
+      "label": ".summarizeMovements()",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L39",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice_shiftaccountingservice_summarizemovements",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": ".summarizemovements()"
     },
     {
       "label": "MenuPage()",
@@ -7386,16 +7458,16 @@
       "norm_label": "writecrashlog()"
     },
     {
-      "label": "App()",
+      "label": "OrdersTab()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/App.tsx",
-      "source_location": "L12",
+      "source_file": "pos-frontend/src/components/admin/OrdersTab.tsx",
+      "source_location": "L61",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_app_app",
+      "id": "pos_frontend_src_components_admin_orderstab_orderstab",
       "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "app()"
+      "community_name": "api",
+      "norm_label": "orderstab()"
     },
     {
       "label": "ThermalSlipModal()",
@@ -7406,56 +7478,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_thermalslipmodal_thermalslipmodal",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "thermalslipmodal()"
-    },
-    {
-      "label": "adminRequest()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L5",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_adminrequest",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "adminrequest()"
-    },
-    {
-      "label": "getAuthToken()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/api.ts",
-      "source_location": "L3",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_api_getauthtoken",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "getauthtoken()"
-    },
-    {
-      "label": "removeAuthToken()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/api.ts",
-      "source_location": "L11",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_api_removeauthtoken",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "removeauthtoken()"
-    },
-    {
-      "label": "request()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/api.ts",
-      "source_location": "L15",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_api_request",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "request()"
     },
     {
       "label": "buildSlipHtml()",
@@ -7466,7 +7490,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice_buildsliphtml",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "buildsliphtml()"
     },
     {
@@ -7478,68 +7502,68 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice_escapehtml",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "escapehtml()"
     },
     {
-      "label": "createTable()",
+      "label": "formatKotText()",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L68",
+      "source_file": "pos-frontend/src/services/receiptFormatter.ts",
+      "source_location": "L291",
       "_callable": true,
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_createtable",
-      "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "createtable()"
+      "id": "pos_frontend_src_services_receiptformatter_formatkottext",
+      "community": 97,
+      "community_name": "api",
+      "norm_label": "formatkottext()"
     },
     {
-      "label": "deleteTable()",
+      "label": "ProductCard()",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L136",
+      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
+      "source_location": "L28",
       "_callable": true,
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_deletetable",
+      "id": "pos_frontend_src_components_pos_productcard_productcard",
       "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "deletetable()"
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "productcard()"
     },
     {
-      "label": "getTables()",
+      "label": "readSessionJson()",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L23",
+      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
+      "source_location": "L47",
       "_callable": true,
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_gettables",
+      "id": "pos_frontend_src_pages_waitertablet_readsessionjson",
       "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "gettables()"
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "readsessionjson()"
     },
     {
-      "label": "updateTable()",
+      "label": "WaiterTablet()",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L112",
+      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
+      "source_location": "L56",
       "_callable": true,
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_updatetable",
+      "id": "pos_frontend_src_pages_waitertablet_waitertablet",
       "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "updatetable()"
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "waitertablet()"
     },
     {
-      "label": "CustomersTab()",
+      "label": "getProductImage()",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/CustomersTab.tsx",
-      "source_location": "L5",
+      "source_file": "pos-frontend/src/services/beveragePlaceholders.ts",
+      "source_location": "L203",
       "_callable": true,
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_customerstab_customerstab",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "customerstab()"
+      "id": "pos_frontend_src_services_beverageplaceholders_getproductimage",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "getproductimage()"
     },
     {
       "label": "ActiveShiftLiveCard()",
@@ -7576,18 +7600,6 @@
       "community": 99,
       "community_name": "adminApi.ts",
       "norm_label": "salesvolumechart()"
-    },
-    {
-      "label": "StockAdjustmentModal()",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
-      "source_location": "L33",
-      "_callable": true,
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_stockadjustmentmodal_stockadjustmentmodal",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "stockadjustmentmodal()"
     },
     {
       "label": "useShiftTimer()",
@@ -7688,6 +7700,17 @@
       "community": 0,
       "community_name": "MenuTab.tsx",
       "norm_label": "type_label"
+    },
+    {
+      "label": "adminApi",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/services/adminApi.ts",
+      "source_location": "L316",
+      "_origin": "ast",
+      "id": "pos_frontend_src_services_adminapi_adminapi",
+      "community": 0,
+      "community_name": "MenuTab.tsx",
+      "norm_label": "adminapi"
     },
     {
       "label": "schemas.ts",
@@ -8955,6 +8978,28 @@
       "norm_label": "the \"geography penalty\" rule"
     },
     {
+      "label": "PosOrdersModal.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "posordersmodal.tsx"
+    },
+    {
+      "label": "POLITE_REJECT_REASONS",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
+      "source_location": "L62",
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_pos_posordersmodal_polite_reject_reasons",
+      "community": 110,
+      "community_name": "PosOrdersModal.tsx",
+      "norm_label": "polite_reject_reasons"
+    },
+    {
       "label": "[orderNumber]/page.tsx",
       "file_type": "code",
       "source_file": "website/src/app/track/[orderNumber]/page.tsx",
@@ -9065,6 +9110,17 @@
       "norm_label": "empty_form"
     },
     {
+      "label": "CustomersTab.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/CustomersTab.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_customerstab",
+      "community": 114,
+      "community_name": "AdminDashboard.tsx",
+      "norm_label": "customerstab.tsx"
+    },
+    {
       "label": "ShiftDetailModal.tsx",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/admin/ShiftDetailModal.tsx",
@@ -9153,15 +9209,48 @@
       "norm_label": "uploadproductimagemiddleware"
     },
     {
-      "label": "VendorAccountDrawer.tsx",
+      "label": "@types/bcryptjs",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
+      "source_file": "backend/package.json",
+      "source_location": "L25",
+      "_origin": "ast",
+      "id": "backend_package_devdependencies_types_bcryptjs",
+      "community": 116,
+      "community_name": "@types/bcryptjs",
+      "norm_label": "@types/bcryptjs"
+    },
+    {
+      "label": "@types/bcryptjs",
+      "file_type": "concept",
+      "source_file": "backend/package.json",
+      "source_location": "L25",
+      "_origin": "ast",
+      "id": "types_bcryptjs",
+      "community": 116,
+      "community_name": "@types/bcryptjs",
+      "norm_label": "@types/bcryptjs"
+    },
+    {
+      "label": "PurchaseInvoiceModal.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendoraccountdrawer",
+      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
-      "norm_label": "vendoraccountdrawer.tsx"
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "purchaseinvoicemodal.tsx"
+    },
+    {
+      "label": "VendorPaymentsTab.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_admin_vendorpaymentstab",
+      "community": 12,
+      "community_name": "PurchaseInvoiceModal.tsx",
+      "norm_label": "vendorpaymentstab.tsx"
     },
     {
       "label": "purchaseBillPdf.ts",
@@ -9171,7 +9260,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_purchasebillpdf",
       "community": 12,
-      "community_name": "VendorAccountDrawer.tsx",
+      "community_name": "PurchaseInvoiceModal.tsx",
       "norm_label": "purchasebillpdf.ts"
     },
     {
@@ -9296,28 +9385,6 @@
       "norm_label": "../tsconfig.base.json"
     },
     {
-      "label": "supertest",
-      "file_type": "code",
-      "source_file": "backend/package.json",
-      "source_location": "L32",
-      "_origin": "ast",
-      "id": "backend_package_devdependencies_supertest",
-      "community": 131,
-      "community_name": "supertest",
-      "norm_label": "supertest"
-    },
-    {
-      "label": "supertest",
-      "file_type": "concept",
-      "source_file": "backend/package.json",
-      "source_location": "L32",
-      "_origin": "ast",
-      "id": "supertest",
-      "community": 131,
-      "community_name": "supertest",
-      "norm_label": "supertest"
-    },
-    {
       "label": "CategoryHeroCard.tsx",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/pos/CategoryHeroCard.tsx",
@@ -9325,41 +9392,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_pos_categoryherocard",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "categoryherocard.tsx"
-    },
-    {
-      "label": "ProductCard.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_productcard",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "productcard.tsx"
-    },
-    {
-      "label": "WaiterTablet.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_waitertablet",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "waitertablet.tsx"
-    },
-    {
-      "label": "DEFAULT_TABLES",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
-      "source_location": "L36",
-      "_origin": "ast",
-      "id": "pos_frontend_src_pages_waitertablet_default_tables",
-      "community": 14,
-      "community_name": "WaiterTablet.tsx",
-      "norm_label": "default_tables"
     },
     {
       "label": "beveragePlaceholders.ts",
@@ -9369,7 +9403,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "beverageplaceholders.ts"
     },
     {
@@ -9380,7 +9414,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_addon_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "addon_svg"
     },
     {
@@ -9391,7 +9425,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_falooda_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "falooda_svg"
     },
     {
@@ -9402,7 +9436,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_frappe_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "frappe_svg"
     },
     {
@@ -9413,7 +9447,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_gelato_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "gelato_svg"
     },
     {
@@ -9424,7 +9458,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_hot_coffee_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "hot_coffee_svg"
     },
     {
@@ -9435,7 +9469,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_iced_coffee_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "iced_coffee_svg"
     },
     {
@@ -9446,7 +9480,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_mocktail_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "mocktail_svg"
     },
     {
@@ -9457,7 +9491,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_shake_svg",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "shake_svg"
     },
     {
@@ -9468,7 +9502,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_beverageplaceholders_watermark_svgs",
       "community": 14,
-      "community_name": "WaiterTablet.tsx",
+      "community_name": "beveragePlaceholders.ts",
       "norm_label": "watermark_svgs"
     },
     {
@@ -9692,15 +9726,15 @@
       "norm_label": "productgrid.tsx"
     },
     {
-      "label": "PurchaseInvoiceModal.tsx",
+      "label": "VendorAccountDrawer.tsx",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx",
+      "source_file": "pos-frontend/src/components/admin/VendorAccountDrawer.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_purchaseinvoicemodal",
+      "id": "pos_frontend_src_components_admin_vendoraccountdrawer",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "purchaseinvoicemodal.tsx"
+      "community_name": "VendorsTab.tsx",
+      "norm_label": "vendoraccountdrawer.tsx"
     },
     {
       "label": "VendorFormModal.tsx",
@@ -9710,7 +9744,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorformmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorformmodal.tsx"
     },
     {
@@ -9721,19 +9755,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorpaymentmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorpaymentmodal.tsx"
-    },
-    {
-      "label": "VendorPaymentsTab.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/VendorPaymentsTab.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_vendorpaymentstab",
-      "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
-      "norm_label": "vendorpaymentstab.tsx"
     },
     {
       "label": "VendorReturnModal.tsx",
@@ -9743,7 +9766,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorreturnmodal",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorreturnmodal.tsx"
     },
     {
@@ -9754,7 +9777,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_vendorstab",
       "community": 18,
-      "community_name": "PurchaseInvoiceModal.tsx",
+      "community_name": "VendorsTab.tsx",
       "norm_label": "vendorstab.tsx"
     },
     {
@@ -9857,6 +9880,39 @@
       "norm_label": "websitevariantinputschema"
     },
     {
+      "label": "tableController.ts",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "tablecontroller.ts"
+    },
+    {
+      "label": "DEFAULT_TABLES",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L5",
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_default_tables",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "default_tables"
+    },
+    {
+      "label": "TABLE_SELECT",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/tableController.ts",
+      "source_location": "L14",
+      "_origin": "ast",
+      "id": "backend_src_controllers_tablecontroller_table_select",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "table_select"
+    },
+    {
       "label": "routes/api.ts",
       "file_type": "code",
       "source_file": "backend/src/routes/api.ts",
@@ -9871,12 +9927,23 @@
       "label": "router",
       "file_type": "code",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L119",
+      "source_location": "L120",
       "_origin": "ast",
       "id": "backend_src_routes_api_router",
       "community": 2,
       "community_name": "routes/api.ts",
       "norm_label": "router"
+    },
+    {
+      "label": "tablesCache",
+      "file_type": "code",
+      "source_file": "backend/src/services/analyticsCache.ts",
+      "source_location": "L32",
+      "_origin": "ast",
+      "id": "backend_src_services_analyticscache_tablescache",
+      "community": 2,
+      "community_name": "routes/api.ts",
+      "norm_label": "tablescache"
     },
     {
       "label": "EscPosGenerator.ts",
@@ -9941,7 +10008,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addstaffmodal",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "addstaffmodal.tsx"
     },
     {
@@ -9952,7 +10019,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_editstaffmodal",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "editstaffmodal.tsx"
     },
     {
@@ -9963,19 +10030,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_stafftab",
       "community": 22,
-      "community_name": "adminApi",
+      "community_name": "StaffTab.tsx",
       "norm_label": "stafftab.tsx"
-    },
-    {
-      "label": "adminApi",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/adminApi.ts",
-      "source_location": "L316",
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_adminapi_adminapi",
-      "community": 22,
-      "community_name": "adminApi",
-      "norm_label": "adminapi"
     },
     {
       "label": "2026-11-19-fizz-and-brew-core.md",
@@ -10759,39 +10815,6 @@
       "norm_label": "uploadsdir"
     },
     {
-      "label": "authController.ts",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "authcontroller.ts"
-    },
-    {
-      "label": "CreateStaffSchema",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/authController.ts",
-      "source_location": "L9",
-      "_origin": "ast",
-      "id": "backend_src_controllers_authcontroller_createstaffschema",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "createstaffschema"
-    },
-    {
-      "label": "shiftController.ts",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "backend_src_controllers_shiftcontroller",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftcontroller.ts"
-    },
-    {
       "label": "prisma.ts",
       "file_type": "code",
       "source_file": "backend/src/db/prisma.ts",
@@ -10858,17 +10881,6 @@
       "norm_label": "userstatuscache"
     },
     {
-      "label": "ShiftAccountingService.ts",
-      "file_type": "code",
-      "source_file": "backend/src/services/ShiftAccountingService.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "backend_src_services_shiftaccountingservice",
-      "community": 3,
-      "community_name": "prisma.ts",
-      "norm_label": "shiftaccountingservice.ts"
-    },
-    {
       "label": "adminApi.test.ts",
       "file_type": "code",
       "source_file": "backend/tests/adminApi.test.ts",
@@ -10889,6 +10901,17 @@
       "community": 3,
       "community_name": "prisma.ts",
       "norm_label": "api.integration.test.ts"
+    },
+    {
+      "label": "backupRestore.test.ts",
+      "file_type": "code",
+      "source_file": "backend/tests/backupRestore.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_tests_backuprestore_test",
+      "community": 3,
+      "community_name": "prisma.ts",
+      "norm_label": "backuprestore.test.ts"
     },
     {
       "label": "couponDiscount.test.ts",
@@ -11067,15 +11090,15 @@
       "norm_label": "security.test.ts"
     },
     {
-      "label": "shiftAccounting.test.ts",
+      "label": "shiftDelete.test.ts",
       "file_type": "code",
-      "source_file": "backend/tests/shiftAccounting.test.ts",
+      "source_file": "backend/tests/shiftDelete.test.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "backend_tests_shiftaccounting_test",
+      "id": "backend_tests_shiftdelete_test",
       "community": 3,
       "community_name": "prisma.ts",
-      "norm_label": "shiftaccounting.test.ts"
+      "norm_label": "shiftdelete.test.ts"
     },
     {
       "label": "tax.test.ts",
@@ -13685,6 +13708,17 @@
       "norm_label": "token number consistency fix plan"
     },
     {
+      "label": "AdminPasswordModal.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_components_adminpasswordmodal",
+      "community": 69,
+      "community_name": "CashierPOS.tsx",
+      "norm_label": "adminpasswordmodal.tsx"
+    },
+    {
       "label": "CartSidebar.tsx",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/CartSidebar.tsx",
@@ -13716,28 +13750,6 @@
       "community": 69,
       "community_name": "CashierPOS.tsx",
       "norm_label": "orderreceiptpanel.tsx"
-    },
-    {
-      "label": "PosOrdersModal.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "posordersmodal.tsx"
-    },
-    {
-      "label": "POLITE_REJECT_REASONS",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/pos/PosOrdersModal.tsx",
-      "source_location": "L62",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_pos_posordersmodal_polite_reject_reasons",
-      "community": 69,
-      "community_name": "CashierPOS.tsx",
-      "norm_label": "polite_reject_reasons"
     },
     {
       "label": "TenderModal.tsx",
@@ -13795,6 +13807,17 @@
       "norm_label": "prisma"
     },
     {
+      "label": "supertest",
+      "file_type": "code",
+      "source_file": "backend/package.json",
+      "source_location": "L32",
+      "_origin": "ast",
+      "id": "backend_package_devdependencies_supertest",
+      "community": 7,
+      "community_name": "devDependencies",
+      "norm_label": "supertest"
+    },
+    {
       "label": "tsx",
       "file_type": "code",
       "source_file": "backend/package.json",
@@ -13804,17 +13827,6 @@
       "community": 7,
       "community_name": "devDependencies",
       "norm_label": "tsx"
-    },
-    {
-      "label": "@types/bcryptjs",
-      "file_type": "code",
-      "source_file": "backend/package.json",
-      "source_location": "L25",
-      "_origin": "ast",
-      "id": "backend_package_devdependencies_types_bcryptjs",
-      "community": 7,
-      "community_name": "devDependencies",
-      "norm_label": "@types/bcryptjs"
     },
     {
       "label": "@types/cors",
@@ -13916,6 +13928,17 @@
       "norm_label": "prisma"
     },
     {
+      "label": "supertest",
+      "file_type": "concept",
+      "source_file": "backend/package.json",
+      "source_location": "L32",
+      "_origin": "ast",
+      "id": "supertest",
+      "community": 7,
+      "community_name": "devDependencies",
+      "norm_label": "supertest"
+    },
+    {
       "label": "tsx",
       "file_type": "concept",
       "source_file": "backend/package.json",
@@ -13925,17 +13948,6 @@
       "community": 7,
       "community_name": "devDependencies",
       "norm_label": "tsx"
-    },
-    {
-      "label": "@types/bcryptjs",
-      "file_type": "concept",
-      "source_file": "backend/package.json",
-      "source_location": "L25",
-      "_origin": "ast",
-      "id": "types_bcryptjs",
-      "community": 7,
-      "community_name": "devDependencies",
-      "norm_label": "@types/bcryptjs"
     },
     {
       "label": "@types/cors",
@@ -14354,6 +14366,28 @@
       "community": 75,
       "community_name": "publicOrderController.ts",
       "norm_label": "taxconfigcache"
+    },
+    {
+      "label": "DiscountService.ts",
+      "file_type": "code",
+      "source_file": "backend/src/services/DiscountService.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_src_services_discountservice",
+      "community": 75,
+      "community_name": "publicOrderController.ts",
+      "norm_label": "discountservice.ts"
+    },
+    {
+      "label": "discount.test.ts",
+      "file_type": "code",
+      "source_file": "backend/tests/discount.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_tests_discount_test",
+      "community": 75,
+      "community_name": "publicOrderController.ts",
+      "norm_label": "discount.test.ts"
     },
     {
       "label": "2026-11-25-inventory-recipes-and-vendors.md",
@@ -15830,17 +15864,6 @@
       "norm_label": "backup.service.test.ts"
     },
     {
-      "label": "backupRestore.test.ts",
-      "file_type": "code",
-      "source_file": "backend/tests/backupRestore.test.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "backend_tests_backuprestore_test",
-      "community": 84,
-      "community_name": "backup.service.ts",
-      "norm_label": "backuprestore.test.ts"
-    },
-    {
       "label": "website/tsconfig.json",
       "file_type": "code",
       "source_file": "website/tsconfig.json",
@@ -17040,6 +17063,17 @@
       "norm_label": "task 7: full verification & graphify update"
     },
     {
+      "label": "App.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/App.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_app",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "app.tsx"
+    },
+    {
       "label": "AddIngredientModal.tsx",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/admin/AddIngredientModal.tsx",
@@ -17047,7 +17081,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_addingredientmodal",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "addingredientmodal.tsx"
     },
     {
@@ -17058,41 +17092,96 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_inventorytab",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
+      "community_name": "services/api.ts",
       "norm_label": "inventorytab.tsx"
     },
     {
-      "label": "AdminPasswordModal.tsx",
+      "label": "StockAdjustmentModal.tsx",
       "file_type": "code",
-      "source_file": "pos-frontend/src/components/AdminPasswordModal.tsx",
+      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "pos_frontend_src_components_adminpasswordmodal",
+      "id": "pos_frontend_src_components_admin_stockadjustmentmodal",
       "community": 92,
-      "community_name": "InventoryTab.tsx",
-      "norm_label": "adminpasswordmodal.tsx"
+      "community_name": "services/api.ts",
+      "norm_label": "stockadjustmentmodal.tsx"
     },
     {
-      "label": "DiscountService.ts",
+      "label": "services/api.ts",
       "file_type": "code",
-      "source_file": "backend/src/services/DiscountService.ts",
+      "source_file": "pos-frontend/src/services/api.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "backend_src_services_discountservice",
-      "community": 93,
-      "community_name": "DiscountService.ts",
-      "norm_label": "discountservice.ts"
+      "id": "pos_frontend_src_services_api",
+      "community": 92,
+      "community_name": "services/api.ts",
+      "norm_label": "services/api.ts"
     },
     {
-      "label": "discount.test.ts",
+      "label": "authController.ts",
       "file_type": "code",
-      "source_file": "backend/tests/discount.test.ts",
+      "source_file": "backend/src/controllers/authController.ts",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "backend_tests_discount_test",
+      "id": "backend_src_controllers_authcontroller",
       "community": 93,
-      "community_name": "DiscountService.ts",
-      "norm_label": "discount.test.ts"
+      "community_name": "shiftController.ts",
+      "norm_label": "authcontroller.ts"
+    },
+    {
+      "label": "CreateStaffSchema",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/authController.ts",
+      "source_location": "L9",
+      "_origin": "ast",
+      "id": "backend_src_controllers_authcontroller_createstaffschema",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "createstaffschema"
+    },
+    {
+      "label": "shiftController.ts",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftcontroller.ts"
+    },
+    {
+      "label": "DeleteShiftSchema",
+      "file_type": "code",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L443",
+      "_origin": "ast",
+      "id": "backend_src_controllers_shiftcontroller_deleteshiftschema",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "deleteshiftschema"
+    },
+    {
+      "label": "ShiftAccountingService.ts",
+      "file_type": "code",
+      "source_file": "backend/src/services/ShiftAccountingService.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_src_services_shiftaccountingservice",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftaccountingservice.ts"
+    },
+    {
+      "label": "shiftAccounting.test.ts",
+      "file_type": "code",
+      "source_file": "backend/tests/shiftAccounting.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "backend_tests_shiftaccounting_test",
+      "community": 93,
+      "community_name": "shiftController.ts",
+      "norm_label": "shiftaccounting.test.ts"
     },
     {
       "label": "2026-11-28-footer-scroll-customers-table.md",
@@ -17480,17 +17569,6 @@
       "norm_label": "nsis"
     },
     {
-      "label": "App.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/App.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_app",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "app.tsx"
-    },
-    {
       "label": "OrdersTab.tsx",
       "file_type": "code",
       "source_file": "pos-frontend/src/components/admin/OrdersTab.tsx",
@@ -17498,7 +17576,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_admin_orderstab",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "orderstab.tsx"
     },
     {
@@ -17509,19 +17587,8 @@
       "_origin": "ast",
       "id": "pos_frontend_src_components_thermalslipmodal",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "thermalslipmodal.tsx"
-    },
-    {
-      "label": "services/api.ts",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/services/api.ts",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_services_api",
-      "community": 97,
-      "community_name": "services/api.ts",
-      "norm_label": "services/api.ts"
     },
     {
       "label": "api",
@@ -17531,7 +17598,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_api_api",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "api"
     },
     {
@@ -17542,7 +17609,7 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "printservice.ts"
     },
     {
@@ -17553,63 +17620,41 @@
       "_origin": "ast",
       "id": "pos_frontend_src_services_printservice_printservice",
       "community": 97,
-      "community_name": "services/api.ts",
+      "community_name": "api",
       "norm_label": "printservice"
     },
     {
-      "label": "tableController.ts",
+      "label": "ProductCard.tsx",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
+      "source_file": "pos-frontend/src/components/pos/ProductCard.tsx",
       "source_location": "L1",
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller",
+      "id": "pos_frontend_src_components_pos_productcard",
       "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "tablecontroller.ts"
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "productcard.tsx"
+    },
+    {
+      "label": "WaiterTablet.tsx",
+      "file_type": "code",
+      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "pos_frontend_src_pages_waitertablet",
+      "community": 98,
+      "community_name": "WaiterTablet.tsx",
+      "norm_label": "waitertablet.tsx"
     },
     {
       "label": "DEFAULT_TABLES",
       "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L5",
+      "source_file": "pos-frontend/src/pages/WaiterTablet.tsx",
+      "source_location": "L36",
       "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_default_tables",
+      "id": "pos_frontend_src_pages_waitertablet_default_tables",
       "community": 98,
-      "community_name": "tableController.ts",
+      "community_name": "WaiterTablet.tsx",
       "norm_label": "default_tables"
-    },
-    {
-      "label": "TABLE_SELECT",
-      "file_type": "code",
-      "source_file": "backend/src/controllers/tableController.ts",
-      "source_location": "L14",
-      "_origin": "ast",
-      "id": "backend_src_controllers_tablecontroller_table_select",
-      "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "table_select"
-    },
-    {
-      "label": "tablesCache",
-      "file_type": "code",
-      "source_file": "backend/src/services/analyticsCache.ts",
-      "source_location": "L32",
-      "_origin": "ast",
-      "id": "backend_src_services_analyticscache_tablescache",
-      "community": 98,
-      "community_name": "tableController.ts",
-      "norm_label": "tablescache"
-    },
-    {
-      "label": "CustomersTab.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/CustomersTab.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_customerstab",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "customerstab.tsx"
     },
     {
       "label": "OverviewTab.tsx",
@@ -17632,17 +17677,6 @@
       "community": 99,
       "community_name": "adminApi.ts",
       "norm_label": "period_options"
-    },
-    {
-      "label": "StockAdjustmentModal.tsx",
-      "file_type": "code",
-      "source_file": "pos-frontend/src/components/admin/StockAdjustmentModal.tsx",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "pos_frontend_src_components_admin_stockadjustmentmodal",
-      "community": 99,
-      "community_name": "adminApi.ts",
-      "norm_label": "stockadjustmentmodal.tsx"
     },
     {
       "label": "adminApi.ts",
@@ -19043,7 +19077,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L337",
+      "source_location": "L339",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_closeshift",
@@ -19055,7 +19089,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L381",
+      "source_location": "L383",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_closeshift",
@@ -19067,7 +19101,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L385",
+      "source_location": "L387",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_closeshift",
@@ -19078,7 +19112,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L435",
+      "source_location": "L437",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_closeshift",
@@ -19091,7 +19125,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L436",
+      "source_location": "L438",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_closeshift",
@@ -19101,9 +19135,33 @@
       "relation": "calls",
       "context": "call",
       "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L503",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller_deleteshift",
+      "target": "backend_src_controllers_shiftcontroller_bumpactiveshiftversion",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L30",
+      "source_location": "L504",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller_deleteshift",
+      "target": "backend_src_services_analyticscache_invalidateanalyticscache"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L32",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_formatactiveshift",
@@ -19115,7 +19173,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L31",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_formatactiveshift",
@@ -19127,7 +19185,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L53",
+      "source_location": "L55",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_formatactiveshift",
@@ -19139,7 +19197,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L55",
+      "source_location": "L57",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_formatactiveshift",
@@ -19150,7 +19208,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L221",
+      "source_location": "L223",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_getactiveshift",
@@ -19162,7 +19220,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L222",
+      "source_location": "L224",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_getactiveshift",
@@ -19174,7 +19232,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L226",
+      "source_location": "L228",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_getactiveshift",
@@ -19187,7 +19245,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L142",
+      "source_location": "L144",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_openshift",
@@ -19198,7 +19256,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L182",
+      "source_location": "L184",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_openshift",
@@ -19211,7 +19269,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L183",
+      "source_location": "L185",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_openshift",
@@ -19222,7 +19280,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L185",
+      "source_location": "L187",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_openshift",
@@ -19234,7 +19292,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L187",
+      "source_location": "L189",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_openshift",
@@ -19247,7 +19305,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L239",
+      "source_location": "L241",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -19259,7 +19317,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L278",
+      "source_location": "L280",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -19271,7 +19329,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L281",
+      "source_location": "L283",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -19282,7 +19340,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L313",
+      "source_location": "L315",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -19294,7 +19352,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L321",
+      "source_location": "L323",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -19306,7 +19364,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L323",
+      "source_location": "L325",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller_recordcashmovement",
@@ -24022,7 +24080,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L2",
+      "source_location": "L4",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -24034,7 +24092,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L3",
+      "source_location": "L5",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -24046,7 +24104,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L5",
+      "source_location": "L7",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -24226,7 +24284,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L111",
+      "source_location": "L112",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -24238,7 +24296,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L112",
+      "source_location": "L113",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -24250,7 +24308,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L112",
+      "source_location": "L113",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -24262,7 +24320,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L112",
+      "source_location": "L113",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -24274,7 +24332,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L94",
+      "source_location": "L95",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -25011,6 +25069,30 @@
       "_origin": "ast",
       "source": "backend_tests_shiftaccounting_test",
       "target": "backend_src_controllers_shiftcontroller_formatactiveshift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/shiftDelete.test.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_tests_shiftdelete_test",
+      "target": "backend_src_app_app",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/shiftDelete.test.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_tests_shiftdelete_test",
+      "target": "backend_src_db_prisma_prisma",
       "confidence_score": 1.0
     },
     {
@@ -29278,7 +29360,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L2",
+      "source_location": "L4",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -29290,7 +29372,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L3",
+      "source_location": "L5",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -29302,7 +29384,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L5",
+      "source_location": "L7",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -29482,7 +29564,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L111",
+      "source_location": "L112",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29494,7 +29576,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L112",
+      "source_location": "L113",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29518,7 +29600,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L208",
+      "source_location": "L210",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29554,7 +29636,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29566,7 +29648,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29578,7 +29660,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29590,7 +29672,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29614,7 +29696,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L81",
+      "source_location": "L82",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29626,7 +29708,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L85",
+      "source_location": "L86",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29638,7 +29720,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L90",
+      "source_location": "L91",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29650,7 +29732,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L94",
+      "source_location": "L95",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -29662,7 +29744,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L95",
+      "source_location": "L96",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -30279,6 +30361,30 @@
       "_origin": "ast",
       "source": "backend_tests_shiftaccounting_test",
       "target": "backend_src_controllers_shiftcontroller",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/shiftDelete.test.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_tests_shiftdelete_test",
+      "target": "backend_src_app",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/tests/shiftDelete.test.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_tests_shiftdelete_test",
+      "target": "backend_src_db_prisma",
       "confidence_score": 1.0
     },
     {
@@ -34380,84 +34486,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L117",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_getnextinvoicepreview",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L12",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_shiftordertotals",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L135",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_openshift",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L196",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_getactiveshift",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L23",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_formatactiveshift",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L232",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_recordcashmovement",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L330",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "backend_src_controllers_shiftcontroller",
-      "target": "backend_src_controllers_shiftcontroller_closeshift",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L8",
+      "source_location": "L10",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
@@ -34468,11 +34497,110 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/controllers/shiftController.ts",
-      "source_location": "L99",
+      "source_location": "L101",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_controllers_shiftcontroller",
       "target": "backend_src_controllers_shiftcontroller_getshiftpaidordertotals",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L119",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_getnextinvoicepreview",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L137",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_openshift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L14",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_shiftordertotals",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L198",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_getactiveshift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L234",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_recordcashmovement",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_formatactiveshift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L332",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_closeshift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L443",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_deleteshiftschema",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "backend/src/controllers/shiftController.ts",
+      "source_location": "L447",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "backend_src_controllers_shiftcontroller",
+      "target": "backend_src_controllers_shiftcontroller_deleteshift",
       "confidence_score": 1.0
     },
     {
@@ -35172,7 +35300,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L119",
+      "source_location": "L120",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -35183,7 +35311,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L122",
+      "source_location": "L123",
       "weight": 1.0,
       "_origin": "ast",
       "source": "backend_src_routes_api",
@@ -46086,7 +46214,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L132",
+      "source_location": "L133",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46098,7 +46226,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L133",
+      "source_location": "L134",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46110,7 +46238,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L133",
+      "source_location": "L134",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46122,7 +46250,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L136",
+      "source_location": "L137",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46134,7 +46262,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L137",
+      "source_location": "L138",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46146,7 +46274,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L140",
+      "source_location": "L141",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46158,24 +46286,12 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L141",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_getanalyticssummary"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
       "source_location": "L142",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_updatestaffuser"
+      "target": "backend_src_controllers_shiftcontroller_deleteshift"
     },
     {
       "relation": "indirect_call",
@@ -46187,7 +46303,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_toggleuserstatus"
+      "target": "backend_src_controllers_admincontroller_getanalyticssummary"
     },
     {
       "relation": "indirect_call",
@@ -46199,7 +46315,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_adjustinventory"
+      "target": "backend_src_controllers_admincontroller_updatestaffuser"
     },
     {
       "relation": "indirect_call",
@@ -46211,7 +46327,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_createingredient"
+      "target": "backend_src_controllers_admincontroller_toggleuserstatus"
     },
     {
       "relation": "indirect_call",
@@ -46223,7 +46339,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_deleteingredient"
+      "target": "backend_src_controllers_admincontroller_adjustinventory"
     },
     {
       "relation": "indirect_call",
@@ -46235,7 +46351,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_getingredientlogs"
+      "target": "backend_src_controllers_admincontroller_createingredient"
     },
     {
       "relation": "indirect_call",
@@ -46247,7 +46363,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_getsuppliers"
+      "target": "backend_src_controllers_admincontroller_deleteingredient"
     },
     {
       "relation": "indirect_call",
@@ -46259,7 +46375,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_createsupplier"
+      "target": "backend_src_controllers_admincontroller_getingredientlogs"
     },
     {
       "relation": "indirect_call",
@@ -46271,7 +46387,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_updatesupplier"
+      "target": "backend_src_controllers_admincontroller_getsuppliers"
     },
     {
       "relation": "indirect_call",
@@ -46283,7 +46399,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getvendoraccountssummary"
+      "target": "backend_src_controllers_admincontroller_createsupplier"
     },
     {
       "relation": "indirect_call",
@@ -46295,7 +46411,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getvendorpayments"
+      "target": "backend_src_controllers_vendorcontroller_updatesupplier"
     },
     {
       "relation": "indirect_call",
@@ -46307,7 +46423,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_setvendoropeningbalance"
+      "target": "backend_src_controllers_vendorcontroller_getvendoraccountssummary"
     },
     {
       "relation": "indirect_call",
@@ -46319,7 +46435,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getvendorledger"
+      "target": "backend_src_controllers_vendorcontroller_getvendorpayments"
     },
     {
       "relation": "indirect_call",
@@ -46331,7 +46447,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_recordvendorpayment"
+      "target": "backend_src_controllers_vendorcontroller_setvendoropeningbalance"
     },
     {
       "relation": "indirect_call",
@@ -46343,7 +46459,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_createpurchasereturn"
+      "target": "backend_src_controllers_vendorcontroller_getvendorledger"
     },
     {
       "relation": "indirect_call",
@@ -46355,7 +46471,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_createpurchaseinvoice"
+      "target": "backend_src_controllers_vendorcontroller_recordvendorpayment"
     },
     {
       "relation": "indirect_call",
@@ -46367,7 +46483,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getnextpurchasenumber"
+      "target": "backend_src_controllers_vendorcontroller_createpurchasereturn"
     },
     {
       "relation": "indirect_call",
@@ -46379,7 +46495,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getpurchaseinvoices"
+      "target": "backend_src_controllers_vendorcontroller_createpurchaseinvoice"
     },
     {
       "relation": "indirect_call",
@@ -46391,7 +46507,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_getpurchaseinvoicedetail"
+      "target": "backend_src_controllers_vendorcontroller_getnextpurchasenumber"
     },
     {
       "relation": "indirect_call",
@@ -46403,7 +46519,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_vendorcontroller_voidpurchaseinvoice"
+      "target": "backend_src_controllers_vendorcontroller_getpurchaseinvoices"
     },
     {
       "relation": "indirect_call",
@@ -46415,7 +46531,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_admincontroller_getvariantrecipe"
+      "target": "backend_src_controllers_vendorcontroller_getpurchaseinvoicedetail"
     },
     {
       "relation": "indirect_call",
@@ -46427,31 +46543,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_vendorcontroller_voidpurchaseinvoice"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L164",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_admincontroller_getvariantrecipe"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L165",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_admincontroller_upsertvariantrecipe"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L166",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_shiftcontroller_openshift"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L167",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_shiftcontroller_getactiveshift"
     },
     {
       "relation": "indirect_call",
@@ -46463,7 +46579,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_shiftcontroller_recordcashmovement"
+      "target": "backend_src_controllers_shiftcontroller_openshift"
     },
     {
       "relation": "indirect_call",
@@ -46475,31 +46591,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_shiftcontroller_getactiveshift"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L170",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_shiftcontroller_recordcashmovement"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L171",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_shiftcontroller_closeshift"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L172",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_getmenu"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L173",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_toggleavailability"
     },
     {
       "relation": "indirect_call",
@@ -46511,7 +46627,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_uploadproductimage"
+      "target": "backend_src_controllers_menucontroller_getmenu"
     },
     {
       "relation": "indirect_call",
@@ -46523,7 +46639,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_removeproductimage"
+      "target": "backend_src_controllers_menucontroller_toggleavailability"
     },
     {
       "relation": "indirect_call",
@@ -46535,31 +46651,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_uploadproductimage"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L177",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_removeproductimage"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L178",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_menucontroller_getinventorystatus"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L179",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_createcategory"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L180",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_updatecategory"
     },
     {
       "relation": "indirect_call",
@@ -46571,7 +46687,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_deletecategory"
+      "target": "backend_src_controllers_menucontroller_createcategory"
     },
     {
       "relation": "indirect_call",
@@ -46583,7 +46699,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_createproduct"
+      "target": "backend_src_controllers_menucontroller_updatecategory"
     },
     {
       "relation": "indirect_call",
@@ -46595,7 +46711,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_updateproduct"
+      "target": "backend_src_controllers_menucontroller_deletecategory"
     },
     {
       "relation": "indirect_call",
@@ -46607,31 +46723,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_createproduct"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L185",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_updateproduct"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L186",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_menucontroller_deleteproduct"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L187",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_getmodifiergroups"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L188",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_createmodifiergroup"
     },
     {
       "relation": "indirect_call",
@@ -46643,7 +46759,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_updatemodifiergroup"
+      "target": "backend_src_controllers_menucontroller_getmodifiergroups"
     },
     {
       "relation": "indirect_call",
@@ -46655,7 +46771,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_deletemodifiergroup"
+      "target": "backend_src_controllers_menucontroller_createmodifiergroup"
     },
     {
       "relation": "indirect_call",
@@ -46667,7 +46783,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_createmodifier"
+      "target": "backend_src_controllers_menucontroller_updatemodifiergroup"
     },
     {
       "relation": "indirect_call",
@@ -46679,7 +46795,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_updatemodifier"
+      "target": "backend_src_controllers_menucontroller_deletemodifiergroup"
     },
     {
       "relation": "indirect_call",
@@ -46691,7 +46807,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_menucontroller_deletemodifier"
+      "target": "backend_src_controllers_menucontroller_createmodifier"
     },
     {
       "relation": "indirect_call",
@@ -46703,31 +46819,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_updatemodifier"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L195",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_menucontroller_deletemodifier"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L196",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_menucontroller_assignmodifiergrouptocategories"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L197",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_tablecontroller_gettables"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L198",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_tablecontroller_createtable"
     },
     {
       "relation": "indirect_call",
@@ -46739,7 +46855,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_tablecontroller_updatetable"
+      "target": "backend_src_controllers_tablecontroller_gettables"
     },
     {
       "relation": "indirect_call",
@@ -46751,31 +46867,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_tablecontroller_createtable"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L201",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_tablecontroller_updatetable"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L202",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_tablecontroller_deletetable"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L203",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_promotioncontroller_getpromotions"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L204",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_promotioncontroller_createpromotion"
     },
     {
       "relation": "indirect_call",
@@ -46787,7 +46903,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_promotioncontroller_updatepromotion"
+      "target": "backend_src_controllers_promotioncontroller_getpromotions"
     },
     {
       "relation": "indirect_call",
@@ -46799,31 +46915,31 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_promotioncontroller_createpromotion"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L207",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_promotioncontroller_updatepromotion"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L208",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_promotioncontroller_deletepromotion"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L218",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_loyaltycontroller_getloyaltyconfig"
-    },
-    {
-      "relation": "indirect_call",
-      "context": "argument",
-      "confidence": "INFERRED",
-      "source_file": "backend/src/routes/api.ts",
-      "source_location": "L219",
-      "weight": 1.0,
-      "_origin": "ast",
-      "confidence_score": 0.8,
-      "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_loyaltycontroller_updateloyaltyconfig"
     },
     {
       "relation": "indirect_call",
@@ -46835,7 +46951,7 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
-      "target": "backend_src_controllers_loyaltycontroller_getcustomers"
+      "target": "backend_src_controllers_loyaltycontroller_getloyaltyconfig"
     },
     {
       "relation": "indirect_call",
@@ -46847,6 +46963,30 @@
       "_origin": "ast",
       "confidence_score": 0.8,
       "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_loyaltycontroller_updateloyaltyconfig"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L222",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
+      "target": "backend_src_controllers_loyaltycontroller_getcustomers"
+    },
+    {
+      "relation": "indirect_call",
+      "context": "argument",
+      "confidence": "INFERRED",
+      "source_file": "backend/src/routes/api.ts",
+      "source_location": "L223",
+      "weight": 1.0,
+      "_origin": "ast",
+      "confidence_score": 0.8,
+      "source": "backend_src_routes_api",
       "target": "backend_src_controllers_loyaltycontroller_lookupcustomerbyphone"
     },
     {
@@ -46854,7 +46994,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L224",
+      "source_location": "L226",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46866,7 +47006,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L225",
+      "source_location": "L227",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46878,7 +47018,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L228",
+      "source_location": "L230",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46890,7 +47030,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L229",
+      "source_location": "L231",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46902,7 +47042,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L230",
+      "source_location": "L232",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46914,7 +47054,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L231",
+      "source_location": "L233",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46926,7 +47066,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L232",
+      "source_location": "L234",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46938,7 +47078,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L235",
+      "source_location": "L237",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46950,7 +47090,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L236",
+      "source_location": "L238",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46962,7 +47102,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L237",
+      "source_location": "L239",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46974,7 +47114,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L238",
+      "source_location": "L240",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46986,7 +47126,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L239",
+      "source_location": "L241",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -46998,7 +47138,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L240",
+      "source_location": "L242",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47010,7 +47150,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L241",
+      "source_location": "L243",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47022,7 +47162,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L242",
+      "source_location": "L244",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47034,7 +47174,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L243",
+      "source_location": "L245",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47046,7 +47186,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L244",
+      "source_location": "L246",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47058,7 +47198,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L245",
+      "source_location": "L247",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47070,7 +47210,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L246",
+      "source_location": "L248",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47082,7 +47222,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L247",
+      "source_location": "L249",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47094,7 +47234,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L248",
+      "source_location": "L250",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47106,7 +47246,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L251",
+      "source_location": "L253",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47118,7 +47258,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L252",
+      "source_location": "L254",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47130,7 +47270,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L253",
+      "source_location": "L255",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47142,7 +47282,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L254",
+      "source_location": "L256",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47154,7 +47294,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L255",
+      "source_location": "L257",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,
@@ -47166,7 +47306,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "backend/src/routes/api.ts",
-      "source_location": "L256",
+      "source_location": "L258",
       "weight": 1.0,
       "_origin": "ast",
       "confidence_score": 0.8,

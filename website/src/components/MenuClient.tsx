@@ -16,11 +16,13 @@ import { StickyMobileCartBar } from '@/components/StickyMobileCartBar';
 interface MenuClientProps {
   initialCategories: WebsiteCategoryDTO[];
   initialFetchFailed: boolean;
+  embedded?: boolean;
 }
 
 export function MenuClient({
   initialCategories,
   initialFetchFailed,
+  embedded = false,
 }: MenuClientProps) {
   const { reconcileWithMenu, isHydrated } = useCart();
   const { publicConfig, openCart } = useCartUI();
@@ -93,21 +95,23 @@ export function MenuClient({
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
 
   return (
-    <div className="w-full bg-white pb-24 tablet:pb-16">
+    <div className={embedded ? 'w-full bg-white pb-4' : 'w-full bg-white pb-24 tablet:pb-16'}>
       {/* Header Banner */}
-      <section className="bg-darkBrown text-textOnDark py-10 tablet:py-14 border-b border-textOnDark/15">
-        <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-3">
-          <p className="font-label text-base uppercase tracking-widest text-primary">
-            Live Cafe Menu
-          </p>
-          <h1 className="font-heading text-3xl tablet:text-5xl uppercase text-textOnDark">
-            CRAFT BREWS &amp; FIZZ
-          </h1>
-          <p className="font-body text-base tablet:text-lg text-textOnDark/85 max-w-headingBlock">
-            Tap any drink or bite to customize size, milk, or fizz add-ons.
-          </p>
-        </div>
-      </section>
+      {!embedded && (
+        <section className="bg-darkBrown text-textOnDark py-10 tablet:py-14 border-b border-textOnDark/15">
+          <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-3">
+            <p className="font-label text-base uppercase tracking-widest text-primary">
+              Live Cafe Menu
+            </p>
+            <h1 className="font-heading text-3xl tablet:text-5xl uppercase text-textOnDark">
+              CRAFT BREWS &amp; FIZZ
+            </h1>
+            <p className="font-body text-base tablet:text-lg text-textOnDark/85 max-w-headingBlock">
+              Tap any drink or bite to customize size, milk, or fizz add-ons.
+            </p>
+          </div>
+        </section>
+      )}
 
       <div className="mx-auto max-w-content px-5 tablet:px-[30px] pt-6 space-y-6">
         {/* Closed / Paused Banner */}
@@ -176,11 +180,10 @@ export function MenuClient({
               role="tab"
               aria-selected={activeCategoryId === 'ALL'}
               onClick={() => setActiveCategoryId('ALL')}
-              className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${
-                activeCategoryId === 'ALL'
+              className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${activeCategoryId === 'ALL'
                   ? 'bg-darkBrown text-textOnDark'
                   : 'border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown/40'
-              }`}
+                }`}
             >
               All Items
             </button>
@@ -191,11 +194,10 @@ export function MenuClient({
                 role="tab"
                 aria-selected={activeCategoryId === cat.id}
                 onClick={() => setActiveCategoryId(cat.id)}
-                className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${
-                  activeCategoryId === cat.id
+                className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${activeCategoryId === cat.id
                     ? 'bg-darkBrown text-textOnDark'
                     : 'border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown/40'
-                }`}
+                  }`}
               >
                 {cat.name}
               </button>
@@ -248,112 +250,111 @@ export function MenuClient({
             {filteredCategories.map((cat) => {
               const bannerImage = cat.products.find((p) => p.imageUrl)?.imageUrl ?? null;
               return (
-              <section key={cat.id} className="space-y-6">
-                {/* Category Banner Placeholder (ready for custom banner artwork) */}
-                <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-hairline bg-warmWhite px-5 tablet:px-10 py-4">
-                  {/* Left decorative accent */}
-                  <div className="hidden tablet:flex w-[140px] items-center justify-start opacity-20 select-none pointer-events-none">
-                    <img
-                      src="/images/logo-icon.png"
-                      alt=""
-                      aria-hidden="true"
-                      className="h-16 w-auto object-contain brightness-0"
-                    />
-                  </div>
-
-                  {/* Centered Category Title */}
-                  <div className="flex-1 text-left tablet:text-center space-y-1">
-                    <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-darkBrown leading-none">
-                      {cat.name}
-                    </h2>
-                    <p className="font-label text-xs uppercase tracking-widest text-darkBrown/55">
-                      {cat.products.length}{' '}
-                      {cat.products.length === 1 ? 'item' : 'items'}
-                    </p>
-                  </div>
-
-                  {/* Right Category Banner Image / Placeholder Slot */}
-                  <div className="flex w-[96px] tablet:w-[140px] shrink-0 items-center justify-end">
-                    {bannerImage ? (
+                <section key={cat.id} className="space-y-6">
+                  {/* Category Banner Placeholder (ready for custom banner artwork) */}
+                  <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-hairline bg-warmWhite px-5 tablet:px-10 py-4">
+                    {/* Left decorative accent */}
+                    <div className="hidden tablet:flex w-[140px] items-center justify-start opacity-20 select-none pointer-events-none">
                       <img
-                        src={bannerImage}
-                        alt={cat.name}
-                        className="h-[80px] tablet:h-[116px] w-auto object-contain select-none"
+                        src="/images/logo-icon.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="h-16 w-auto object-contain brightness-0"
                       />
-                    ) : (
-                      <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-darkBrown/20 bg-white/60">
-                        <Coffee className="h-8 w-8 text-darkBrown/30" />
-                      </div>
-                    )}
-                  </div>
-                </div>
+                    </div>
 
-                <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-5">
-                  {cat.products.map((prod) => {
-                    const defaultVar =
-                      prod.variants.find((v) => v.isDefault) ?? prod.variants[0];
-                    const minPrice = prod.variants.reduce(
-                      (min, v) => (v.price < min ? v.price : min),
-                      defaultVar?.price ?? 0
-                    );
-                    const soldOut =
-                      !prod.isAvailable || prod.variants.every((v) => !v.isAvailable);
+                    {/* Centered Category Title */}
+                    <div className="flex-1 text-left tablet:text-center space-y-1">
+                      <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-darkBrown leading-none">
+                        {cat.name}
+                      </h2>
+                      <p className="font-label text-xs uppercase tracking-widest text-darkBrown/55">
+                        {cat.products.length}{' '}
+                        {cat.products.length === 1 ? 'item' : 'items'}
+                      </p>
+                    </div>
 
-                    return (
-                      <button
-                        key={prod.id}
-                        type="button"
-                        onClick={() => setSelectedProduct(prod)}
-                        className={`group flex w-full overflow-hidden rounded-card border text-left transition-colors ${
-                          soldOut
-                            ? 'border-hairline bg-warmWhite/60 opacity-75'
-                            : 'border-hairline bg-warmWhite hover:border-darkBrown/40'
-                        }`}
-                      >
-                        <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-white border-r border-hairline flex items-center justify-center overflow-hidden">
-                          {prod.imageUrl ? (
-                            <img
-                              src={prod.imageUrl}
-                              alt={prod.name}
-                              className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-85"
-                            />
-                          ) : (
-                            <Coffee className="h-9 w-9 text-darkBrown/30" />
-                          )}
-                          {soldOut && (
-                            <span className="absolute left-2 top-2 rounded-pill bg-deepBrown px-2.5 py-0.5 font-label text-xs uppercase text-textOnDark">
-                              Sold Out
-                            </span>
-                          )}
+                    {/* Right Category Banner Image / Placeholder Slot */}
+                    <div className="flex w-[96px] tablet:w-[140px] shrink-0 items-center justify-end">
+                      {bannerImage ? (
+                        <img
+                          src={bannerImage}
+                          alt={cat.name}
+                          className="h-[80px] tablet:h-[116px] w-auto object-contain select-none"
+                        />
+                      ) : (
+                        <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-darkBrown/20 bg-white/60">
+                          <Coffee className="h-8 w-8 text-darkBrown/30" />
                         </div>
+                      )}
+                    </div>
+                  </div>
 
-                        <div className="flex flex-1 flex-col justify-between p-4 min-w-0">
-                          <div className="space-y-1">
-                            <h3 className="font-label text-lg tablet:text-xl uppercase text-darkBrown leading-tight line-clamp-2">
-                              {prod.name}
-                            </h3>
-                            {prod.description && (
-                              <p className="font-body text-sm text-darkBrown/75 line-clamp-2">
-                                {prod.description}
-                              </p>
+                  <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-5">
+                    {cat.products.map((prod) => {
+                      const defaultVar =
+                        prod.variants.find((v) => v.isDefault) ?? prod.variants[0];
+                      const minPrice = prod.variants.reduce(
+                        (min, v) => (v.price < min ? v.price : min),
+                        defaultVar?.price ?? 0
+                      );
+                      const soldOut =
+                        !prod.isAvailable || prod.variants.every((v) => !v.isAvailable);
+
+                      return (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          onClick={() => setSelectedProduct(prod)}
+                          className={`group flex w-full overflow-hidden rounded-card border text-left transition-colors ${soldOut
+                              ? 'border-hairline bg-warmWhite/60 opacity-75'
+                              : 'border-hairline bg-warmWhite hover:border-darkBrown/40'
+                            }`}
+                        >
+                          <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-white border-r border-hairline flex items-center justify-center overflow-hidden">
+                            {prod.imageUrl ? (
+                              <img
+                                src={prod.imageUrl}
+                                alt={prod.name}
+                                className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-85"
+                              />
+                            ) : (
+                              <Coffee className="h-9 w-9 text-darkBrown/30" />
+                            )}
+                            {soldOut && (
+                              <span className="absolute left-2 top-2 rounded-pill bg-deepBrown px-2.5 py-0.5 font-label text-xs uppercase text-textOnDark">
+                                Sold Out
+                              </span>
                             )}
                           </div>
 
-                          <div className="mt-3 flex items-center justify-between gap-2">
-                            <span className="font-heading text-base tablet:text-lg text-darkBrown">
-                              {prod.variants.length > 1 ? 'From ' : ''}
-                              {formatPrice(minPrice)}
-                            </span>
-                            <span className="inline-flex min-h-[34px] items-center rounded-pill bg-primary px-3.5 font-label text-xs uppercase tracking-wider text-darkBrown">
-                              {soldOut ? 'Sold Out' : 'Add'}
-                            </span>
+                          <div className="flex flex-1 flex-col justify-between p-4 min-w-0">
+                            <div className="space-y-1">
+                              <h3 className="font-label text-lg tablet:text-xl uppercase text-darkBrown leading-tight line-clamp-2">
+                                {prod.name}
+                              </h3>
+                              {prod.description && (
+                                <p className="font-body text-sm text-darkBrown/75 line-clamp-2">
+                                  {prod.description}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <span className="font-heading text-base tablet:text-lg text-darkBrown">
+                                {prod.variants.length > 1 ? 'From ' : ''}
+                                {formatPrice(minPrice)}
+                              </span>
+                              <span className="inline-flex min-h-[34px] items-center rounded-pill bg-primary px-3.5 font-label text-xs uppercase tracking-wider text-darkBrown">
+                                {soldOut ? 'Sold Out' : 'Add'}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
               );
             })}
           </div>

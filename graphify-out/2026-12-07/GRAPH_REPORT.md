@@ -1,12 +1,12 @@
 # Graph Report - Fizz&Brew  (2026-12-07)
 
 ## Corpus Check
-- 231 files · ~467,706 words
+- 232 files · ~468,910 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1527 nodes · 2562 edges · 120 communities (99 shown, 21 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 94 edges (avg confidence: 0.79)
+- 1530 nodes · 2571 edges · 121 communities (100 shown, 21 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 95 edges (avg confidence: 0.79)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
@@ -27,17 +27,17 @@
 - shared/package.json
 - package.json
 - 2. The 10 Industry Standards & Optimization Laws
-- VendorAccountDrawer.tsx
+- PurchaseInvoiceModal.tsx
 - shared/tsconfig.json
-- WaiterTablet.tsx
+- beveragePlaceholders.ts
 - compilerOptions
 - types.ts
 - ProductGrid.tsx
-- PurchaseInvoiceModal.tsx
+- VendorsTab.tsx
 - index.js
 - EscPosGenerator
 - seed.ts
-- adminApi
+- StaffTab.tsx
 - Review Focus
 - Tasks
 - devDependencies
@@ -98,13 +98,13 @@
 - loyaltyController.ts
 - Review Focus
 - Review Focus
-- InventoryTab.tsx
-- DiscountService.ts
+- services/api.ts
+- shiftController.ts
 - Global Constraints
 - fetchWebsiteMenu
 - main.cjs
-- services/api.ts
-- tableController.ts
+- api
+- WaiterTablet.tsx
 - adminApi.ts
 - rateLimit.ts
 - Review Focus
@@ -116,59 +116,60 @@
 - Coffee Add-ons & Ice Cream Toppings Implementation Plan
 - @prisma/client
 - Dynamic Add-ons & Toppings Management Plan
+- PosOrdersModal.tsx
 - lib/api.ts
 - CartContext.tsx
 - AdminDashboard.tsx
 - upload.ts
+- @types/bcryptjs
 - postcss.config.mjs
-- supertest
 - next.config.ts
 - tailwind.config.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `prisma` - 38 edges
-2. `adminApi` - 24 edges
-3. `app` - 23 edges
+1. `prisma` - 39 edges
+2. `app` - 24 edges
+3. `adminApi` - 24 edges
 4. `createPurchaseInvoice()` - 19 edges
-5. `useCartUI()` - 19 edges
-6. `invalidateAnalyticsCache()` - 18 edges
+5. `invalidateAnalyticsCache()` - 19 edges
+6. `useCartUI()` - 19 edges
 7. `handleControllerError()` - 17 edges
 8. `EscPosGenerator` - 17 edges
 9. `api` - 17 edges
 10. `formatPrice()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `PurchaseInvoiceModalProps` --references--> `VendorAccountItem`  [EXTRACTED]
+  pos-frontend/src/components/admin/PurchaseInvoiceModal.tsx → pos-frontend/src/services/adminApi.ts
 - `getAnalyticsSummary()` --calls--> `getCachedAnalytics()`  [EXTRACTED]
   backend/src/controllers/adminController.ts → backend/src/services/analyticsCache.ts
+- `login()` --calls--> `generateToken()`  [EXTRACTED]
+  backend/src/controllers/authController.ts → backend/src/middleware/auth.ts
 - `createOrder()` --calls--> `normalizePhone()`  [EXTRACTED]
   backend/src/controllers/orderController.ts → backend/src/controllers/loyaltyController.ts
 - `createPublicOrder()` --calls--> `normalizePhone()`  [EXTRACTED]
   backend/src/controllers/publicOrderController.ts → backend/src/controllers/loyaltyController.ts
-- `applyCustomerLoyaltyInTx()` --calls--> `getOrCreateLoyaltyConfig()`  [EXTRACTED]
-  backend/src/controllers/orderController.ts → backend/src/controllers/loyaltyController.ts
-- `getOrderPrintPayload()` --calls--> `getOrCreateLoyaltyConfig()`  [EXTRACTED]
-  backend/src/controllers/orderController.ts → backend/src/controllers/loyaltyController.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (120 total, 21 thin omitted)
+## Communities (121 total, 21 thin omitted)
 
 ### Community 0 - "MenuTab.tsx"
 Cohesion: 0.09
-Nodes (23): AddCategoryModal(), AddCategoryModalProps, AddProductModal(), AddProductModalProps, VariantRow, EditProductImageModal(), EditProductImageModalProps, EditProductModal() (+15 more)
+Nodes (24): AddCategoryModal(), AddCategoryModalProps, AddProductModal(), AddProductModalProps, VariantRow, EditProductImageModal(), EditProductImageModalProps, EditProductModal() (+16 more)
 
 ### Community 1 - "schemas.ts"
 Cohesion: 0.03
 Nodes (66): AddOrderItemsInput, AddOrderItemsSchema, AdjustInventoryInput, AdjustInventorySchema, CancelOrderInput, CancelOrderSchema, CashMovementInput, CloseShiftInput (+58 more)
 
 ### Community 2 - "routes/api.ts"
-Cohesion: 0.10
-Nodes (31): getIngredientLogs(), getSuppliers(), getVariantRecipe(), upsertVariantRecipe(), assignModifierGroupToCategories(), createCategory(), createModifier(), createModifierGroup() (+23 more)
+Cohesion: 0.08
+Nodes (38): getIngredientLogs(), getSuppliers(), getVariantRecipe(), upsertVariantRecipe(), assignModifierGroupToCategories(), createCategory(), createModifier(), createModifierGroup() (+30 more)
 
 ### Community 3 - "prisma.ts"
-Cohesion: 0.08
-Nodes (30): app, uploadsDir, getShiftHistory(), CreateStaffSchema, createStaffUser(), getStaffUsers(), login(), verifyAdminPassword() (+22 more)
+Cohesion: 0.15
+Nodes (11): app, uploadsDir, globalForPrisma, prisma, AuthUser, Express, generateToken(), Request (+3 more)
 
 ### Community 4 - "dependencies"
 Cohesion: 0.11
@@ -184,7 +185,7 @@ Nodes (21): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 
 ### Community 7 - "devDependencies"
 Cohesion: 0.12
-Nodes (17): devDependencies, prisma, tsx, @types/bcryptjs, @types/cors, @types/node, @types/supertest, typescript (+9 more)
+Nodes (17): devDependencies, prisma, supertest, tsx, @types/cors, @types/node, @types/supertest, typescript (+9 more)
 
 ### Community 8 - "devDependencies"
 Cohesion: 0.05
@@ -202,17 +203,17 @@ Nodes (20): @neon/config, @neon/env, dependencies, @neon/config, @neon/env, desc
 Cohesion: 0.12
 Nodes (16): 1. Executive Summary & Geographic Latency Reality, 2. The 10 Industry Standards & Optimization Laws, 3. Fizz & Brew Mandatory Pre-Query Verification Checklist, 4. Maintenance & Continuous Monitoring, Database Query Optimization & Performance Standards, Law 10: Atomic Single-Statement Stock Updates (`increment`/`decrement`), Law 1: Parallelize Independent Queries with `Promise.all()`, Law 2: Strict Projection (Banning `SELECT *` & Unbounded Relations) (+8 more)
 
-### Community 12 - "VendorAccountDrawer.tsx"
-Cohesion: 0.25
-Nodes (12): fmtDateTime(), fmtMoney(), VendorAccountDrawer(), VendorAccountDrawerProps, PurchaseInvoiceRecord, VendorLedgerEntryItem, VendorLedgerResponse, buildPurchaseBillPdfFilename() (+4 more)
+### Community 12 - "PurchaseInvoiceModal.tsx"
+Cohesion: 0.17
+Nodes (18): IngredientOption, makeKey(), PurchaseInvoiceModal(), PurchaseInvoiceModalProps, PurchaseLineDraft, round2(), round4(), toLocalDateTimeInput() (+10 more)
 
 ### Community 13 - "shared/tsconfig.json"
 Cohesion: 0.25
 Nodes (7): compilerOptions, outDir, rootDir, extends, include, src/**/*, ../tsconfig.base.json
 
-### Community 14 - "WaiterTablet.tsx"
-Cohesion: 0.11
-Nodes (23): CategoryHeroCard(), CategoryHeroCardProps, Product, ProductCard(), ProductCardProps, ProductVariant, Category, DEFAULT_TABLES (+15 more)
+### Community 14 - "beveragePlaceholders.ts"
+Cohesion: 0.15
+Nodes (13): CategoryHeroCard(), CategoryHeroCardProps, ADDON_SVG, CategoryArt, FALOODA_SVG, FRAPPE_SVG, GELATO_SVG, getCategoryWatermarkKey() (+5 more)
 
 ### Community 15 - "compilerOptions"
 Cohesion: 0.17
@@ -226,17 +227,17 @@ Nodes (27): CashMovementType, DiscountType, IngredientType, OnlineFulfillmentTyp
 Cohesion: 0.33
 Nodes (4): Category, Product, ProductGridProps, ProductVariant
 
-### Community 18 - "PurchaseInvoiceModal.tsx"
-Cohesion: 0.12
-Nodes (25): IngredientOption, makeKey(), PurchaseInvoiceModal(), PurchaseInvoiceModalProps, PurchaseLineDraft, round2(), round4(), toLocalDateTimeInput() (+17 more)
+### Community 18 - "VendorsTab.tsx"
+Cohesion: 0.16
+Nodes (19): fmtDateTime(), fmtMoney(), VendorAccountDrawer(), VendorAccountDrawerProps, VendorFormModal(), VendorFormModalProps, makeKey(), toLocalDateTimeInput() (+11 more)
 
 ### Community 20 - "EscPosGenerator"
 Cohesion: 0.29
 Nodes (5): getOrderKOTPrint(), getOrderPrintPayload(), getOrderReceiptPrint(), EscPosGenerator, PaperWidth
 
-### Community 22 - "adminApi"
-Cohesion: 0.38
-Nodes (7): AddStaffModal(), AddStaffModalProps, EditStaffModal(), EditStaffModalProps, StaffTabProps, adminApi, StaffUser
+### Community 22 - "StaffTab.tsx"
+Cohesion: 0.33
+Nodes (7): AddStaffModal(), AddStaffModalProps, EditStaffModal(), EditStaffModalProps, StaffTab(), StaffTabProps, StaffUser
 
 ### Community 23 - "Review Focus"
 Cohesion: 0.13
@@ -267,8 +268,8 @@ Cohesion: 0.22
 Nodes (8): 1. Unit Conversion Engine, 2. Dynamic Recipe Engine, 3. Stock Consumption Trigger & Out-of-Stock Policy, 4. Manual Out-of-Stock Toggle & Low Stock Alert Engine, 5. Wastage & Spoilage Logging, A. 1-Click Manual Out-of-Stock Toggle (Client Requirement), B. Automated Low Stock Threshold Warnings, Module 03: Inventory, Recipes, Unit Conversion & Suppliers
 
 ### Community 38 - "receiptFormatter.ts"
-Cohesion: 0.29
-Nodes (13): CashierPOS(), readSessionJson(), formatDateSafe(), formatItemBlock(), formatKotText(), formatPrice(), formatPurchaseBillSlipText(), formatReceiptText() (+5 more)
+Cohesion: 0.38
+Nodes (10): formatDateSafe(), formatItemBlock(), formatPrice(), formatPurchaseBillSlipText(), formatReceiptText(), padRow(), PaperWidth, PurchaseBillSlipInput (+2 more)
 
 ### Community 39 - "backend/tsconfig.json"
 Cohesion: 0.25
@@ -340,11 +341,11 @@ Nodes (4): Task 1: Expose `nextTokenNumber` from Shift API & Use It in `CashierP
 
 ### Community 69 - "CashierPOS.tsx"
 Cohesion: 0.11
-Nodes (20): CartItem, CartSidebarProps, CustomerModal(), CustomerModalProps, ActiveCouponOption, CartDiscountMode, OrderReceiptPanel(), OrderReceiptPanelProps (+12 more)
+Nodes (19): AdminPasswordModal(), AdminPasswordModalProps, CartItem, CartSidebarProps, CustomerModal(), CustomerModalProps, ActiveCouponOption, CartDiscountMode (+11 more)
 
 ### Community 70 - "orderController.ts"
 Cohesion: 0.15
-Nodes (25): addOrderItems(), applyCustomerLoyaltyInTx(), batchUpdateIngredientStocks(), bumpActiveOrdersVersion(), cancelOrder(), collectedOrderIds, collectPayment(), createOrder() (+17 more)
+Nodes (24): addOrderItems(), applyCustomerLoyaltyInTx(), batchUpdateIngredientStocks(), bumpActiveOrdersVersion(), cancelOrder(), collectedOrderIds, collectPayment(), createOrder() (+16 more)
 
 ### Community 71 - "useShiftTimer.ts"
 Cohesion: 0.31
@@ -363,8 +364,8 @@ Cohesion: 0.15
 Nodes (12): File Structure Overview, Global Constraints, Review Focus, Ticket 1: Database Schema, Optimized Composite Indexes & Shared Contracts, Ticket 2: Pure Domain Services — Unit Conversion, 1-Line Auto-Narration & Purchase Accounting (TDD), Ticket 3: Atomic Purchase Bill Engine (`POST / GET / Void`), Ticket 4: Vendor Payments (`Pay Vendor`) & Purchase Returns (`Debit Note`), Ticket 5: Unified Vendor Accounts Summary, CRUD, Opening Balance & Keyset-Paginated Date-Wise Ledger (+4 more)
 
 ### Community 75 - "publicOrderController.ts"
-Cohesion: 0.18
-Nodes (17): isOrderReady(), createPublicOrder(), getNextInvoiceNumber(), getPublicOrderStatus(), isUniqueViolationOn(), PUBLIC_ORDER_ITEMS_SELECT, PUBLIC_ORDER_SELECT, PublicOrderSelected (+9 more)
+Cohesion: 0.14
+Nodes (20): isOrderReady(), createPublicOrder(), getNextInvoiceNumber(), getPublicOrderStatus(), isUniqueViolationOn(), PUBLIC_ORDER_ITEMS_SELECT, PUBLIC_ORDER_SELECT, PublicOrderSelected (+12 more)
 
 ### Community 76 - "Review Focus"
 Cohesion: 0.22
@@ -422,13 +423,13 @@ Nodes (32): Fizz & Brew, Language, Separate Next.js `website/` Workspace Calling
 Cohesion: 0.17
 Nodes (11): Admin Panel Mobile-First Redesign Implementation Plan, Design Direction Summary (`/frontend-design` + `/ui-ux-pro-max`), Global Constraints, Review Focus, Task 1: Shell & Navigation (`Navbar.tsx` & `AdminDashboard.tsx`), Task 2: `OverviewTab.tsx` Mobile Cards, Tax Form & Mobile-Fitted Chart, Task 3: `OrdersTab.tsx` Mobile Vertical Cards & Filter Ergonomics, Task 4: `InventoryTab.tsx` & `MenuTab.tsx` Mobile Layouts (+3 more)
 
-### Community 92 - "InventoryTab.tsx"
-Cohesion: 0.24
-Nodes (9): AddIngredientModal(), AddIngredientModalProps, SupplierOption, UnitOption, formatStockWithUnit(), IngredientItem, InventoryTab(), AdminPasswordModal() (+1 more)
+### Community 92 - "services/api.ts"
+Cohesion: 0.14
+Nodes (18): App(), ViewMode, AddIngredientModal(), AddIngredientModalProps, SupplierOption, UnitOption, formatStockWithUnit(), IngredientItem (+10 more)
 
-### Community 93 - "DiscountService.ts"
-Cohesion: 0.60
-Nodes (3): DiscountCalculationResult, DiscountService, PromotionRule
+### Community 93 - "shiftController.ts"
+Cohesion: 0.15
+Nodes (22): getShiftHistory(), CreateStaffSchema, createStaffUser(), getStaffUsers(), login(), verifyAdminPassword(), bumpActiveShiftVersion(), closeShift() (+14 more)
 
 ### Community 94 - "Global Constraints"
 Cohesion: 0.25
@@ -442,17 +443,17 @@ Nodes (5): MenuPage(), revalidate, HomePage(), revalidate, fetchWebsiteMenu()
 Cohesion: 0.08
 Nodes (25): { app, BrowserWindow, screen, ipcMain, dialog }, fs, getPgPaths(), path, sleep(), { spawn, execFileSync, spawnSync }, startLocalPostgresAndBackend(), writeCrashLog() (+17 more)
 
-### Community 97 - "services/api.ts"
-Cohesion: 0.17
-Nodes (16): App(), ViewMode, OrderItemRecord, OrderRecord, ThermalSlipModal(), ThermalSlipModalProps, adminRequest(), api (+8 more)
+### Community 97 - "api"
+Cohesion: 0.20
+Nodes (12): OrderItemRecord, OrderRecord, OrdersTab(), ThermalSlipModal(), ThermalSlipModalProps, api, buildSlipHtml(), escapeHtml() (+4 more)
 
-### Community 98 - "tableController.ts"
-Cohesion: 0.25
-Nodes (7): createTable(), DEFAULT_TABLES, deleteTable(), getTables(), TABLE_SELECT, updateTable(), tablesCache
+### Community 98 - "WaiterTablet.tsx"
+Cohesion: 0.26
+Nodes (10): Product, ProductCard(), ProductCardProps, ProductVariant, Category, DEFAULT_TABLES, readSessionJson(), WaiterTablet() (+2 more)
 
 ### Community 99 - "adminApi.ts"
-Cohesion: 0.10
-Nodes (21): CustomersTab(), ActiveShiftLiveCard(), OverviewTab(), OverviewTabProps, PERIOD_OPTIONS, StockAdjustmentModal(), StockAdjustmentModalProps, StockLogEntry (+13 more)
+Cohesion: 0.15
+Nodes (14): ActiveShiftLiveCard(), OverviewTab(), OverviewTabProps, PERIOD_OPTIONS, useShiftTimer(), AnalyticsPeriod, AnalyticsSummary, LoyaltyConfigItem (+6 more)
 
 ### Community 100 - "rateLimit.ts"
 Cohesion: 0.29
@@ -490,6 +491,10 @@ Nodes (4): Coffee Add-ons & Ice Cream Toppings Implementation Plan, Task 1: Back
 Cohesion: 0.50
 Nodes (3): Dynamic Add-ons & Toppings Management Plan, Task 1: Backend Modifier Group & Modifier CRUD + Assignment APIs, Task 2: Frontend `ModifiersManagerModal` & `MenuTab.tsx` Integration
 
+### Community 110 - "PosOrdersModal.tsx"
+Cohesion: 0.40
+Nodes (5): formatDateTime(), POLITE_REJECT_REASONS, PosOrdersModal(), PosOrdersModalProps, PosOrdersTab
+
 ### Community 111 - "lib/api.ts"
 Cohesion: 0.16
 Nodes (15): TrackOrderDetailPage(), ProductModalProps, ApiError, fetchPublicOrderStatus(), getApiBaseUrl(), PublicOrderCreatedDTO, PublicOrderItemDTO, PublicOrderTrackingDTO (+7 more)
@@ -500,31 +505,31 @@ Nodes (16): MenuClientProps, AddToCartInput, buildCartKey(), CartContext, CartCo
 
 ### Community 114 - "AdminDashboard.tsx"
 Cohesion: 0.11
-Nodes (18): BackupConfig, BackupLog, BackupSettingsPanel(), getAuthHeaders(), CouponsTab(), EMPTY_FORM, FormState, OrdersTab() (+10 more)
+Nodes (18): BackupConfig, BackupLog, BackupSettingsPanel(), getAuthHeaders(), CouponsTab(), EMPTY_FORM, FormState, CustomersTab() (+10 more)
 
 ### Community 115 - "upload.ts"
 Cohesion: 0.50
 Nodes (3): isServerless, uploadDir, uploadProductImageMiddleware
 
 ## Knowledge Gaps
-- **658 isolated node(s):** `{ app }`, `name`, `version`, `build`, `test` (+653 more)
+- **659 isolated node(s):** `{ app }`, `name`, `version`, `build`, `test` (+654 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `prisma` connect `prisma.ts` to `routes/api.ts`, `tableController.ts`, `orderController.ts`, `websiteController.ts`, `publicOrderController.ts`, `vendorController.ts`, `backup.service.ts`, `loyaltyController.ts`?**
+- **Why does `prisma` connect `prisma.ts` to `routes/api.ts`, `orderController.ts`, `websiteController.ts`, `publicOrderController.ts`, `vendorController.ts`, `backup.service.ts`, `loyaltyController.ts`, `shiftController.ts`?**
+  _High betweenness centrality (0.005) - this node is a cross-community bridge._
+- **Why does `api` connect `api` to `MenuTab.tsx`, `WaiterTablet.tsx`, `CashierPOS.tsx`, `ModifiersManagerModal.tsx`, `Login.tsx`, `PurchaseInvoiceModal.tsx`, `VendorsTab.tsx`, `AdminDashboard.tsx`, `services/api.ts`?**
   _High betweenness centrality (0.004) - this node is a cross-community bridge._
-- **Why does `api` connect `services/api.ts` to `MenuTab.tsx`, `adminApi.ts`, `CashierPOS.tsx`, `ModifiersManagerModal.tsx`, `Login.tsx`, `WaiterTablet.tsx`, `PurchaseInvoiceModal.tsx`, `AdminDashboard.tsx`, `InventoryTab.tsx`?**
-  _High betweenness centrality (0.004) - this node is a cross-community bridge._
-- **Why does `getOrderReceiptPrint()` connect `EscPosGenerator` to `routes/api.ts`, `orderController.ts`?**
-  _High betweenness centrality (0.002) - this node is a cross-community bridge._
+- **Why does `EscPosGenerator` connect `EscPosGenerator` to `prisma.ts`, `orderController.ts`?**
+  _High betweenness centrality (0.003) - this node is a cross-community bridge._
 - **What connects `{ app }`, `name`, `version` to the rest of the system?**
-  _658 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _659 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `MenuTab.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.08505747126436781 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09247311827956989 - nodes in this community are weakly interconnected._
 - **Should `schemas.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.029850746268656716 - nodes in this community are weakly interconnected._
 - **Should `routes/api.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0962566844919786 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07665505226480836 - nodes in this community are weakly interconnected._
