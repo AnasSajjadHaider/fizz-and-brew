@@ -291,7 +291,7 @@ export function HomeClient({
             </ScrollParallaxCup>
             <p
               aria-hidden="true"
-              className="relative z-10 font-heading text-[84px] tablet:text-[138px] leading-[0.85] uppercase tracking-tight text-[#6A3317] select-none [transform:perspective(520px)_rotateX(52deg)_rotateZ(-10deg)]"
+              className="relative z-10 font-heading text-[84px] tablet:text-[138px] leading-[0.85] uppercase tracking-tight text-[#52311D] select-none [transform:perspective(520px)_rotateX(52deg)_rotateZ(-10deg)]"
             >
               FIZZ
             </p>

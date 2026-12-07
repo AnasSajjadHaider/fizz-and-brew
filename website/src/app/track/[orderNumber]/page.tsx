@@ -21,8 +21,6 @@ import {
 import { useCartUI } from '@/context/CartUIContext';
 import { formatPhoneHref, formatPrice } from '@/lib/format';
 
-const POLL_INTERVAL_MS = 12000;
-
 export default function TrackOrderDetailPage() {
   const params = useParams<{ orderNumber: string }>();
   const rawOrderNumber = params?.orderNumber ?? '';
@@ -39,7 +37,6 @@ export default function TrackOrderDetailPage() {
   const [order, setOrder] = useState<PublicOrderTrackingDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const loadStatus = useCallback(async () => {
     if (!orderNumber) return;
@@ -47,7 +44,6 @@ export default function TrackOrderDetailPage() {
       const data = await fetchPublicOrderStatus(orderNumber);
       setOrder(data);
       setError(null);
-      setLastUpdated(new Date());
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError(`Order #${orderNumber} was not found. Please check the number.`);
@@ -65,29 +61,6 @@ export default function TrackOrderDetailPage() {
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
-
-  // 12s visibility-aware polling; stops on PAID / CANCELLED
-  useEffect(() => {
-    if (isTerminal) return;
-
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void loadStatus();
-      }
-    }, POLL_INTERVAL_MS);
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void loadStatus();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [isTerminal, loadStatus]);
 
   const getStatusBanner = (data: PublicOrderTrackingDTO) => {
     if (data.status === 'CANCELLED') {
@@ -164,17 +137,6 @@ export default function TrackOrderDetailPage() {
           <h1 className="font-heading text-3xl tablet:text-5xl uppercase text-textOnDark">
             ORDER #{orderNumber}
           </h1>
-          <div className="flex flex-wrap items-center gap-4 font-body text-sm text-textOnDark/75">
-            {!isTerminal && (
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-primary" />
-                Auto-updating every 12s
-              </span>
-            )}
-            {lastUpdated && (
-              <span>Last checked: {lastUpdated.toLocaleTimeString()}</span>
-            )}
-          </div>
         </div>
       </section>
 
@@ -198,7 +160,7 @@ export default function TrackOrderDetailPage() {
                 <span>Try Again</span>
               </button>
               <Link
-                href="/menu"
+                href="/#menu"
                 className="inline-flex min-h-[44px] items-center rounded-pill bg-primary px-5 font-label text-base uppercase text-darkBrown"
               >
                 Back to Menu

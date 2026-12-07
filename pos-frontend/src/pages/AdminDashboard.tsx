@@ -110,7 +110,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     };
     fetchActiveShift(false);
-    const interval = setInterval(() => fetchActiveShift(true), 30000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         fetchActiveShift(true);
@@ -118,7 +117,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);

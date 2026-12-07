@@ -9,14 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: '#F5BD03',
-        textOnDark: '#FEEBB4',
-        darkBrown: '#46291D',
-        deepBrown: '#381D12',
-        warmWhite: '#F8F5F1',
-        hairline: '#E4DFDD',
-        ribbonBand: '#3D180A',
-        ribbonText: '#FFE7AD',
+        white: '#FAF0DC',
+        primary: '#E2B86B',
+        textOnDark: '#F5E8CE',
+        darkBrown: '#3B2314',
+        deepBrown: '#2A170B',
+        warmWhite: '#F3E4C8',
+        hairline: '#D9C7AA',
+        ribbonBand: '#2A170B',
+        ribbonText: '#F5E8CE',
       },
       fontFamily: {
         heading: ['var(--font-boldonse)', 'sans-serif'],

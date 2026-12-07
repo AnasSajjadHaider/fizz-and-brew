@@ -531,5 +531,6 @@ export async function getPublicOrderStatus(req: Request, res: Response) {
     return res.status(404).json({ error: 'Order not found' });
   }
 
+  res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=20');
   return res.json(serializePublicOrderTracking(order));
 }
