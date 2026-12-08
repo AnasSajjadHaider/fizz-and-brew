@@ -188,7 +188,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         osc.stop(now + idx * 0.14 + 0.3);
       });
       setTimeout(() => {
-        ctx.close().catch(() => {});
+        ctx.close().catch(() => { });
       }, 900);
     } catch {
       // ignore audio autoplay restrictions
@@ -809,7 +809,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setManualDiscountValue(currentManualDiscount);
       try {
         sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
-      } catch {}
+      } catch { }
       if (targetEditOrder) {
         refreshPosOrders();
       }
@@ -927,14 +927,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       changeDue: Number(order.changeDue || 0),
       ...(isUnpaid
         ? {
-            isUnpaid: true,
-            cashTaxRate,
-            cashTaxAmount,
-            cashTotal: Math.round((netTotal + cashTaxAmount + deliveryFee) * 100) / 100,
-            cardTaxRate,
-            cardTaxAmount,
-            cardTotal: Math.round((netTotal + cardTaxAmount + deliveryFee) * 100) / 100,
-          }
+          isUnpaid: true,
+          cashTaxRate,
+          cashTaxAmount,
+          cashTotal: Math.round((netTotal + cashTaxAmount + deliveryFee) * 100) / 100,
+          cardTaxRate,
+          cardTaxAmount,
+          cardTotal: Math.round((netTotal + cardTaxAmount + deliveryFee) * 100) / 100,
+        }
         : {}),
     };
 
@@ -1251,7 +1251,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setManualDiscountValue(currentManualDiscount);
       try {
         sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
-      } catch {}
+      } catch { }
       console.error('Payment collection error:', err);
       alert('Order Error: ' + (err.message || 'Please check if shift register is open before placing orders.'));
     }
@@ -1356,22 +1356,20 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           <button
             type="button"
             onClick={() => openPosOrdersModal('ONLINE')}
-            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
-              pendingOnlineCount > 0
+            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors ${pendingOnlineCount > 0
                 ? 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
                 : 'bg-cafe-surface border-cafe-border hover:border-cafe-black/40 text-cafe-black'
-            }`}
+              }`}
           >
             <Globe size={13} className={pendingOnlineCount > 0 ? 'text-amber-700 animate-pulse' : 'text-cafe-grey'} />
             <span className={pendingOnlineCount > 0 ? 'text-amber-950' : 'text-cafe-grey'}>Online</span>
             <span
-              className={`font-mono font-extrabold px-1.5 py-0.5 rounded-md text-[11px] ${
-                pendingOnlineCount > 0
+              className={`font-mono font-extrabold px-1.5 py-0.5 rounded-md text-[11px] ${pendingOnlineCount > 0
                   ? 'bg-amber-500 text-white'
                   : isWebsitePaused
-                  ? 'bg-red-100 text-red-700'
-                  : 'bg-cafe-bg text-cafe-black'
-              }`}
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-cafe-bg text-cafe-black'
+                }`}
             >
               {pendingOnlineCount > 0 ? pendingOnlineCount : isWebsitePaused ? 'Paused' : onlineOrders.length}
             </span>
@@ -1689,7 +1687,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               items={cartItems}
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
-            onToggleModifier={handleToggleCartModifier}
+              onToggleModifier={handleToggleCartModifier}
               subtotal={subtotal}
               discount={discount}
               grandTotal={grandTotal}
