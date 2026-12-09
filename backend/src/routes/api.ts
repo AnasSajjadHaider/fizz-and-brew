@@ -211,6 +211,7 @@ import {
   getBackupConfig,
   updateBackupConfig,
   triggerManualBackup,
+  triggerCronBackup,
   downloadBackup,
   getBackupHistory,
   restoreBackup,
@@ -250,6 +251,7 @@ router.post('/orders/:id/pay', requireAuth, requireRole([UserRole.COUNTER, UserR
 router.post('/orders/:id/cancel', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), cancelOrder);
 
 // --- Database Backup Routes ---
+router.get('/cron/backup', triggerCronBackup);
 router.get('/admin/backup/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getBackupConfig);
 router.put('/admin/backup/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateBackupConfig);
 router.post('/admin/backup/run', requireAuth, requireRole([UserRole.SUPER_ADMIN]), triggerManualBackup);
