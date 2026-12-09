@@ -93,6 +93,34 @@ export async function triggerManualBackup(_req: Request, res: Response): Promise
   }
 }
 
+export async function triggerCronBackup(req: Request, res: Response): Promise<void> {
+  try {
+    const cronSecret = process.env.CRON_SECRET;
+    const authHeader = req.headers.authorization;
+    const isVercelCronHeader = req.headers['x-vercel-cron'] === '1';
+    const hasValidSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+
+    if (!hasValidSecret && !(!cronSecret && isVercelCronHeader)) {
+      res.status(401).json({ error: 'Unauthorized cron request' });
+      return;
+    }
+
+    const config = await getOrCreateBackupConfig();
+    if (!config.localEnabled && !config.gdriveEnabled) {
+      res.json({ skipped: true, reason: 'No backup targets enabled' });
+      return;
+    }
+
+    const log = await runBackup('SCHEDULED');
+    res.json({ ok: true, log });
+  } catch (err) {
+    console.error('triggerCronBackup error:', err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to run scheduled backup',
+    });
+  }
+}
+
 export async function downloadBackup(_req: Request, res: Response): Promise<void> {
   try {
     const content = await exportDatabaseSnapshot();

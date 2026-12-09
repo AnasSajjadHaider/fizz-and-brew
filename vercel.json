@@ -6,6 +6,12 @@
       "includeFiles": "{backend/dist/**,shared/dist/**,node_modules/.prisma/**,node_modules/@prisma/client/**}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/backup",
+      "schedule": "0 7 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
