@@ -54,3 +54,4 @@ CREATE TABLE IF NOT EXISTS "WebsiteConfig" (
 
   CONSTRAINT "WebsiteConfig_pkey" PRIMARY KEY ("id")
 );
+

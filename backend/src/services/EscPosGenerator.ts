@@ -257,6 +257,10 @@ export class EscPosGenerator {
     if (order.discountAmount > 0) {
       out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
+    const netOrderTotal = Math.max(0, order.subtotal - order.discountAmount);
+    if (order.taxableSubtotal !== undefined && order.taxableSubtotal < netOrderTotal) {
+      out += this.padRow('Taxable:', `Rs. ${this.formatPrice(order.taxableSubtotal)}`, lineWidth) + '\n';
+    }
 
     if (order.isUnpaid) {
       if (deliveryFee > 0) {
@@ -364,7 +368,7 @@ export class EscPosGenerator {
       out += 'ITEM              QTY     TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const displayName = `${item.name} (${item.variantName})`;
+        const displayName = `${item.name} (${item.variantName})${item.isTaxable === false ? ' [No Tax]' : ''}`;
         const qtyPart = String(item.quantity).padStart(3);
         const amtPart = this.formatPrice(item.subtotal).padStart(9);
         out += this.formatItemBlock(displayName, `${qtyPart} ${amtPart}`, lineWidth);
@@ -384,7 +388,7 @@ export class EscPosGenerator {
       out += 'ITEM                 QTY   PRICE    TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const displayName = `${item.name} (${item.variantName})`;
+        const displayName = `${item.name} (${item.variantName})${item.isTaxable === false ? ' [No Tax]' : ''}`;
         const qtyPart = String(item.quantity).padStart(3);
         const pricePart = this.formatPrice(item.unitPrice).padStart(7);
         const amtPart = this.formatPrice(item.subtotal).padStart(8);
@@ -483,7 +487,7 @@ export class EscPosGenerator {
       out += 'ITEM              QTY     TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const displayName = `${item.name} (${item.variantName})`;
+        const displayName = `${item.name} (${item.variantName})${item.isTaxable === false ? ' [No Tax]' : ''}`;
         const qtyPart = String(item.quantity).padStart(3);
         const amtPart = this.formatPrice(item.subtotal).padStart(9);
         out += this.formatItemBlock(displayName, `${qtyPart} ${amtPart}`, lineWidth);
@@ -501,7 +505,7 @@ export class EscPosGenerator {
       out += 'ITEM                 QTY   PRICE    TOTAL\n';
       out += this.divider('-', width);
       for (const item of order.items) {
-        const displayName = `${item.name} (${item.variantName})`;
+        const displayName = `${item.name} (${item.variantName})${item.isTaxable === false ? ' [No Tax]' : ''}`;
         const qtyPart = String(item.quantity).padStart(3);
         const pricePart = this.formatPrice(item.unitPrice).padStart(7);
         const amtPart = this.formatPrice(item.subtotal).padStart(8);

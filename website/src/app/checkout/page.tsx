@@ -104,9 +104,25 @@ export default function CheckoutPage() {
 
   const deliveryFee =
     fulfillmentType === 'DELIVERY' ? Number(publicConfig?.flatDeliveryFee ?? 0) : 0;
+  const { taxableSubtotal, hasNonTaxableItems } = useMemo(() => {
+    let taxableSub = 0;
+    let hasNonTax = false;
+    for (const item of items) {
+      const unitWithMods =
+        item.unitPrice +
+        item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
+      const line = unitWithMods * item.quantity;
+      if (item.isTaxable === false) {
+        hasNonTax = true;
+      } else {
+        taxableSub += line;
+      }
+    }
+    return { taxableSubtotal: Math.round(taxableSub * 100) / 100, hasNonTaxableItems: hasNonTax };
+  }, [items]);
   const estimatedTax =
-    publicConfig?.taxEnabled && publicConfig.taxRate > 0
-      ? Math.round((subtotal * publicConfig.taxRate) / 100)
+    publicConfig?.taxEnabled && publicConfig.taxRate > 0 && taxableSubtotal > 0
+      ? Math.round((taxableSubtotal * publicConfig.taxRate) / 100)
       : 0;
   const estimatedTotal = useMemo(
     () => subtotal + estimatedTax + deliveryFee,
@@ -469,6 +485,11 @@ export default function CheckoutPage() {
                             {item.modifiers.length > 0
                               ? ` · + ${item.modifiers.map((m) => m.name).join(', ')}`
                               : ''}
+                            {item.isTaxable === false && (
+                              <span className="ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded border border-hairline bg-cream text-[10px] font-label uppercase text-darkBrown/70">
+                                No Tax
+                              </span>
+                            )}
                           </p>
                           {item.unavailable && (
                             <p className="font-label text-xs uppercase text-red-700 mt-1">
@@ -502,6 +523,12 @@ export default function CheckoutPage() {
                   <span>Subtotal</span>
                   <span>{formatPrice(subtotal)}</span>
                 </div>
+                {hasNonTaxableItems && (
+                  <div className="flex justify-between text-darkBrown/80">
+                    <span>Taxable</span>
+                    <span>{formatPrice(taxableSubtotal)}</span>
+                  </div>
+                )}
                 {publicConfig?.taxEnabled && publicConfig.taxRate > 0 && (
                   <div className="flex justify-between text-darkBrown/80">
                     <span>Estimated Tax ({publicConfig.taxRate}%)</span>

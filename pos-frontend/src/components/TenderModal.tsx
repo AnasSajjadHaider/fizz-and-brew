@@ -5,6 +5,7 @@ interface TenderModalProps {
   isOpen: boolean;
   grandTotal: number;
   netTotal?: number;
+  taxableNetAmount?: number;
   deliveryFee?: number;
   taxConfig?: {
     isEnabled: boolean;
@@ -25,6 +26,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   isOpen,
   grandTotal,
   netTotal,
+  taxableNetAmount,
   deliveryFee = 0,
   taxConfig,
   onClose,
@@ -40,16 +42,17 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   const splitInputRef = useRef<HTMLInputElement>(null);
 
   const baseNet = netTotal !== undefined ? netTotal : grandTotal;
+  const taxableBase = taxableNetAmount !== undefined ? Math.max(0, taxableNetAmount) : baseNet;
   const cleanDeliveryFee = Math.max(0, Math.round(Number(deliveryFee || 0) * 100) / 100);
   const splitCardNum = Number(splitCardStr) || 0;
-  const cardTaxTotal = taxConfig?.isEnabled && baseNet > 0
-    ? Math.round((baseNet + Math.round(((baseNet * taxConfig.cardRate) / 100) * 100) / 100 + cleanDeliveryFee) * 100) / 100
+  const cardTaxTotal = taxConfig?.isEnabled && taxableBase > 0
+    ? Math.round((baseNet + Math.round(((taxableBase * taxConfig.cardRate) / 100) * 100) / 100 + cleanDeliveryFee) * 100) / 100
     : Math.round((baseNet + cleanDeliveryFee) * 100) / 100;
-  const cashTaxTotal = taxConfig?.isEnabled && baseNet > 0
-    ? Math.round((baseNet + Math.round(((baseNet * taxConfig.cashRate) / 100) * 100) / 100 + cleanDeliveryFee) * 100) / 100
+  const cashTaxTotal = taxConfig?.isEnabled && taxableBase > 0
+    ? Math.round((baseNet + Math.round(((taxableBase * taxConfig.cashRate) / 100) * 100) / 100 + cleanDeliveryFee) * 100) / 100
     : Math.round((baseNet + cleanDeliveryFee) * 100) / 100;
   const activeTaxRate = (() => {
-    if (!taxConfig || !taxConfig.isEnabled || baseNet <= 0) return 0;
+    if (!taxConfig || !taxConfig.isEnabled || taxableBase <= 0) return 0;
     if (method === 'CARD') return taxConfig.cardRate;
     if (method === 'SPLIT') {
       if (splitCardNum > cardTaxTotal / 2) return taxConfig.cardRate;
@@ -59,7 +62,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
     return taxConfig.cashRate;
   })();
   const taxAmount = taxConfig?.isEnabled
-    ? Math.round(((baseNet * activeTaxRate) / 100) * 100) / 100
+    ? Math.round(((taxableBase * activeTaxRate) / 100) * 100) / 100
     : 0;
   const payableTotal = taxConfig
     ? Math.round((baseNet + taxAmount + cleanDeliveryFee) * 100) / 100
@@ -69,8 +72,8 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setMethod('CASH');
-      const initRate = taxConfig?.isEnabled && baseNet > 0 ? taxConfig.cashRate : 0;
-      const initTax = Math.round(((baseNet * initRate) / 100) * 100) / 100;
+      const initRate = taxConfig?.isEnabled && taxableBase > 0 ? taxConfig.cashRate : 0;
+      const initTax = Math.round(((taxableBase * initRate) / 100) * 100) / 100;
       const initPayable = taxConfig ? Math.round((baseNet + initTax + cleanDeliveryFee) * 100) / 100 : grandTotal;
       setTenderedStr(String(initPayable));
       setIsPristine(true);

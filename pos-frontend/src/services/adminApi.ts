@@ -390,13 +390,13 @@ export const adminApi = {
       method: 'DELETE',
     }),
 
-  createCategory: (payload: { name: string; sortOrder?: number }) =>
+  createCategory: (payload: { name: string; sortOrder?: number; isTaxable?: boolean }) =>
     adminRequest<{ success: boolean; category: any }>('/menu/categories', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
-  updateCategory: (id: string, payload: { name?: string; sortOrder?: number; isActive?: boolean }) =>
+  updateCategory: (id: string, payload: { name?: string; sortOrder?: number; isTaxable?: boolean; isActive?: boolean }) =>
     adminRequest<{ success: boolean; category: any }>(`/menu/categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),

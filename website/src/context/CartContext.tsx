@@ -31,6 +31,7 @@ export interface CartItem {
   productVariantId: string;
   variantName: string;
   unitPrice: number;
+  isTaxable?: boolean;
   quantity: number;
   modifiers: CartItemModifier[];
   notes?: string;
@@ -301,6 +302,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           variantName: string;
           price: number;
           variantAvailable: boolean;
+          isTaxable: boolean;
           modifiersById: Map<string, { name: string; extraPrice: number }>;
         }
       >();
@@ -324,6 +326,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               variantName: v.name,
               price: Number(v.price),
               variantAvailable: v.isAvailable,
+              isTaxable: cat.isTaxable !== false,
               modifiersById,
             });
           }
@@ -371,6 +374,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           variantName: live.variantName,
           imageUrl: live.imageUrl,
           unitPrice: live.price,
+          isTaxable: live.isTaxable,
           modifiers: nextModifiers,
           unavailable: false,
         };

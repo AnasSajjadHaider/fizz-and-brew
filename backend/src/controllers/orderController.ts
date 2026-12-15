@@ -7,7 +7,7 @@ import { RecipeDeductionService } from '../services/RecipeDeductionService.js';
 import { DiscountService } from '../services/DiscountService.js';
 import { EscPosGenerator, PaperWidth } from '../services/EscPosGenerator.js';
 import { normalizePhone, getOrCreateLoyaltyConfig } from './loyaltyController.js';
-import { getOrCreateTaxConfig, calculateTaxForPayment } from './taxController.js';
+import { getOrCreateTaxConfig, calculateTaxForOrder, computeTaxableNetAmount, TaxableLineItem } from './taxController.js';
 import { invalidateAnalyticsCache } from '../services/analyticsCache.js';
 import { bumpActiveShiftVersion } from './shiftController.js';
 import {
@@ -203,23 +203,25 @@ type PaymentInput = {
 
 async function validateAndComputeSettlement(
   tx: Prisma.TransactionClient,
-  netAmount: number,
+  taxableItems: TaxableLineItem[],
+  discountAmount: number,
   paymentData: PaymentInput,
   deliveryFee = 0
 ) {
   const taxCfg = await getOrCreateTaxConfig(tx);
   const { paymentMethod, amountPaidCash, amountPaidCard, cashTendered } = paymentData;
-  const taxCalc = calculateTaxForPayment(
-    netAmount,
+  const taxCalc = calculateTaxForOrder({
+    items: taxableItems,
+    discountAmount,
     paymentMethod,
-    {
+    config: {
       isEnabled: taxCfg.isEnabled,
       cashRate: Number(taxCfg.cashRate),
       cardRate: Number(taxCfg.cardRate),
     },
     amountPaidCard,
-    amountPaidCash
-  );
+    amountPaidCash,
+  });
   const cleanDeliveryFee = Math.max(0, Math.round(Number(deliveryFee || 0) * 100) / 100);
   const finalGrandTotal = Math.round((taxCalc.grandTotal + cleanDeliveryFee) * 100) / 100;
 
@@ -303,6 +305,13 @@ export async function createOrder(req: Request, res: Response) {
       select: {
         id: true,
         price: true,
+        product: {
+          select: {
+            category: {
+              select: { isTaxable: true },
+            },
+          },
+        },
         ...(payment
           ? {
               recipes: {
@@ -336,6 +345,7 @@ export async function createOrder(req: Request, res: Response) {
   const modifierMap = new Map(modifiers.map((m) => [m.id, m]));
 
   let subtotal = 0;
+  const taxableItems: TaxableLineItem[] = [];
   const orderItemsData: Array<{
     productVariantId: string;
     quantity: number;
@@ -358,6 +368,10 @@ export async function createOrder(req: Request, res: Response) {
     const unitPrice = Number(variant.price) + modifiersExtra;
     const itemSubtotal = unitPrice * item.quantity;
     subtotal += itemSubtotal;
+    taxableItems.push({
+      lineTotal: itemSubtotal,
+      isTaxable: variant.product.category.isTaxable,
+    });
 
     orderItemsData.push({
       productVariantId: variant.id,
@@ -413,8 +427,7 @@ export async function createOrder(req: Request, res: Response) {
         grandTotal = calc.finalTotal;
       }
 
-      const netAmount = Math.max(0, subtotal - discountAmount);
-      const settlement = payment ? await validateAndComputeSettlement(tx, netAmount, payment) : null;
+      const settlement = payment ? await validateAndComputeSettlement(tx, taxableItems, discountAmount, payment) : null;
       if (settlement && settlement.errorStatus) {
         return { errorStatus: settlement.errorStatus, errorMessage: settlement.errorMessage };
       }
@@ -654,6 +667,7 @@ async function settleOrderInTx(
     orderId: string;
     orderSubtotal: number;
     orderDiscountAmount: number;
+    taxableItems: TaxableLineItem[];
     deliveryFee?: number;
     orderCustomerId: string | null;
     itemsForDeduction: Parameters<typeof RecipeDeductionService.calculateDeductions>[0];
@@ -671,6 +685,7 @@ async function settleOrderInTx(
     orderId,
     orderSubtotal,
     orderDiscountAmount,
+    taxableItems,
     deliveryFee = 0,
     orderCustomerId,
     itemsForDeduction,
@@ -695,8 +710,7 @@ async function settleOrderInTx(
     };
   }
 
-  const netAmount = Math.max(0, orderSubtotal - orderDiscountAmount);
-  const settlement = await validateAndComputeSettlement(tx, netAmount, paymentData, deliveryFee);
+  const settlement = await validateAndComputeSettlement(tx, taxableItems, orderDiscountAmount, paymentData, deliveryFee);
   if (settlement.errorStatus) {
     return {
       errorStatus: settlement.errorStatus,
@@ -752,8 +766,14 @@ export async function collectPayment(req: Request, res: Response) {
         select: {
           productVariantId: true,
           quantity: true,
+          subtotal: true,
           productVariant: {
             select: {
+              product: {
+                select: {
+                  category: { select: { isTaxable: true } },
+                },
+              },
               recipes: {
                 take: 1,
                 select: {
@@ -794,6 +814,11 @@ export async function collectPayment(req: Request, res: Response) {
     return res.status(400).json({ error: 'Cannot pay a cancelled order' });
   }
 
+  const taxableItems: TaxableLineItem[] = order.items.map((item) => ({
+    lineTotal: Number(item.subtotal),
+    isTaxable: item.productVariant.product.category.isTaxable,
+  }));
+
   const itemsForDeduction = order.items.map((item) => ({
     productVariantId: item.productVariantId,
     quantity: item.quantity,
@@ -833,6 +858,7 @@ export async function collectPayment(req: Request, res: Response) {
         orderId: id,
         orderSubtotal: Number(order.subtotal),
         orderDiscountAmount: Number(order.discountAmount),
+        taxableItems,
         deliveryFee: Number(order.deliveryFee ?? 0),
         orderCustomerId: order.customerId,
         itemsForDeduction,
@@ -1285,8 +1311,14 @@ export async function cancelOrder(req: Request, res: Response) {
         select: {
           productVariantId: true,
           quantity: true,
+          subtotal: true,
           productVariant: {
             select: {
+              product: {
+                select: {
+                  category: { select: { isTaxable: true } },
+                },
+              },
               recipes: {
                 take: 1,
                 select: {
@@ -1663,7 +1695,12 @@ export async function getShiftOrders(req: Request, res: Response) {
           productVariant: {
             select: {
               name: true,
-              product: { select: { name: true } },
+              product: {
+                select: {
+                  name: true,
+                  category: { select: { isTaxable: true } },
+                },
+              },
             },
           },
           modifiers: {
@@ -1719,7 +1756,12 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
           productVariant: {
             select: {
               name: true,
-              product: { select: { name: true } },
+              product: {
+                select: {
+                  name: true,
+                  category: { select: { isTaxable: true } },
+                },
+              },
             },
           },
           modifiers: {
@@ -1747,14 +1789,31 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     cardTotal?: number;
   } = {};
 
+  const taxableItems: TaxableLineItem[] = order.items.map((i) => ({
+    lineTotal: Number(i.subtotal),
+    isTaxable: i.productVariant.product.category.isTaxable,
+  }));
+  const taxableSummary = computeTaxableNetAmount(taxableItems, Number(order.discountAmount));
+
   if (isUnpaid) {
     const taxCfg = await getOrCreateTaxConfig();
-    const netTotal = Math.max(
-      0,
-      Math.round((Number(order.subtotal) - Number(order.discountAmount)) * 100) / 100
-    );
-    const cashCalc = calculateTaxForPayment(netTotal, 'CASH', taxCfg);
-    const cardCalc = calculateTaxForPayment(netTotal, 'CARD', taxCfg);
+    const cfg = {
+      isEnabled: taxCfg.isEnabled,
+      cashRate: Number(taxCfg.cashRate),
+      cardRate: Number(taxCfg.cardRate),
+    };
+    const cashCalc = calculateTaxForOrder({
+      items: taxableItems,
+      discountAmount: Number(order.discountAmount),
+      paymentMethod: 'CASH',
+      config: cfg,
+    });
+    const cardCalc = calculateTaxForOrder({
+      items: taxableItems,
+      discountAmount: Number(order.discountAmount),
+      paymentMethod: 'CARD',
+      config: cfg,
+    });
     dualTaxFields = {
       isUnpaid: true,
       cashTaxRate: cashCalc.taxRate,
@@ -1776,12 +1835,14 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     waiterName: order.createdByUser?.name || undefined,
     customerName: order.customerName || undefined,
     customerPhone: order.customerPhone || undefined,
+    taxableSubtotal: taxableSummary.hasNonTaxableItems ? taxableSummary.taxableNetAmount : undefined,
     items: order.items.map((i) => ({
       name: i.productVariant.product.name,
       variantName: i.productVariant.name,
       quantity: i.quantity,
       unitPrice: Number(i.unitPrice),
       subtotal: Number(i.subtotal),
+      isTaxable: i.productVariant.product.category.isTaxable,
       modifiers: i.modifiers.map((m) => m.modifier.name),
       notes: i.notes || undefined,
       isEdited: i.isEdited,

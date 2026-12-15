@@ -50,6 +50,8 @@ interface OrderReceiptPanelProps {
   onToggleModifier?: (index: number, modifier: { id: string; name: string; extraPrice: number }) => void;
   subtotal: number;
   discount: number;
+  taxableNetAmount?: number;
+  hasNonTaxableItems?: boolean;
   taxRate?: number;
   taxAmount?: number;
   grandTotal: number;
@@ -92,6 +94,8 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
   onToggleModifier,
   subtotal,
   discount,
+  taxableNetAmount,
+  hasNonTaxableItems = false,
   taxRate = 0,
   taxAmount = 0,
   grandTotal,
@@ -346,8 +350,15 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
                       <X size={12} />
                     </button>
                   </div>
-                  <p className="text-[11px] text-cafe-grey tabular-nums mt-0.5">
-                    Rs. {item.unitPrice} × {item.quantity} · <span className="font-semibold text-cafe-black">{item.variantName}</span>
+                  <p className="text-[11px] text-cafe-grey tabular-nums mt-0.5 flex items-center flex-wrap gap-1">
+                    <span>
+                      Rs. {item.unitPrice} × {item.quantity} · <span className="font-semibold text-cafe-black">{item.variantName}</span>
+                    </span>
+                    {item.isTaxable === false && (
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded border border-cafe-border bg-cafe-surface text-[9px] font-bold text-cafe-grey uppercase tracking-wider">
+                        No Tax
+                      </span>
+                    )}
                   </p>
 
                   {item.notes && (
@@ -510,6 +521,12 @@ export const OrderReceiptPanel: React.FC<OrderReceiptPanelProps> = ({
           <div className="flex items-center justify-between text-xs text-red-600 font-medium">
             <span>Discount</span>
             <span className="font-mono tabular-nums">- Rs. {discount}</span>
+          </div>
+        )}
+        {hasNonTaxableItems && taxableNetAmount !== undefined && (
+          <div className="flex items-center justify-between text-xs text-cafe-grey font-medium">
+            <span>Taxable</span>
+            <span className="font-mono tabular-nums font-semibold text-cafe-black">Rs. {taxableNetAmount}</span>
           </div>
         )}
         {taxAmount > 0 && (

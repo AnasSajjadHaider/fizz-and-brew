@@ -106,12 +106,14 @@ export type ToggleAvailabilityInput = z.infer<typeof ToggleAvailabilitySchema>;
 export const CreateCategorySchema = z.object({
   name: z.string().min(1, 'Category name is required').max(50, 'Category name too long'),
   sortOrder: z.number().int().nonnegative().optional(),
+  isTaxable: z.boolean().optional(),
 });
 export type CreateCategoryInput = z.infer<typeof CreateCategorySchema>;
 
 export const UpdateCategorySchema = z.object({
   name: z.string().min(1, 'Category name is required').max(50, 'Category name too long').optional(),
   sortOrder: z.number().int().nonnegative().optional(),
+  isTaxable: z.boolean().optional(),
   isActive: z.boolean().optional(),
 });
 export type UpdateCategoryInput = z.infer<typeof UpdateCategorySchema>;

@@ -10,6 +10,7 @@ export interface CartItem {
   quantity: number;
   unitPrice: number;
   subtotal: number;
+  isTaxable?: boolean;
   modifiers: { id: string; name: string; extraPrice: number }[];
   notes?: string;
   imageUrl?: string | null;

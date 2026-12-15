@@ -40,6 +40,7 @@ export interface Product {
 export interface Category {
   id: string;
   name: string;
+  isTaxable?: boolean;
   products: Product[];
 }
 
@@ -62,6 +63,18 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   const [categories, setCategories] = useState<Category[]>(() =>
     readSessionJson<Category[]>('fb_cache_menu', [])
   );
+  const variantTaxableMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const cat of categories) {
+      const catTaxable = cat.isTaxable !== false;
+      for (const prod of cat.products || []) {
+        for (const v of prod.variants || []) {
+          map.set(v.id, catTaxable);
+        }
+      }
+    }
+    return map;
+  }, [categories]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => {
     const cached = readSessionJson<Category[]>('fb_cache_menu', []);
     return cached[0]?.id || '';
@@ -188,12 +201,12 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         osc.stop(now + idx * 0.14 + 0.3);
       });
       setTimeout(() => {
-        ctx.close().catch(() => {});
+        ctx.close().catch(() => { });
       }, 900);
     } catch {
       // ignore audio autoplay restrictions
     }
-  }, []);
+  }, [variantTaxableMap]);
 
   const applyActiveOrdersPayload = useCallback((orders: any[]) => {
     setPunchedOrders(orders.filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE'));
@@ -330,7 +343,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       clearInterval(syncInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [variantTaxableMap]);
 
   // Instant local cache match + fast sub-second DB customer search
   useEffect(() => {
@@ -461,9 +474,45 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const raw = discountMode === 'PERCENTAGE' ? (subtotal * Math.min(val, 100)) / 100 : val;
     return Math.min(subtotal, Math.round(raw * 100) / 100);
   })();
+
+  const enrichedCartItems = useMemo(
+    () =>
+      cartItems.map((item) => {
+        const isTaxable =
+          item.isTaxable !== undefined
+            ? item.isTaxable
+            : variantTaxableMap.get(item.productVariantId) ?? true;
+        return item.isTaxable === isTaxable ? item : { ...item, isTaxable };
+      }),
+    [cartItems, variantTaxableMap]
+  );
+
   const netTotal = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
-  const cartTaxRate = taxConfig.isEnabled && netTotal > 0 ? taxConfig.cashRate : 0;
-  const cartTaxAmount = Math.round(((netTotal * cartTaxRate) / 100) * 100) / 100;
+  const { cartTaxableNet, hasNonTaxableItems } = useMemo(() => {
+    let taxableSub = 0;
+    let hasNonTaxable = false;
+    for (const item of enrichedCartItems) {
+      if (item.isTaxable === false) {
+        hasNonTaxable = true;
+      } else {
+        taxableSub += Number(item.subtotal) || 0;
+      }
+    }
+    taxableSub = Math.round(taxableSub * 100) / 100;
+    let taxableNet = 0;
+    if (taxableSub > 0 && subtotal > 0) {
+      if (!hasNonTaxable || taxableSub >= subtotal) {
+        taxableNet = netTotal;
+      } else {
+        const propDisc = Math.round(discount * (taxableSub / subtotal) * 100) / 100;
+        taxableNet = Math.round(Math.max(0, taxableSub - propDisc) * 100) / 100;
+      }
+    }
+    return { cartTaxableNet: taxableNet, hasNonTaxableItems: hasNonTaxable };
+  }, [enrichedCartItems, subtotal, discount, netTotal]);
+
+  const cartTaxRate = taxConfig.isEnabled && cartTaxableNet > 0 ? taxConfig.cashRate : 0;
+  const cartTaxAmount = Math.round(((cartTaxableNet * cartTaxRate) / 100) * 100) / 100;
   const grandTotal = Math.round((netTotal + cartTaxAmount) * 100) / 100;
 
   const clearDiscountState = () => {
@@ -537,6 +586,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             unitPrice: Number(variant.price),
             basePrice: Number(variant.price),
             subtotal: Number(variant.price),
+            isTaxable: variantTaxableMap.get(variant.id) ?? true,
             modifiers: [],
             modifierGroups: (product.modifierGroups || [])
               .map((pmg: any) => pmg.modifierGroup)
@@ -555,7 +605,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         ];
       }
     });
-  }, []);
+  }, [variantTaxableMap]);
 
   const handleToggleCartModifier = useCallback(
     (index: number, modifier: { id: string; name: string; extraPrice: number }) => {
@@ -676,6 +726,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       quantity: i.quantity,
       unitPrice: i.unitPrice,
       subtotal: i.subtotal,
+      isTaxable: i.isTaxable !== undefined ? i.isTaxable : (variantTaxableMap.get(i.productVariantId) ?? true),
       modifiers: i.modifiers.map((m) => m.name),
       notes: i.notes,
     }));
@@ -809,7 +860,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setManualDiscountValue(currentManualDiscount);
       try {
         sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
-      } catch {}
+      } catch { }
       if (targetEditOrder) {
         refreshPosOrders();
       }
@@ -838,7 +889,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     } finally {
       setOrdersLoading(false);
     }
-  }, []);
+  }, [variantTaxableMap]);
 
   const handleToggleWebsitePause = async () => {
     setWebsitePauseLoading(true);
@@ -892,20 +943,45 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       quantity: Number(i.quantity || 1),
       unitPrice: Number(i.unitPrice || 0),
       subtotal: Number(i.subtotal || 0),
+      isTaxable:
+        i.productVariant?.product?.category?.isTaxable !== undefined
+          ? i.productVariant.product.category.isTaxable
+          : (variantTaxableMap.get(i.productVariantId) ?? true),
       modifiers: (i.modifiers || []).map((m: any) => m.modifier?.name || m.name).filter(Boolean),
     }));
+
+    const computeOrderTaxableNet = (orderObj: any): number => {
+      const sub = Number(orderObj?.subtotal || 0);
+      const disc = Number(orderObj?.discountAmount || 0);
+      const net = Math.max(0, Math.round((sub - disc) * 100) / 100);
+      const orderItems = orderObj?.items || [];
+      if (orderItems.length === 0 || sub <= 0) return net;
+      let taxableSub = 0;
+      let hasNonTaxable = false;
+      for (const i of orderItems) {
+        const isTax = i.productVariant?.product?.category?.isTaxable !== false &&
+          (variantTaxableMap.get(i.productVariantId) ?? true);
+        if (!isTax) hasNonTaxable = true;
+        else taxableSub += Number(i.subtotal || 0);
+      }
+      if (!hasNonTaxable) return net;
+      if (taxableSub <= 0) return 0;
+      const propDisc = Math.round(disc * (taxableSub / sub) * 100) / 100;
+      return Math.round(Math.max(0, taxableSub - propDisc) * 100) / 100;
+    };
 
     const netTotal = Math.max(
       0,
       Math.round((Number(order.subtotal || 0) - Number(order.discountAmount || 0)) * 100) / 100
     );
+    const taxableNet = computeOrderTaxableNet(order);
     const deliveryFee = Number(order.deliveryFee || 0);
     const isUnpaid = order.status !== 'PAID';
     const taxEnabled = Boolean(taxConfig?.isEnabled);
-    const cashTaxRate = taxEnabled ? Number(taxConfig?.cashRate || 0) : 0;
-    const cardTaxRate = taxEnabled ? Number(taxConfig?.cardRate || 0) : 0;
-    const cashTaxAmount = Math.round(netTotal * (cashTaxRate / 100) * 100) / 100;
-    const cardTaxAmount = Math.round(netTotal * (cardTaxRate / 100) * 100) / 100;
+    const cashTaxRate = taxEnabled && taxableNet > 0 ? Number(taxConfig?.cashRate || 0) : 0;
+    const cardTaxRate = taxEnabled && taxableNet > 0 ? Number(taxConfig?.cardRate || 0) : 0;
+    const cashTaxAmount = Math.round(taxableNet * (cashTaxRate / 100) * 100) / 100;
+    const cardTaxAmount = Math.round(taxableNet * (cardTaxRate / 100) * 100) / 100;
 
     const slipInput = {
       invoiceNumber: order.invoiceNumber,
@@ -916,6 +992,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       items: mappedItems,
       subtotal: Number(order.subtotal || 0),
       discountAmount: Number(order.discountAmount || 0),
+      taxableSubtotal: taxableNet < netTotal ? taxableNet : undefined,
       deliveryFee,
       taxRate: Number(order.taxRate || 0),
       taxAmount: Number(order.taxAmount || 0),
@@ -927,14 +1004,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       changeDue: Number(order.changeDue || 0),
       ...(isUnpaid
         ? {
-            isUnpaid: true,
-            cashTaxRate,
-            cashTaxAmount,
-            cashTotal: Math.round((netTotal + cashTaxAmount + deliveryFee) * 100) / 100,
-            cardTaxRate,
-            cardTaxAmount,
-            cardTotal: Math.round((netTotal + cardTaxAmount + deliveryFee) * 100) / 100,
-          }
+          isUnpaid: true,
+          cashTaxRate,
+          cashTaxAmount,
+          cashTotal: Math.round((netTotal + cashTaxAmount + deliveryFee) * 100) / 100,
+          cardTaxRate,
+          cardTaxAmount,
+          cardTotal: Math.round((netTotal + cardTaxAmount + deliveryFee) * 100) / 100,
+        }
         : {}),
     };
 
@@ -973,16 +1050,27 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         0,
         Math.round((Number(targetOrder.subtotal || 0) - Number(targetOrder.discountAmount || 0)) * 100) / 100
       );
+      const targetSub = Number(targetOrder.subtotal || 0);
+      const targetDisc = Number(targetOrder.discountAmount || 0);
+      const targetTaxableSub = (targetOrder.items || []).reduce((sum: number, i: any) => {
+        const isTax = i.productVariant?.product?.category?.isTaxable !== false &&
+          (variantTaxableMap.get(i.productVariantId) ?? true);
+        return isTax ? sum + Number(i.subtotal || 0) : sum;
+      }, 0);
+      const targetTaxableNet =
+        targetSub > 0 && targetTaxableSub > 0
+          ? Math.round(Math.max(0, targetTaxableSub - Math.round(targetDisc * (targetTaxableSub / targetSub) * 100) / 100) * 100) / 100
+          : 0;
       const deliveryFee = Number(targetOrder.deliveryFee || 0);
       const appliedTaxRate =
-        !taxConfig.isEnabled || netVal <= 0
+        !taxConfig.isEnabled || targetTaxableNet <= 0
           ? 0
           : paymentMethod === 'CARD'
             ? taxConfig.cardRate
             : paymentMethod === 'SPLIT' && cardAmount > cashAmount
               ? taxConfig.cardRate
               : taxConfig.cashRate;
-      const appliedTaxAmount = Math.round(((netVal * appliedTaxRate) / 100) * 100) / 100;
+      const appliedTaxAmount = Math.round(((targetTaxableNet * appliedTaxRate) / 100) * 100) / 100;
       const finalGrandTotal = Math.round((netVal + appliedTaxAmount + deliveryFee) * 100) / 100;
 
       setIsTenderOpen(false);
@@ -994,6 +1082,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         quantity: Number(i.quantity || 1),
         unitPrice: Number(i.unitPrice || 0),
         subtotal: Number(i.subtotal || 0),
+        isTaxable:
+          i.productVariant?.product?.category?.isTaxable !== undefined
+            ? i.productVariant.product.category.isTaxable
+            : (variantTaxableMap.get(i.productVariantId) ?? true),
         modifiers: (i.modifiers || []).map((m: any) => m.modifier?.name || m.name).filter(Boolean),
       }));
 
@@ -1006,6 +1098,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         items: mappedItems,
         subtotal: Number(targetOrder.subtotal || 0),
         discountAmount: Number(targetOrder.discountAmount || 0),
+        taxableSubtotal: targetTaxableNet < netVal ? targetTaxableNet : undefined,
         deliveryFee,
         taxRate: appliedTaxRate,
         taxAmount: appliedTaxAmount,
@@ -1077,14 +1170,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     const currentSubtotal = subtotal;
     const currentDiscount = discount;
     const currentNetTotal = Math.max(0, Math.round((currentSubtotal - currentDiscount) * 100) / 100);
-    const appliedTaxRate = !taxConfig.isEnabled || currentNetTotal <= 0
+    const appliedTaxRate = !taxConfig.isEnabled || cartTaxableNet <= 0
       ? 0
       : paymentMethod === 'CARD'
         ? taxConfig.cardRate
         : paymentMethod === 'SPLIT' && cardAmount > cashAmount
           ? taxConfig.cardRate
           : taxConfig.cashRate;
-    const appliedTaxAmount = Math.round(((currentNetTotal * appliedTaxRate) / 100) * 100) / 100;
+    const appliedTaxAmount = Math.round(((cartTaxableNet * appliedTaxRate) / 100) * 100) / 100;
     const currentGrandTotal = Math.round((currentNetTotal + appliedTaxAmount) * 100) / 100;
     const currentOrderType = orderType;
     const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
@@ -1104,6 +1197,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       quantity: i.quantity,
       unitPrice: i.unitPrice,
       subtotal: i.subtotal,
+      isTaxable: i.isTaxable !== undefined ? i.isTaxable : (variantTaxableMap.get(i.productVariantId) ?? true),
       modifiers: i.modifiers.map((m) => m.name),
       notes: i.notes,
     }));
@@ -1251,7 +1345,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       setManualDiscountValue(currentManualDiscount);
       try {
         sessionStorage.setItem('fb_active_cart', JSON.stringify(currentCart));
-      } catch {}
+      } catch { }
       console.error('Payment collection error:', err);
       alert('Order Error: ' + (err.message || 'Please check if shift register is open before placing orders.'));
     }
@@ -1299,7 +1393,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       day: 'numeric',
       month: 'long',
     });
-  }, []);
+  }, [variantTaxableMap]);
 
   return (
     <div className="h-[100dvh] w-full bg-cafe-bg p-3 sm:p-4 pb-0 sm:pb-0 flex flex-col gap-3 overflow-hidden font-sans select-none relative">
@@ -1356,22 +1450,20 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
           <button
             type="button"
             onClick={() => openPosOrdersModal('ONLINE')}
-            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
-              pendingOnlineCount > 0
+            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums cursor-pointer transition-colors ${pendingOnlineCount > 0
                 ? 'bg-amber-50 border-amber-400 text-amber-950 hover:bg-amber-100'
                 : 'bg-cafe-surface border-cafe-border hover:border-cafe-black/40 text-cafe-black'
-            }`}
+              }`}
           >
             <Globe size={13} className={pendingOnlineCount > 0 ? 'text-amber-700 animate-pulse' : 'text-cafe-grey'} />
             <span className={pendingOnlineCount > 0 ? 'text-amber-950' : 'text-cafe-grey'}>Online</span>
             <span
-              className={`font-mono font-extrabold px-1.5 py-0.5 rounded-md text-[11px] ${
-                pendingOnlineCount > 0
+              className={`font-mono font-extrabold px-1.5 py-0.5 rounded-md text-[11px] ${pendingOnlineCount > 0
                   ? 'bg-amber-500 text-white'
                   : isWebsitePaused
-                  ? 'bg-red-100 text-red-700'
-                  : 'bg-cafe-bg text-cafe-black'
-              }`}
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-cafe-bg text-cafe-black'
+                }`}
             >
               {pendingOnlineCount > 0 ? pendingOnlineCount : isWebsitePaused ? 'Paused' : onlineOrders.length}
             </span>
@@ -1620,12 +1712,14 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             customerSuggestions={customerSuggestions}
             loyaltyTarget={loyaltyTarget}
             onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
-            items={cartItems}
+            items={enrichedCartItems}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveItem}
             onToggleModifier={handleToggleCartModifier}
             subtotal={subtotal}
             discount={discount}
+            taxableNetAmount={cartTaxableNet}
+            hasNonTaxableItems={hasNonTaxableItems}
             taxRate={cartTaxRate}
             taxAmount={cartTaxAmount}
             grandTotal={grandTotal}
@@ -1686,12 +1780,16 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               customerSuggestions={customerSuggestions}
               loyaltyTarget={loyaltyTarget}
               onSelectCustomerSuggestion={handleSelectCustomerSuggestion}
-              items={cartItems}
+              items={enrichedCartItems}
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
-            onToggleModifier={handleToggleCartModifier}
+              onToggleModifier={handleToggleCartModifier}
               subtotal={subtotal}
               discount={discount}
+              taxableNetAmount={cartTaxableNet}
+              hasNonTaxableItems={hasNonTaxableItems}
+              taxRate={cartTaxRate}
+              taxAmount={cartTaxAmount}
               grandTotal={grandTotal}
               activeCoupons={activeCoupons}
               discountMode={discountMode}
@@ -1738,6 +1836,29 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
               Math.round((Number(payingOrder.subtotal || 0) - Number(payingOrder.discountAmount || 0)) * 100) / 100
             )
             : netTotal
+        }
+        taxableNetAmount={
+          payingOrder
+            ? (() => {
+                const sub = Number(payingOrder.subtotal || 0);
+                const disc = Number(payingOrder.discountAmount || 0);
+                const net = Math.max(0, Math.round((sub - disc) * 100) / 100);
+                const items = payingOrder.items || [];
+                if (items.length === 0 || sub <= 0) return net;
+                let taxableSub = 0;
+                let hasNonTax = false;
+                for (const i of items) {
+                  const isTax = i.productVariant?.product?.category?.isTaxable !== false &&
+                    (variantTaxableMap.get(i.productVariantId) ?? true);
+                  if (!isTax) hasNonTax = true;
+                  else taxableSub += Number(i.subtotal || 0);
+                }
+                if (!hasNonTax) return net;
+                if (taxableSub <= 0) return 0;
+                const propDisc = Math.round(disc * (taxableSub / sub) * 100) / 100;
+                return Math.round(Math.max(0, taxableSub - propDisc) * 100) / 100;
+              })()
+            : cartTaxableNet
         }
         deliveryFee={payingOrder ? Number(payingOrder.deliveryFee || 0) : 0}
         taxConfig={taxConfig}

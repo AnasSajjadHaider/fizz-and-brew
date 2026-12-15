@@ -10,7 +10,7 @@ import {
 } from '@fizz-and-brew/shared';
 import { DiscountService } from '../services/DiscountService.js';
 import { normalizePhone } from './loyaltyController.js';
-import { getOrCreateTaxConfig } from './taxController.js';
+import { getOrCreateTaxConfig, calculateTaxForOrder, TaxableLineItem } from './taxController.js';
 import { isOrderReady, bumpActiveOrdersVersion } from './orderController.js';
 
 const PUBLIC_ORDER_ITEMS_SELECT = {
@@ -229,7 +229,7 @@ export async function createPublicOrder(req: Request, res: Response) {
             isAvailable: true,
             isActive: true,
             showOnWebsite: true,
-            category: { select: { isActive: true } },
+            category: { select: { isActive: true, isTaxable: true } },
           },
         },
       },
@@ -246,6 +246,7 @@ export async function createPublicOrder(req: Request, res: Response) {
   const modifierMap = new Map(modifiers.map((m) => [m.id, m]));
 
   let subtotal = 0;
+  const taxableItems: TaxableLineItem[] = [];
   const orderItemsData: Array<{
     productVariantId: string;
     quantity: number;
@@ -291,6 +292,10 @@ export async function createPublicOrder(req: Request, res: Response) {
     const unitPrice = Math.round((basePrice + modifiersExtra) * 100) / 100;
     const itemSubtotal = Math.round(unitPrice * item.quantity * 100) / 100;
     subtotal = Math.round((subtotal + itemSubtotal) * 100) / 100;
+    taxableItems.push({
+      lineTotal: itemSubtotal,
+      isTaxable: variant.product.category.isTaxable,
+    });
 
     orderItemsData.push({
       productVariantId: variant.id,
@@ -383,13 +388,19 @@ export async function createPublicOrder(req: Request, res: Response) {
         }
 
         const taxCfg = await getOrCreateTaxConfig(tx);
-        const netAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
-        const taxRate = taxCfg.isEnabled && netAmount > 0 ? Number(taxCfg.cashRate) : 0;
-        const taxAmount =
-          taxCfg.isEnabled && netAmount > 0
-            ? Math.round(((netAmount * taxRate) / 100) * 100) / 100
-            : 0;
-        const grandTotal = Math.round((netAmount + taxAmount + deliveryFee) * 100) / 100;
+        const taxCalc = calculateTaxForOrder({
+          items: taxableItems,
+          discountAmount,
+          paymentMethod: 'CASH',
+          config: {
+            isEnabled: taxCfg.isEnabled,
+            cashRate: Number(taxCfg.cashRate),
+            cardRate: Number(taxCfg.cardRate),
+          },
+        });
+        const taxRate = taxCalc.taxRate;
+        const taxAmount = taxCalc.taxAmount;
+        const grandTotal = Math.round((taxCalc.grandTotal + deliveryFee) * 100) / 100;
 
         // Atomically locate open shift & increment token counter
         const shiftRows = await tx.$queryRaw<Array<{ id: string; tokenCounter: number }>>`

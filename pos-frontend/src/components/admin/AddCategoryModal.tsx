@@ -15,6 +15,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [sortOrder, setSortOrder] = useState<number | ''>('');
+  const [isTaxable, setIsTaxable] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -23,6 +24,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
     if (isOpen) {
       setName('');
       setSortOrder('');
+      setIsTaxable(true);
       setError('');
       setTimeout(() => inputRef.current?.focus(), 50);
     }
@@ -44,6 +46,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
       await adminApi.createCategory({
         name: name.trim(),
         sortOrder: typeof sortOrder === 'number' ? sortOrder : undefined,
+        isTaxable,
       });
       onSuccess();
       onClose();
@@ -107,6 +110,16 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
               className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 text-xs font-mono tabular-nums font-semibold text-cafe-black focus:outline-hidden focus:border-cafe-black"
             />
           </div>
+
+          <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-cafe-border bg-cafe-bg/60 cursor-pointer">
+            <span className="text-xs font-bold text-cafe-black">Taxable</span>
+            <input
+              type="checkbox"
+              checked={isTaxable}
+              onChange={(e) => setIsTaxable(e.target.checked)}
+              className="w-4 h-4 accent-cafe-black cursor-pointer"
+            />
+          </label>
 
           {/* Action Buttons */}
           <div className="pt-1 grid grid-cols-2 gap-2">

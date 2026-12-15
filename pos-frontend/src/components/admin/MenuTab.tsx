@@ -34,6 +34,7 @@ interface MenuCategory {
   id: string;
   name: string;
   sortOrder?: number;
+  isTaxable?: boolean;
   products: MenuProduct[];
 }
 
@@ -61,6 +62,7 @@ export const MenuTab: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null);
   const [editCatName, setEditCatName] = useState('');
   const [editCatSort, setEditCatSort] = useState('0');
+  const [editCatTaxable, setEditCatTaxable] = useState(true);
   const [savingCat, setSavingCat] = useState(false);
 
   const copyOptions: CopyableVariantOption[] = categories.flatMap((cat) =>
@@ -237,27 +239,58 @@ export const MenuTab: React.FC = () => {
           <div key={cat.id} className="inline-flex items-center gap-0.5 shrink-0">
             <button
               onClick={() => setActiveCategoryId(cat.id)}
-              className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer ${
+              className={`h-7 px-3 rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                 activeCategoryId === cat.id
                   ? 'bg-cafe-black text-cafe-bg'
                   : 'border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-cafe-grey'
               }`}
             >
-              {cat.name} ({cat.products.length})
+              <span>{cat.name} ({cat.products.length})</span>
+              {cat.isTaxable === false && (
+                <span className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wider ${
+                  activeCategoryId === cat.id
+                    ? 'bg-cafe-bg/20 text-cafe-bg'
+                    : 'bg-cafe-bg border border-cafe-border text-cafe-grey'
+                }`}>
+                  No Tax
+                </span>
+              )}
             </button>
             {activeCategoryId === cat.id && (
-              <button
-                type="button"
-                title="Edit Category"
-                onClick={() => {
-                  setEditingCategory(cat);
-                  setEditCatName(cat.name);
-                  setEditCatSort(String(cat.sortOrder ?? 0));
-                }}
-                className="w-7 h-7 rounded-full border border-cafe-border bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-cafe-grey flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <Edit3 size={11} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  title={cat.isTaxable === false ? 'Enable Tax' : 'Disable Tax'}
+                  onClick={async () => {
+                    try {
+                      await adminApi.updateCategory(cat.id, { isTaxable: cat.isTaxable === false });
+                      await fetchMenu(true);
+                    } catch (err: any) {
+                      setError(err.message || 'Failed to update category tax');
+                    }
+                  }}
+                  className={`h-7 px-2.5 rounded-full border text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    cat.isTaxable === false
+                      ? 'border-cafe-border bg-cafe-bg text-cafe-grey hover:border-cafe-black hover:text-cafe-black'
+                      : 'border-cafe-black bg-cafe-black text-cafe-bg hover:bg-cafe-mocha'
+                  }`}
+                >
+                  {cat.isTaxable === false ? 'Tax OFF' : 'Tax ON'}
+                </button>
+                <button
+                  type="button"
+                  title="Edit Category"
+                  onClick={() => {
+                    setEditingCategory(cat);
+                    setEditCatName(cat.name);
+                    setEditCatSort(String(cat.sortOrder ?? 0));
+                    setEditCatTaxable(cat.isTaxable !== false);
+                  }}
+                  className="w-7 h-7 rounded-full border border-cafe-border bg-cafe-surface hover:bg-cafe-black hover:text-cafe-bg text-cafe-grey flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <Edit3 size={11} />
+                </button>
+              </>
             )}
           </div>
         ))}
@@ -521,6 +554,7 @@ export const MenuTab: React.FC = () => {
                 await adminApi.updateCategory(editingCategory.id, {
                   name: editCatName.trim(),
                   sortOrder: Number(editCatSort) || 0,
+                  isTaxable: editCatTaxable,
                 });
                 setEditingCategory(null);
                 await fetchMenu(true);
@@ -562,6 +596,15 @@ export const MenuTab: React.FC = () => {
                   className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-cafe-bg/60 font-mono font-semibold focus:outline-hidden focus:border-cafe-black"
                 />
               </div>
+              <label className="flex items-center justify-between px-3 py-2 rounded-xl border border-cafe-border bg-cafe-bg/60 cursor-pointer">
+                <span className="font-bold text-cafe-black">Taxable</span>
+                <input
+                  type="checkbox"
+                  checked={editCatTaxable}
+                  onChange={(e) => setEditCatTaxable(e.target.checked)}
+                  className="w-4 h-4 accent-cafe-black cursor-pointer"
+                />
+              </label>
             </div>
             <div className="flex items-center justify-between pt-1">
               <button
