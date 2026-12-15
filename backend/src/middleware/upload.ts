@@ -2,11 +2,12 @@ import multer from 'multer';
 import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
+import { isCloudinaryConfigured } from '../services/cloudinaryService.js';
 
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const uploadDir = path.resolve(__dirname, '../../uploads/products');
 
-const storage = isServerless
+const storage = isServerless || isCloudinaryConfigured()
   ? multer.memoryStorage()
   : multer.diskStorage({
       destination: (req, file, cb) => {

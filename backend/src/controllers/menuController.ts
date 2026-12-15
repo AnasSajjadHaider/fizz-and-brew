@@ -12,6 +12,11 @@ import {
   VariantInputSchema,
 } from '@fizz-and-brew/shared';
 import { menuCache } from '../services/analyticsCache.js';
+import {
+  isCloudinaryConfigured,
+  uploadImageToCloudinary,
+  deleteImageFromCloudinary,
+} from '../services/cloudinaryService.js';
 
 const WebsiteVariantInputSchema = VariantInputSchema.extend({
   websitePrice: z.number().positive('Website price must be greater than zero').nullable().optional(),
@@ -310,13 +315,17 @@ export async function uploadProductImage(req: Request, res: Response) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    // Delete previous physical file to avoid disk waste (Decision Q2)
+    // Delete previous physical file / Cloudinary asset to avoid waste
     safeUnlink(product.imageUrl);
+    await deleteImageFromCloudinary(product.imageUrl);
 
-    // On serverless (memoryStorage), persist as base64 data URI in DB since disk is ephemeral/read-only
-    const imageUrl = req.file.buffer
-      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
-      : `/uploads/products/${req.file.filename}`;
+    // Prefer Cloudinary when configured; otherwise fall back to Base64 (serverless) or local disk
+    const imageUrl =
+      isCloudinaryConfigured() && req.file.buffer
+        ? await uploadImageToCloudinary(req.file.buffer, req.file.mimetype)
+        : req.file.buffer
+          ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+          : `/uploads/products/${req.file.filename}`;
     const updated = await prisma.product.update({
       where: { id },
       data: { imageUrl },
@@ -340,6 +349,7 @@ export async function removeProductImage(req: Request, res: Response) {
 
     // Delete previous physical file from disk
     safeUnlink(product.imageUrl);
+    await deleteImageFromCloudinary(product.imageUrl);
 
     const updated = await prisma.product.update({
       where: { id },
