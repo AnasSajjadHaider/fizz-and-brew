@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, Trash2, Eye, EyeOff, Plus, Search, Image as ImageIcon, RefreshCw } from 'lucide-react';
+import { Upload, Trash2, Eye, EyeOff, Search, Image as ImageIcon, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
-import { AddProductModal } from './AddProductModal';
 
 interface WebsiteProductRow {
   id: string;
@@ -28,7 +27,6 @@ export const WebsiteMenuManager: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [isAddProductOpen, setIsAddProductOpen] = useState(false);
 
   const loadMenu = async () => {
     setLoading(true);
@@ -144,14 +142,6 @@ export const WebsiteMenuManager: React.FC = () => {
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setIsAddProductOpen(true)}
-            className="h-9 px-3.5 rounded-xl bg-cafe-black text-cafe-bg hover:bg-cafe-mocha text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus size={13} />
-            <span>Add Item</span>
-          </button>
         </div>
       </div>
 
@@ -160,11 +150,10 @@ export const WebsiteMenuManager: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveCategoryId('ALL')}
-          className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${
-            activeCategoryId === 'ALL'
+          className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${activeCategoryId === 'ALL'
               ? 'bg-cafe-black text-cafe-bg'
               : 'border border-cafe-border bg-cafe-surface text-cafe-grey hover:bg-cafe-hover'
-          }`}
+            }`}
         >
           All Categories
         </button>
@@ -173,11 +162,10 @@ export const WebsiteMenuManager: React.FC = () => {
             key={cat.id}
             type="button"
             onClick={() => setActiveCategoryId(cat.id)}
-            className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${
-              activeCategoryId === cat.id
+            className={`h-7 px-3 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${activeCategoryId === cat.id
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'border border-cafe-border bg-cafe-surface text-cafe-grey hover:bg-cafe-hover'
-            }`}
+              }`}
           >
             {cat.name} ({cat.products.length})
           </button>
@@ -246,9 +234,8 @@ export const WebsiteMenuManager: React.FC = () => {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <label
-                          className={`h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer ${
-                            isBusy ? 'opacity-50 pointer-events-none' : ''
-                          }`}
+                          className={`h-8 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer ${isBusy ? 'opacity-50 pointer-events-none' : ''
+                            }`}
                         >
                           <Upload size={12} />
                           <span>{prod.websiteImageUrl ? 'Replace' : 'Upload'}</span>
@@ -280,11 +267,10 @@ export const WebsiteMenuManager: React.FC = () => {
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleToggleVisibility(prod)}
-                          className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
-                            isVisible
+                          className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 ${isVisible
                               ? 'border-cafe-black bg-cafe-black text-cafe-bg'
                               : 'border-cafe-border bg-cafe-bg text-cafe-grey'
-                          }`}
+                            }`}
                         >
                           {isVisible ? <Eye size={12} /> : <EyeOff size={12} />}
                           <span>{isVisible ? 'Visible' : 'Hidden'}</span>
@@ -298,14 +284,6 @@ export const WebsiteMenuManager: React.FC = () => {
           ))}
         </div>
       )}
-
-      <AddProductModal
-        isOpen={isAddProductOpen}
-        onClose={() => setIsAddProductOpen(false)}
-        categories={categories.map((c) => ({ id: c.id, name: c.name }))}
-        defaultCategoryId={activeCategoryId !== 'ALL' ? activeCategoryId : undefined}
-        onSuccess={() => void loadMenu()}
-      />
     </div>
   );
 };
