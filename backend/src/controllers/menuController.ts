@@ -51,6 +51,7 @@ export async function getMenu(req: Request, res: Response) {
           id: true,
           name: true,
           sortOrder: true,
+          isTaxable: true,
           products: {
             where: { isActive: true, showOnWebsite: true },
             select: {
@@ -132,6 +133,7 @@ export async function getMenu(req: Request, res: Response) {
         id: true,
         name: true,
         sortOrder: true,
+        isTaxable: true,
         products: {
           where: { isActive: true },
           select: {
@@ -360,7 +362,7 @@ export async function createCategory(req: Request, res: Response) {
     if (!parsed.success) {
       return res.status(400).json({ error: 'Invalid payload', details: parsed.error.issues });
     }
-    const { name, sortOrder } = parsed.data;
+    const { name, sortOrder, isTaxable } = parsed.data;
 
     let finalSortOrder = sortOrder;
     if (finalSortOrder === undefined) {
@@ -375,6 +377,7 @@ export async function createCategory(req: Request, res: Response) {
       data: {
         name,
         sortOrder: finalSortOrder,
+        isTaxable: isTaxable ?? true,
         isActive: true,
       },
     });

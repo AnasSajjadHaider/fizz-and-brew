@@ -398,6 +398,7 @@ model Category {
   id        String    @id @default(uuid())
   name      String
   sortOrder Int       @default(0)
+  isTaxable Boolean   @default(true)
   isActive  Boolean   @default(true)
   createdAt DateTime  @default(now())
 

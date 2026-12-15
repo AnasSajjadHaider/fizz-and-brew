@@ -969,38 +969,20 @@ export async function deleteIngredient(req: Request, res: Response) {
         return { errorStatus: 404 as const, errorMessage: 'Inventory item not found' };
       }
 
-      const [linkedRecipes, linkedModifiers] = await Promise.all([
-        tx.$queryRaw<Array<{ productName: string; variantName: string }>>`
-          SELECT DISTINCT p.name AS "productName", pv.name AS "variantName"
-          FROM "RecipeItem" ri
-          JOIN "Recipe" r ON r.id = ri."recipeId"
-          JOIN "ProductVariant" pv ON pv.id = r."productVariantId"
-          JOIN "Product" p ON p.id = pv."productId"
-          WHERE ri."ingredientId" = ${id}
-            AND pv."isActive" = true
-            AND p."isActive" = true
-          LIMIT 5
-        `,
-        tx.modifier.findMany({
+      // Automatically unlink from all recipes and modifiers while preserving
+      // historical accounting records (PurchaseInvoiceItem, VendorReturnItem, StockLog)
+      const [deletedRecipeItems, unlinkedModifiers] = await Promise.all([
+        tx.recipeItem.deleteMany({
           where: { ingredientId: id },
-          select: { name: true },
-          take: 5,
+        }),
+        tx.modifier.updateMany({
+          where: { ingredientId: id },
+          data: {
+            ingredientId: null,
+            ingredientQuantity: null,
+          },
         }),
       ]);
-
-      if (linkedRecipes.length > 0 || linkedModifiers.length > 0) {
-        const parts: string[] = [];
-        if (linkedRecipes.length > 0) {
-          parts.push(`recipes (${linkedRecipes.map((r) => `${r.productName} - ${r.variantName}`).join(', ')})`);
-        }
-        if (linkedModifiers.length > 0) {
-          parts.push(`modifiers (${linkedModifiers.map((m) => m.name).join(', ')})`);
-        }
-        return {
-          errorStatus: 409 as const,
-          errorMessage: `Cannot delete "${ing.name}": still used in active ${parts.join(' and ')}. Remove it from those recipes/modifiers first.`,
-        };
-      }
 
       const archivedSku = `${ing.sku}__DEL_${Date.now()}`;
       await tx.ingredient.update({
@@ -1011,7 +993,12 @@ export async function deleteIngredient(req: Request, res: Response) {
         },
       });
 
-      return { errorStatus: null, name: ing.name };
+      return {
+        errorStatus: null,
+        name: ing.name,
+        removedFromRecipes: deletedRecipeItems.count,
+        unlinkedFromModifiers: unlinkedModifiers.count,
+      };
     }, { maxWait: 10000, timeout: 15000 });
 
     if (result.errorStatus) {
@@ -1019,7 +1006,12 @@ export async function deleteIngredient(req: Request, res: Response) {
     }
 
     invalidateAnalyticsCache();
-    return res.json({ success: true, message: `"${result.name}" deleted from inventory` });
+    return res.json({
+      success: true,
+      message: `"${result.name}" deleted from inventory`,
+      removedFromRecipes: result.removedFromRecipes,
+      unlinkedFromModifiers: result.unlinkedFromModifiers,
+    });
   } catch (err) {
     return handleControllerError(res, err, 'Failed to delete inventory item');
   }

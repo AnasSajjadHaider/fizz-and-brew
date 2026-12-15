@@ -52,7 +52,15 @@ describe('SRB Split Tax Calculation & Persistence Tests', () => {
     const invCounter = await prisma.systemCounter.findUnique({ where: { id: 'ORDER_INVOICE' } });
     if (invCounter) prevInvoiceCounter = invCounter.value;
 
-    const variant = await prisma.productVariant.findFirst({ where: { isActive: true } });
+    const variant = await prisma.productVariant.findFirst({
+      where: {
+        isActive: true,
+        product: {
+          isActive: true,
+          category: { isActive: true, isTaxable: true },
+        },
+      },
+    });
     expect(variant).toBeDefined();
     variantId = variant!.id;
     variantPrice = Number(variant!.price);

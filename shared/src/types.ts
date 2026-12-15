@@ -70,6 +70,7 @@ export interface CategoryDTO {
   id: string;
   name: string;
   sortOrder: number;
+  isTaxable?: boolean;
   isActive: boolean;
   products?: ProductDTO[];
 }
@@ -119,6 +120,7 @@ export interface OrderDTO {
   status: OrderStatus;
   subtotal: number;
   discountAmount: number;
+  taxableSubtotal?: number;
   deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;
@@ -140,6 +142,7 @@ export interface PrintOrderItem {
   quantity: number;
   unitPrice: number;
   subtotal: number;
+  isTaxable?: boolean;
   modifiers?: string[];
   notes?: string;
   isEdited?: boolean;
@@ -157,6 +160,7 @@ export interface PrintOrderData {
   items: PrintOrderItem[];
   subtotal: number;
   discountAmount: number;
+  taxableSubtotal?: number;
   deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;

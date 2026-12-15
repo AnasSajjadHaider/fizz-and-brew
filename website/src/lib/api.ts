@@ -69,6 +69,7 @@ export interface WebsiteCategoryDTO {
   id: string;
   name: string;
   sortOrder: number;
+  isTaxable?: boolean;
   products: WebsiteProductDTO[];
 }
 

@@ -71,6 +71,81 @@ export function calculateTaxForPayment(
   return { taxRate, taxAmount, grandTotal };
 }
 
+export interface TaxableLineItem {
+  lineTotal: number;
+  isTaxable?: boolean;
+}
+
+export function computeTaxableNetAmount(items: TaxableLineItem[], totalDiscount: number) {
+  let grossSubtotal = 0;
+  let taxableSubtotal = 0;
+  let hasNonTaxableItems = false;
+
+  for (const item of items) {
+    const line = Math.max(0, Number(item.lineTotal) || 0);
+    grossSubtotal += line;
+    if (item.isTaxable === false) {
+      hasNonTaxableItems = true;
+    } else {
+      taxableSubtotal += line;
+    }
+  }
+
+  grossSubtotal = Math.round(grossSubtotal * 100) / 100;
+  taxableSubtotal = Math.round(taxableSubtotal * 100) / 100;
+  const cleanDiscount = Math.min(grossSubtotal, Math.max(0, Number(totalDiscount) || 0));
+  const netTotal = Math.round(Math.max(0, grossSubtotal - cleanDiscount) * 100) / 100;
+
+  let taxableNetAmount = 0;
+  if (taxableSubtotal > 0 && grossSubtotal > 0) {
+    if (!hasNonTaxableItems || taxableSubtotal >= grossSubtotal) {
+      taxableNetAmount = netTotal;
+    } else {
+      const proportionalDiscount = Math.round(cleanDiscount * (taxableSubtotal / grossSubtotal) * 100) / 100;
+      taxableNetAmount = Math.round(Math.max(0, taxableSubtotal - proportionalDiscount) * 100) / 100;
+    }
+  }
+
+  return {
+    grossSubtotal,
+    taxableSubtotal,
+    netTotal,
+    taxableNetAmount,
+    hasNonTaxableItems,
+  };
+}
+
+export function calculateTaxForOrder(params: {
+  items: TaxableLineItem[];
+  discountAmount: number;
+  paymentMethod: 'CASH' | 'CARD' | 'DIGITAL' | 'SPLIT';
+  config: { isEnabled: boolean; cashRate: number; cardRate: number };
+  amountPaidCard?: number;
+  amountPaidCash?: number;
+}) {
+  const { netTotal, taxableSubtotal, taxableNetAmount, hasNonTaxableItems } = computeTaxableNetAmount(
+    params.items,
+    params.discountAmount
+  );
+  const taxCalc = calculateTaxForPayment(
+    taxableNetAmount,
+    params.paymentMethod,
+    params.config,
+    params.amountPaidCard ?? 0,
+    params.amountPaidCash ?? 0
+  );
+  const grandTotal = Math.round((netTotal + taxCalc.taxAmount) * 100) / 100;
+
+  return {
+    taxRate: taxCalc.taxRate,
+    taxAmount: taxCalc.taxAmount,
+    grandTotal,
+    taxableSubtotal,
+    taxableNetAmount,
+    hasNonTaxableItems,
+  };
+}
+
 export async function getTaxConfig(_req: Request, res: Response) {
   const config = await getOrCreateTaxConfig();
   return res.json({ config: serializeTaxConfig(config) });

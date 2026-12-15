@@ -169,7 +169,7 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
     out += 'ITEM              QTY     TOTAL\n';
     out += divider('-');
     for (const item of data.items) {
-      const displayName = `${item.name} (${item.variantName})`;
+      const displayName = `${item.name} (${item.variantName})${(item as any).isTaxable === false ? ' [No Tax]' : ''}`;
       const qtyPart = String(item.quantity).padStart(3);
       const amtPart = formatPrice(item.subtotal).padStart(9);
       out += formatItemBlock(displayName, `${qtyPart} ${amtPart}`, lineWidth);
@@ -195,7 +195,7 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
     out += 'ITEM                 QTY   PRICE    TOTAL\n';
     out += divider('-');
     for (const item of data.items) {
-      const displayName = `${item.name} (${item.variantName})`;
+      const displayName = `${item.name} (${item.variantName})${(item as any).isTaxable === false ? ' [No Tax]' : ''}`;
       const qtyPart = String(item.quantity).padStart(3);
       const pricePart = formatPrice(item.unitPrice).padStart(7);
       const amtPart = formatPrice(item.subtotal).padStart(8);
@@ -223,8 +223,12 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   if (data.discountAmount > 0) {
     out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
-  const deliveryFee = Number(data.deliveryFee ?? 0);
   const d = data as any;
+  const netOrderTotal = Math.max(0, data.subtotal - data.discountAmount);
+  if (d.taxableSubtotal !== undefined && d.taxableSubtotal < netOrderTotal) {
+    out += padRow('Taxable:', `Rs. ${formatPrice(d.taxableSubtotal)}`, lineWidth) + '\n';
+  }
+  const deliveryFee = Number(data.deliveryFee ?? 0);
   if (d.isUnpaid) {
     if (deliveryFee > 0) {
       out += padRow('Delivery Fee:', `Rs. ${formatPrice(deliveryFee)}`, lineWidth) + '\n';
