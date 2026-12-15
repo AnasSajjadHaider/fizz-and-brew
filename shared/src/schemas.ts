@@ -364,6 +364,18 @@ export const UpdateWebsiteConfigSchema = z.object({
 });
 export type UpdateWebsiteConfigInput = z.infer<typeof UpdateWebsiteConfigSchema>;
 
+export const CreateCarouselSlideSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(120, 'Title too long'),
+  subtitle: z.string().trim().max(250, 'Subtitle too long').optional().nullable(),
+  linkUrl: z.string().trim().max(300, 'Link URL too long').optional().nullable(),
+  sortOrder: z.number().int().nonnegative().optional(),
+  isActive: z.boolean().optional(),
+});
+export type CreateCarouselSlideInput = z.infer<typeof CreateCarouselSlideSchema>;
+
+export const UpdateCarouselSlideSchema = CreateCarouselSlideSchema.partial();
+export type UpdateCarouselSlideInput = z.infer<typeof UpdateCarouselSlideSchema>;
+
 export const RejectOnlineOrderSchema = z.object({
   reason: z.string().trim().min(1, 'Rejection reason is required').max(120, 'Reason too long'),
 });

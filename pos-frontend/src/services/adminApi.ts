@@ -313,6 +313,31 @@ export interface CustomerLoyaltyItem {
   invoiceNumbers: string[];
 }
 
+async function uploadImageRequest<T>(path: string, file: File): Promise<T> {
+  const token = getAuthToken();
+  const formData = new FormData();
+  formData.append('image', file);
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    if (res.status === 401) {
+      removeAuthToken();
+      localStorage.removeItem('fb_user');
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+    }
+    throw new Error(data.error || 'Failed to upload image');
+  }
+  return data as T;
+}
+
 export const adminApi = {
   getStaffUsers: () => adminRequest<{ users: StaffUser[] }>('/users'),
 
@@ -360,30 +385,8 @@ export const adminApi = {
       body: JSON.stringify(payload),
     }),
 
-  uploadProductImage: async (productId: string, file: File): Promise<{ success: boolean; product: any }> => {
-    const token = getAuthToken();
-    const formData = new FormData();
-    formData.append('image', file);
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    const res = await fetch(`${API_BASE}/menu/products/${productId}/upload-image`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      if (res.status === 401) {
-        removeAuthToken();
-        localStorage.removeItem('fb_user');
-        window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
-      }
-      throw new Error(data.error || 'Failed to upload product image');
-    }
-    return data;
-  },
+  uploadProductImage: (productId: string, file: File): Promise<{ success: boolean; product: any }> =>
+    uploadImageRequest<{ success: boolean; product: any }>(`/menu/products/${productId}/upload-image`, file),
 
   removeProductImage: (productId: string) =>
     adminRequest<{ success: boolean; product: any }>(`/menu/products/${productId}/image`, {
@@ -753,5 +756,67 @@ export const adminApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  uploadWebsiteProductImage: (productId: string, file: File) =>
+    uploadImageRequest<{ success: boolean; product: { id: string; websiteImageUrl: string | null } }>(
+      `/admin/website/products/${productId}/image`,
+      file
+    ),
+
+  removeWebsiteProductImage: (productId: string) =>
+    adminRequest<{ success: boolean; product: { id: string; websiteImageUrl: string | null } }>(
+      `/admin/website/products/${productId}/image`,
+      { method: 'DELETE' }
+    ),
+
+  uploadCategoryBanner: (categoryId: string, file: File) =>
+    uploadImageRequest<{ success: boolean; category: { id: string; bannerImageUrl: string | null } }>(
+      `/admin/website/categories/${categoryId}/banner`,
+      file
+    ),
+
+  removeCategoryBanner: (categoryId: string) =>
+    adminRequest<{ success: boolean; category: { id: string; bannerImageUrl: string | null } }>(
+      `/admin/website/categories/${categoryId}/banner`,
+      { method: 'DELETE' }
+    ),
+
+  listCarouselSlides: () =>
+    adminRequest<{ slides: any[] }>('/admin/website/carousels'),
+
+  createCarouselSlide: (payload: {
+    title: string;
+    subtitle?: string | null;
+    linkUrl?: string | null;
+    sortOrder?: number;
+    isActive?: boolean;
+  }) =>
+    adminRequest<{ success: boolean; slide: any }>('/admin/website/carousels', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateCarouselSlide: (
+    id: string,
+    payload: {
+      title?: string;
+      subtitle?: string | null;
+      linkUrl?: string | null;
+      sortOrder?: number;
+      isActive?: boolean;
+    }
+  ) =>
+    adminRequest<{ success: boolean; slide: any }>(`/admin/website/carousels/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCarouselSlide: (id: string) =>
+    adminRequest<{ success: boolean }>(`/admin/website/carousels/${id}`, {
+      method: 'DELETE',
+    }),
+
+  uploadCarouselSlideImage: (id: string, file: File) =>
+    uploadImageRequest<{ success: boolean; slide: any }>(`/admin/website/carousels/${id}/image`, file),
 };
 

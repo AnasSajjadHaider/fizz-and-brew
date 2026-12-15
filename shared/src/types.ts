@@ -60,6 +60,8 @@ export interface ProductDTO {
   categoryId: string;
   name: string;
   description?: string | null;
+  imageUrl?: string | null;
+  websiteImageUrl?: string | null;
   isKitchenItem: boolean;
   isAvailable: boolean;
   isActive: boolean;
@@ -71,8 +73,19 @@ export interface CategoryDTO {
   name: string;
   sortOrder: number;
   isTaxable?: boolean;
+  bannerImageUrl?: string | null;
   isActive: boolean;
   products?: ProductDTO[];
+}
+
+export interface WebsiteCarouselSlideDTO {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
+  sortOrder: number;
+  isActive: boolean;
 }
 
 export interface ShiftSummaryDTO {
