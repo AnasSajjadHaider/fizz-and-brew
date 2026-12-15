@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Coffee, Phone, RefreshCw, Search, AlertTriangle } from 'lucide-react';
 import {
   fetchWebsiteMenu,
+  resolveAssetUrl,
   type WebsiteCategoryDTO,
   type WebsiteProductDTO,
 } from '@/lib/api';
@@ -248,47 +249,61 @@ export function MenuClient({
         ) : (
           <div className="space-y-12 pt-2">
             {filteredCategories.map((cat) => {
-              const bannerImage = cat.products.find((p) => p.imageUrl)?.imageUrl ?? null;
+              const customBanner = cat.bannerImageUrl
+                ? resolveAssetUrl(cat.bannerImageUrl)
+                : null;
+              const bannerImage =
+                customBanner ??
+                (cat.products.find((p) => p.imageUrl)?.imageUrl ?? null);
               return (
                 <section key={cat.id} className="space-y-6">
-                  {/* Category Banner Placeholder (ready for custom banner artwork) */}
-                  <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-hairline bg-warmWhite px-5 tablet:px-10 py-4">
-                    {/* Left decorative accent */}
-                    <div className="hidden tablet:flex w-[140px] items-center justify-start opacity-20 select-none pointer-events-none">
+                  {customBanner ? (
+                    <div className="relative overflow-hidden rounded-card border border-hairline bg-warmWhite">
                       <img
-                        src="/images/logo-icon.png"
-                        alt=""
-                        aria-hidden="true"
-                        className="h-16 w-auto object-contain brightness-0"
+                        src={customBanner}
+                        alt={cat.name}
+                        className="w-full h-[140px] tablet:h-[200px] object-cover"
                       />
                     </div>
-
-                    {/* Centered Category Title */}
-                    <div className="flex-1 text-left tablet:text-center space-y-1">
-                      <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-darkBrown leading-none">
-                        {cat.name}
-                      </h2>
-                      <p className="font-label text-xs uppercase tracking-widest text-darkBrown/55">
-                        {cat.products.length}{' '}
-                        {cat.products.length === 1 ? 'item' : 'items'}
-                      </p>
-                    </div>
-
-                    {/* Right Category Banner Image / Placeholder Slot */}
-                    <div className="flex w-[96px] tablet:w-[140px] shrink-0 items-center justify-end">
-                      {bannerImage ? (
+                  ) : (
+                    <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-hairline bg-warmWhite px-5 tablet:px-10 py-4">
+                      {/* Left decorative accent */}
+                      <div className="hidden tablet:flex w-[140px] items-center justify-start opacity-20 select-none pointer-events-none">
                         <img
-                          src={bannerImage}
-                          alt={cat.name}
-                          className="h-[80px] tablet:h-[116px] w-auto object-contain select-none"
+                          src="/images/logo-icon.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="h-16 w-auto object-contain brightness-0"
                         />
-                      ) : (
-                        <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-darkBrown/20 bg-white/60">
-                          <Coffee className="h-8 w-8 text-darkBrown/30" />
-                        </div>
-                      )}
+                      </div>
+
+                      {/* Centered Category Title */}
+                      <div className="flex-1 text-left tablet:text-center space-y-1">
+                        <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-darkBrown leading-none">
+                          {cat.name}
+                        </h2>
+                        <p className="font-label text-xs uppercase tracking-widest text-darkBrown/55">
+                          {cat.products.length}{' '}
+                          {cat.products.length === 1 ? 'item' : 'items'}
+                        </p>
+                      </div>
+
+                      {/* Right Category Banner Image / Placeholder Slot */}
+                      <div className="flex w-[96px] tablet:w-[140px] shrink-0 items-center justify-end">
+                        {bannerImage ? (
+                          <img
+                            src={bannerImage}
+                            alt={cat.name}
+                            className="h-[80px] tablet:h-[116px] w-auto object-contain select-none"
+                          />
+                        ) : (
+                          <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-darkBrown/20 bg-white/60">
+                            <Coffee className="h-8 w-8 text-darkBrown/30" />
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-5">
                     {cat.products.map((prod) => {

@@ -87,6 +87,15 @@ import {
   getPublicConfig,
   updateWebsiteConfig,
   toggleWebsitePause,
+  uploadWebsiteProductImage,
+  removeWebsiteProductImage,
+  uploadCategoryBanner,
+  removeCategoryBanner,
+  listCarouselSlides,
+  createCarouselSlide,
+  updateCarouselSlide,
+  deleteCarouselSlide,
+  uploadCarouselSlideImage,
 } from '../controllers/websiteController.js';
 import {
   createPublicOrder,
@@ -233,6 +242,15 @@ router.post('/public/orders', publicOrderRateLimiter, createPublicOrder);
 router.get('/public/orders/:orderNumber', publicTrackingRateLimiter, getPublicOrderStatus);
 router.put('/admin/website/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateWebsiteConfig);
 router.post('/admin/website/pause', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleWebsitePause);
+router.post('/admin/website/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadWebsiteProductImage);
+router.delete('/admin/website/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeWebsiteProductImage);
+router.post('/admin/website/categories/:id/banner', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadCategoryBanner);
+router.delete('/admin/website/categories/:id/banner', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeCategoryBanner);
+router.get('/admin/website/carousels', requireAuth, requireRole([UserRole.SUPER_ADMIN]), listCarouselSlides);
+router.post('/admin/website/carousels', requireAuth, requireRole([UserRole.SUPER_ADMIN]), createCarouselSlide);
+router.put('/admin/website/carousels/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateCarouselSlide);
+router.delete('/admin/website/carousels/:id', requireAuth, requireRole([UserRole.SUPER_ADMIN]), deleteCarouselSlide);
+router.post('/admin/website/carousels/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadCarouselSlideImage);
 
 // --- Order Routes ---
 router.post('/orders', requireAuth, createOrder);

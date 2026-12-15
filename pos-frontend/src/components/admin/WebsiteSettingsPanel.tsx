@@ -2,8 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Globe, Save, RefreshCw, CheckCircle2, AlertTriangle, PauseCircle, PlayCircle, Phone, Truck, Tag } from 'lucide-react';
 import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
+import { WebsiteMenuManager } from './WebsiteMenuManager';
+import { WebsiteCategoryBanners, WebsiteCarouselsManager } from './WebsiteBannersAndCarousels';
+
+type WebsiteSubTab = 'SETTINGS' | 'MENU' | 'BANNERS' | 'CAROUSELS';
 
 export const WebsiteSettingsPanel: React.FC = () => {
+  const [subTab, setSubTab] = useState<WebsiteSubTab>('SETTINGS');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -67,22 +72,56 @@ export const WebsiteSettingsPanel: React.FC = () => {
         <div>
           <h2 className="text-lg font-black tracking-tight text-cafe-black flex items-center gap-2">
             <Globe size={18} />
-            <span>Website &amp; Online Ordering</span>
+            <span>Website Management</span>
           </h2>
           <p className="text-xs text-cafe-grey mt-0.5">
-            Control online ordering availability, delivery fee, promo coupons, and customer contact number.
+            Manage online ordering settings, website-only product images, category banners, and carousels.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadConfig}
-          disabled={loading}
-          className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
-        </button>
+        {subTab === 'SETTINGS' && (
+          <button
+            type="button"
+            onClick={loadConfig}
+            disabled={loading}
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-cafe-surface hover:bg-cafe-hover text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        )}
       </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            { id: 'SETTINGS', label: 'Settings' },
+            { id: 'MENU', label: 'Menu & Images' },
+            { id: 'BANNERS', label: 'Category Banners' },
+            { id: 'CAROUSELS', label: 'Carousels' },
+          ] as Array<{ id: WebsiteSubTab; label: string }>
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setSubTab(tab.id)}
+            className={`h-8 px-3.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+              subTab === tab.id
+                ? 'bg-cafe-black text-cafe-bg'
+                : 'border border-cafe-border bg-cafe-surface text-cafe-grey hover:bg-cafe-hover hover:text-cafe-black'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === 'MENU' && <WebsiteMenuManager />}
+      {subTab === 'BANNERS' && <WebsiteCategoryBanners />}
+      {subTab === 'CAROUSELS' && <WebsiteCarouselsManager />}
+
+      {subTab === 'SETTINGS' && (
+        <>
 
       {message && (
         <div
@@ -204,6 +243,8 @@ export const WebsiteSettingsPanel: React.FC = () => {
           </button>
         </div>
       </form>
+        </>
+      )}
     </div>
   );
 };

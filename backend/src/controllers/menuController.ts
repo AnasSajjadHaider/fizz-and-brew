@@ -57,6 +57,7 @@ export async function getMenu(req: Request, res: Response) {
           name: true,
           sortOrder: true,
           isTaxable: true,
+          bannerImageUrl: true,
           products: {
             where: { isActive: true, showOnWebsite: true },
             select: {
@@ -65,6 +66,7 @@ export async function getMenu(req: Request, res: Response) {
               name: true,
               description: true,
               imageUrl: true,
+              websiteImageUrl: true,
               isKitchenItem: true,
               isAvailable: true,
               variants: {
@@ -80,6 +82,7 @@ export async function getMenu(req: Request, res: Response) {
                 },
               },
               modifierGroups: {
+                where: { modifierGroup: { isActive: true } },
                 select: {
                   modifierGroup: {
                     select: {
@@ -89,6 +92,7 @@ export async function getMenu(req: Request, res: Response) {
                       minSelection: true,
                       maxSelection: true,
                       modifiers: {
+                        where: { isActive: true },
                         select: {
                           id: true,
                           modifierGroupId: true,
@@ -111,6 +115,7 @@ export async function getMenu(req: Request, res: Response) {
           ...cat,
           products: cat.products.map((prod) => ({
             ...prod,
+            imageUrl: prod.websiteImageUrl ?? prod.imageUrl,
             variants: prod.variants.map((v) => ({
               id: v.id,
               productId: v.productId,
@@ -139,6 +144,7 @@ export async function getMenu(req: Request, res: Response) {
         name: true,
         sortOrder: true,
         isTaxable: true,
+        bannerImageUrl: true,
         products: {
           where: { isActive: true },
           select: {
@@ -147,6 +153,7 @@ export async function getMenu(req: Request, res: Response) {
             name: true,
             description: true,
             imageUrl: true,
+            websiteImageUrl: true,
             isKitchenItem: true,
             isAvailable: true,
             showOnWebsite: true,
@@ -170,6 +177,7 @@ export async function getMenu(req: Request, res: Response) {
               },
             },
             modifierGroups: {
+              where: { modifierGroup: { isActive: true } },
               select: {
                 modifierGroup: {
                   select: {
@@ -179,6 +187,7 @@ export async function getMenu(req: Request, res: Response) {
                     minSelection: true,
                     maxSelection: true,
                     modifiers: {
+                      where: { isActive: true },
                       select: {
                         id: true,
                         modifierGroupId: true,
@@ -243,14 +252,14 @@ export async function getInventoryStatus(req: Request, res: Response) {
       cachedUnits && Date.now() - cachedUnits.ts < UNITS_TTL_MS
         ? Promise.resolve(cachedUnits.data)
         : prisma.unit
-            .findMany({
-              select: { id: true, name: true, symbol: true },
-              orderBy: { name: 'asc' },
-            })
-            .then((rows) => {
-              cachedUnits = { data: rows, ts: Date.now() };
-              return rows;
-            });
+          .findMany({
+            select: { id: true, name: true, symbol: true },
+            orderBy: { name: 'asc' },
+          })
+          .then((rows) => {
+            cachedUnits = { data: rows, ts: Date.now() };
+            return rows;
+          });
 
     const [ingredients, units, suppliers] = await Promise.all([
       prisma.ingredient.findMany({
@@ -632,8 +641,10 @@ const modifierSchema = z.object({
 export async function getModifierGroups(_req: Request, res: Response) {
   try {
     const groups = await prisma.modifierGroup.findMany({
+      where: { isActive: true },
       include: {
         modifiers: {
+          where: { isActive: true },
           include: {
             ingredient: {
               select: {
@@ -672,10 +683,10 @@ export async function getModifierGroups(_req: Request, res: Response) {
           ingredientQuantity: m.ingredientQuantity ? Number(m.ingredientQuantity) : null,
           ingredient: m.ingredient
             ? {
-                id: m.ingredient.id,
-                name: m.ingredient.name,
-                unitSymbol: m.ingredient.baseUnit.symbol,
-              }
+              id: m.ingredient.id,
+              name: m.ingredient.name,
+              unitSymbol: m.ingredient.baseUnit.symbol,
+            }
             : null,
         })),
       };
@@ -722,7 +733,18 @@ export async function updateModifierGroup(req: Request, res: Response) {
 export async function deleteModifierGroup(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    await prisma.modifierGroup.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.productModifierGroup.deleteMany({ where: { modifierGroupId: id } });
+      const usedInOrders = await tx.orderItemModifier.count({
+        where: { modifier: { modifierGroupId: id } },
+      });
+      if (usedInOrders === 0) {
+        await tx.modifierGroup.delete({ where: { id } });
+      } else {
+        await tx.modifierGroup.update({ where: { id }, data: { isActive: false } });
+        await tx.modifier.updateMany({ where: { modifierGroupId: id }, data: { isActive: false } });
+      }
+    });
     menuCache.invalidate();
     return res.json({ success: true });
   } catch (err: any) {
@@ -777,7 +799,14 @@ export async function updateModifier(req: Request, res: Response) {
 export async function deleteModifier(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    await prisma.modifier.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      const usedInOrders = await tx.orderItemModifier.count({ where: { modifierId: id } });
+      if (usedInOrders === 0) {
+        await tx.modifier.delete({ where: { id } });
+      } else {
+        await tx.modifier.update({ where: { id }, data: { isActive: false } });
+      }
+    });
     menuCache.invalidate();
     return res.json({ success: true });
   } catch (err: any) {

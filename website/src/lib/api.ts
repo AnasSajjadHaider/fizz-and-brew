@@ -70,7 +70,18 @@ export interface WebsiteCategoryDTO {
   name: string;
   sortOrder: number;
   isTaxable?: boolean;
+  bannerImageUrl?: string | null;
   products: WebsiteProductDTO[];
+}
+
+export interface WebsiteCarouselSlideDTO {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
+  sortOrder: number;
+  isActive: boolean;
 }
 
 export interface WebsiteMenuResponse {
@@ -85,6 +96,7 @@ export interface PublicConfigDTO {
   taxRate: number;
   taxEnabled: boolean;
   cafePhone: string | null;
+  carouselSlides?: WebsiteCarouselSlideDTO[];
 }
 
 export interface PublicOrderItemDTO {
