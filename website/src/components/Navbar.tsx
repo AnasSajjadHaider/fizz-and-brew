@@ -46,7 +46,7 @@ export function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full bg-darkBrown text-textOnDark transition-transform duration-300 ease-out ${
+      className={`sticky top-0 z-40 w-full bg-darkBrown/95 backdrop-blur-md text-textOnDark border-b border-primary/15 shadow-[0_6px_24px_-6px_rgba(20,9,3,0.35)] transition-transform duration-300 ease-out ${
         hidden ? '-translate-y-full' : 'translate-y-0'
       }`}
     >

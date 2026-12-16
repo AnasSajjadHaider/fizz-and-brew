@@ -20,7 +20,13 @@ export function Footer() {
   const phoneHref = formatPhoneHref(cafePhone);
 
   return (
-    <footer className="w-full bg-darkBrown text-textOnDark overflow-hidden">
+    <footer
+      className="w-full bg-darkBrown text-textOnDark overflow-hidden border-t border-primary/15"
+      style={{
+        backgroundImage:
+          'radial-gradient(ellipse 60% 45% at 50% 42%, rgba(226,184,107,0.10) 0%, transparent 70%), linear-gradient(180deg, #3B2314 0%, #261409 100%)',
+      }}
+    >
       {/* Curved Ribbon Ticker across top of Footer */}
       <div className="w-full pt-4">
         <HeroRibbonTicker

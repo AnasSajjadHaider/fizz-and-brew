@@ -117,7 +117,7 @@
   "115": "VendorAccountDrawer.tsx",
   "116": "supertest",
   "117": "no-infinite-polling-loops.md",
-  "118": "multer",
+  "118": "@prisma/client",
   "121": "Fizz & Brew — Remaining To-Dos",
   "122": "pos-frontend/package.json",
   "124": "main.cjs",

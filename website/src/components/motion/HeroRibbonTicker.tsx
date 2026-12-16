@@ -44,6 +44,7 @@ export function HeroRibbonTicker({
 }: HeroRibbonTickerProps) {
   const reactId = useId();
   const pathId = `hero-ribbon-path-${reactId.replace(/:/g, '')}`;
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef<SVGPathElement | null>(null);
   const measureTextRef = useRef<SVGTextElement | null>(null);
   const textPathRef = useRef<SVGTextPathElement | null>(null);
@@ -85,8 +86,14 @@ export function HeroRibbonTicker({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let isVisible = true;
 
     const tick = (now: number) => {
+      if (!isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
+
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
@@ -106,19 +113,70 @@ export function HeroRibbonTicker({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (rafId === 0 && isVisible && !document.hidden) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const containerEl = containerRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (containerEl && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries[0]?.isIntersecting ?? true;
+          if (isVisible) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        },
+        { rootMargin: '100px 0px' }
+      );
+      observer.observe(containerEl);
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    startLoop();
+    return () => {
+      stopLoop();
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [unitText, speed, direction]);
 
   return (
     <div
+      ref={containerRef}
       className={`pointer-events-none w-full overflow-hidden select-none ${className}`}
+      style={{
+        aspectRatio: '3300 / 920',
+        contain: 'strict',
+        overflowAnchor: 'none',
+      }}
       aria-hidden="true"
     >
       <svg
         viewBox="-200 220 3300 920"
         preserveAspectRatio="xMidYMid slice"
-        className="block w-full h-auto"
+        className="block w-full h-full"
+        style={{ overflowAnchor: 'none' }}
       >
         <defs>
           <path id={pathId} ref={pathRef} d={PATH} fill="none" />
@@ -137,8 +195,9 @@ export function HeroRibbonTicker({
         {/* Hidden single-unit text for exact length measurement */}
         <text
           ref={measureTextRef}
-          x={-99999}
-          y={-99999}
+          x={0}
+          y={0}
+          visibility="hidden"
           opacity={0}
           style={{
             fontFamily: 'var(--font-bayon), sans-serif',

@@ -96,7 +96,7 @@ export function MenuClient({
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
 
   return (
-    <div className={embedded ? 'w-full bg-white pb-4' : 'w-full bg-white pb-24 tablet:pb-16'}>
+    <div className={embedded ? 'w-full pb-4' : 'w-full bg-logo-pattern-toasted pb-24 tablet:pb-16'}>
       {/* Header Banner */}
       {!embedded && (
         <section className="bg-darkBrown text-textOnDark py-10 tablet:py-14 border-b border-textOnDark/15">
@@ -161,13 +161,13 @@ export function MenuClient({
         {/* Search & Category Tabs */}
         <div className="space-y-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-darkBrown/50" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-darkBrown/55" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search item..."
-              className="w-full min-h-[48px] rounded-pill border border-hairline bg-warmWhite pl-12 pr-5 font-body text-base text-darkBrown placeholder:text-darkBrown/50 focus:border-darkBrown focus:outline-none"
+              className="w-full min-h-[48px] rounded-pill border border-[#D4BEA0] bg-[#FBF4E6] pl-12 pr-5 font-body text-base text-darkBrown placeholder:text-darkBrown/50 shadow-[0_2px_10px_-3px_rgba(42,23,11,0.10),inset_0_1px_2px_rgba(42,23,11,0.04)] focus:border-darkBrown focus:bg-[#FFF9EE] focus:outline-none transition-all"
             />
           </div>
 
@@ -181,9 +181,9 @@ export function MenuClient({
               role="tab"
               aria-selected={activeCategoryId === 'ALL'}
               onClick={() => setActiveCategoryId('ALL')}
-              className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${activeCategoryId === 'ALL'
-                  ? 'bg-darkBrown text-textOnDark'
-                  : 'border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown/40'
+              className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === 'ALL'
+                  ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
+                  : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                 }`}
             >
               All Items
@@ -195,9 +195,9 @@ export function MenuClient({
                 role="tab"
                 aria-selected={activeCategoryId === cat.id}
                 onClick={() => setActiveCategoryId(cat.id)}
-                className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-colors ${activeCategoryId === cat.id
-                    ? 'bg-darkBrown text-textOnDark'
-                    : 'border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown/40'
+                className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === cat.id
+                    ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
+                    : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                   }`}
               >
                 {cat.name}
@@ -258,7 +258,7 @@ export function MenuClient({
               return (
                 <section key={cat.id} className="space-y-6">
                   {customBanner ? (
-                    <div className="relative overflow-hidden rounded-card border border-hairline bg-warmWhite">
+                    <div className="relative overflow-hidden rounded-card border border-[#C9B08E] bg-[#2D190D] shadow-[0_12px_28px_-10px_rgba(42,23,11,0.28)]">
                       <img
                         src={customBanner}
                         alt={cat.name}
@@ -266,23 +266,23 @@ export function MenuClient({
                       />
                     </div>
                   ) : (
-                    <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-hairline bg-warmWhite px-5 tablet:px-10 py-4">
+                    <div className="relative flex min-h-[104px] tablet:min-h-[140px] items-center justify-between overflow-hidden rounded-card border border-[#4E2F1C] bg-gradient-to-r from-[#2B170C] via-[#3B2213] to-[#2B170C] px-5 tablet:px-10 py-4 shadow-[0_12px_28px_-10px_rgba(42,23,11,0.34),inset_0_1px_0_rgba(245,232,206,0.12)]">
                       {/* Left decorative accent */}
                       <div className="hidden tablet:flex w-[140px] items-center justify-start opacity-20 select-none pointer-events-none">
                         <img
                           src="/images/logo-icon.png"
                           alt=""
                           aria-hidden="true"
-                          className="h-16 w-auto object-contain brightness-0"
+                          className="h-16 w-auto object-contain"
                         />
                       </div>
 
                       {/* Centered Category Title */}
-                      <div className="flex-1 text-left tablet:text-center space-y-1">
-                        <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-darkBrown leading-none">
+                      <div className="flex-1 text-left tablet:text-center space-y-1.5">
+                        <h2 className="font-label text-3xl tablet:text-5xl uppercase tracking-wider text-textOnDark leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)]">
                           {cat.name}
                         </h2>
-                        <p className="font-label text-xs uppercase tracking-widest text-darkBrown/55">
+                        <p className="font-label text-xs uppercase tracking-widest text-primary/90">
                           {cat.products.length}{' '}
                           {cat.products.length === 1 ? 'item' : 'items'}
                         </p>
@@ -291,14 +291,16 @@ export function MenuClient({
                       {/* Right Category Banner Image / Placeholder Slot */}
                       <div className="flex w-[96px] tablet:w-[140px] shrink-0 items-center justify-end">
                         {bannerImage ? (
-                          <img
-                            src={bannerImage}
-                            alt={cat.name}
-                            className="h-[80px] tablet:h-[116px] w-auto object-contain select-none"
-                          />
+                          <div className="flex h-[84px] w-[84px] tablet:h-[116px] tablet:w-[116px] items-center justify-center overflow-hidden rounded-2xl bg-[#1F1008]/70 p-1.5 ring-1 ring-primary/25 shadow-[inset_0_2px_8px_rgba(0,0,0,0.45)]">
+                            <img
+                              src={bannerImage}
+                              alt={cat.name}
+                              className="h-full w-full rounded-xl object-cover select-none"
+                            />
+                          </div>
                         ) : (
-                          <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-darkBrown/20 bg-white/60">
-                            <Coffee className="h-8 w-8 text-darkBrown/30" />
+                          <div className="flex h-[76px] w-[76px] tablet:h-[104px] tablet:w-[104px] items-center justify-center rounded-xl border border-dashed border-primary/30 bg-[#1F1008]/50">
+                            <Coffee className="h-8 w-8 text-primary/40" />
                           </div>
                         )}
                       </div>
@@ -321,23 +323,25 @@ export function MenuClient({
                           key={prod.id}
                           type="button"
                           onClick={() => setSelectedProduct(prod)}
-                          className={`group flex w-full overflow-hidden rounded-card border text-left transition-colors ${soldOut
-                              ? 'border-hairline bg-warmWhite/60 opacity-75'
-                              : 'border-hairline bg-warmWhite hover:border-darkBrown/40'
+                          className={`group flex w-full overflow-hidden rounded-card border text-left transition-all duration-200 ${soldOut
+                              ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
+                              : 'border-[#DCC6A8] bg-gradient-to-br from-[#FCF6EA] via-[#FBF2E1] to-[#F4E6CE] shadow-[0_6px_18px_-6px_rgba(42,23,11,0.14),0_1px_3px_rgba(42,23,11,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] hover:-translate-y-0.5 hover:border-[#C29E6E] hover:shadow-[0_14px_28px_-10px_rgba(42,23,11,0.22),0_4px_10px_-4px_rgba(42,23,11,0.10)]'
                             }`}
                         >
-                          <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-white border-r border-hairline flex items-center justify-center overflow-hidden">
-                            {prod.imageUrl ? (
-                              <img
-                                src={prod.imageUrl}
-                                alt={prod.name}
-                                className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-85"
-                              />
-                            ) : (
-                              <Coffee className="h-9 w-9 text-darkBrown/30" />
-                            )}
+                          <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-gradient-to-br from-[#351E11] to-[#231208] p-2 flex items-center justify-center overflow-hidden border-r border-[#D6BE9E]/60">
+                            <div className="relative h-full w-full overflow-hidden rounded-[10px] bg-[#2B180D] ring-1 ring-[#F5E8CE]/15 shadow-[inset_0_2px_8px_rgba(0,0,0,0.4)] flex items-center justify-center">
+                              {prod.imageUrl ? (
+                                <img
+                                  src={prod.imageUrl}
+                                  alt={prod.name}
+                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                />
+                              ) : (
+                                <Coffee className="h-9 w-9 text-primary/40" />
+                              )}
+                            </div>
                             {soldOut && (
-                              <span className="absolute left-2 top-2 rounded-pill bg-deepBrown px-2.5 py-0.5 font-label text-xs uppercase text-textOnDark">
+                              <span className="absolute left-3 top-3 rounded-pill bg-deepBrown/95 px-2.5 py-0.5 font-label text-xs uppercase text-textOnDark ring-1 ring-primary/30 shadow-sm">
                                 Sold Out
                               </span>
                             )}
@@ -360,7 +364,7 @@ export function MenuClient({
                                 {prod.variants.length > 1 ? 'From ' : ''}
                                 {formatPrice(minPrice)}
                               </span>
-                              <span className="inline-flex min-h-[34px] items-center rounded-pill bg-primary px-3.5 font-label text-xs uppercase tracking-wider text-darkBrown">
+                              <span className="inline-flex min-h-[34px] items-center rounded-pill bg-gradient-to-b from-[#E8C178] to-[#D6A64F] px-3.5 font-label text-xs uppercase tracking-wider text-darkBrown shadow-[0_2px_6px_-1px_rgba(59,35,20,0.22),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 group-hover:from-[#432717] group-hover:to-[#2B180C] group-hover:text-textOnDark">
                                 {soldOut ? 'Sold Out' : 'Add'}
                               </span>
                             </div>
