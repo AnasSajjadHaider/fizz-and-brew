@@ -1,7 +1,7 @@
 # Graph Report - Fizz&Brew  (2026-12-17)
 
 ## Corpus Check
-- 253 files · ~547,486 words
+- 253 files · ~547,815 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2426fc0b`
+- Built from commit: `1d4d1f39`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -123,7 +123,7 @@
 - VendorAccountDrawer.tsx
 - supertest
 - no-infinite-polling-loops.md
-- multer
+- @prisma/client
 - Fizz & Brew — Remaining To-Dos
 - pos-frontend/package.json
 - main.cjs
@@ -180,7 +180,7 @@ Nodes (23): getShiftHistory(), CreateStaffSchema, createStaffUser(), getStaffUse
 
 ### Community 4 - "dependencies"
 Cohesion: 0.11
-Nodes (19): dependencies, bcryptjs, cors, dotenv, express, @fizz-and-brew/shared, jsonwebtoken, @prisma/client (+11 more)
+Nodes (19): dependencies, bcryptjs, cors, dotenv, express, @fizz-and-brew/shared, jsonwebtoken, multer (+11 more)
 
 ### Community 5 - "Login.tsx"
 Cohesion: 0.15

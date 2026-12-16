@@ -9644,26 +9644,26 @@
       "norm_label": "no infinite loops, accidental resets, or excessive polling"
     },
     {
-      "label": "multer",
+      "label": "@prisma/client",
       "file_type": "code",
       "source_file": "backend/package.json",
-      "source_location": "L21",
+      "source_location": "L14",
       "_origin": "ast",
-      "id": "backend_package_dependencies_multer",
+      "id": "backend_package_dependencies_prisma_client",
       "community": 118,
-      "community_name": "multer",
-      "norm_label": "multer"
+      "community_name": "@prisma/client",
+      "norm_label": "@prisma/client"
     },
     {
-      "label": "multer",
+      "label": "@prisma/client",
       "file_type": "concept",
       "source_file": "backend/package.json",
-      "source_location": "L21",
+      "source_location": "L14",
       "_origin": "ast",
-      "id": "multer",
+      "id": "prisma_client",
       "community": 118,
-      "community_name": "multer",
-      "norm_label": "multer"
+      "community_name": "@prisma/client",
+      "norm_label": "@prisma/client"
     },
     {
       "label": "App.tsx",
@@ -12548,15 +12548,15 @@
       "norm_label": "jsonwebtoken"
     },
     {
-      "label": "@prisma/client",
+      "label": "multer",
       "file_type": "code",
       "source_file": "backend/package.json",
-      "source_location": "L14",
+      "source_location": "L21",
       "_origin": "ast",
-      "id": "backend_package_dependencies_prisma_client",
+      "id": "backend_package_dependencies_multer",
       "community": 4,
       "community_name": "dependencies",
-      "norm_label": "@prisma/client"
+      "norm_label": "multer"
     },
     {
       "label": "@types/multer",
@@ -12658,15 +12658,15 @@
       "norm_label": "jsonwebtoken"
     },
     {
-      "label": "@prisma/client",
+      "label": "multer",
       "file_type": "concept",
       "source_file": "backend/package.json",
-      "source_location": "L14",
+      "source_location": "L21",
       "_origin": "ast",
-      "id": "prisma_client",
+      "id": "multer",
       "community": 4,
       "community_name": "dependencies",
-      "norm_label": "@prisma/client"
+      "norm_label": "multer"
     },
     {
       "label": "@types/multer",
@@ -23517,7 +23517,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "website/src/components/MenuClient.tsx",
-      "source_location": "L361",
+      "source_location": "L365",
       "weight": 1.0,
       "_origin": "ast",
       "source": "website_src_components_menuclient_menuclient",
@@ -49953,5 +49953,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "2426fc0bf7620dd2c26e1b0674b9efc0476c14d4"
+  "built_at_commit": "1d4d1f398c415a2459fcd30fd016a163cb2306f6"
 }

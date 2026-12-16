@@ -190,12 +190,16 @@ export function HomeClient({
   }, []);
 
   return (
-    <div className="w-full overflow-x-hidden">
+    <div className="w-full overflow-x-clip">
       {/* 1. HERO SECTION — Centered Display Title + Curved Ticker Behind 3 Cups */}
       <section
         onPointerMove={handleHeroPointerMove}
         onPointerLeave={handleHeroPointerLeave}
-        className="relative bg-darkBrown text-textOnDark overflow-hidden pt-10 tablet:pt-14 desktop:pt-16"
+        className="relative bg-gradient-to-b from-[#3B2314] via-[#341E10] to-[#28160B] text-textOnDark overflow-hidden pt-10 tablet:pt-14 desktop:pt-16"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 65% 55% at 50% 68%, rgba(226,184,107,0.14) 0%, transparent 70%), linear-gradient(180deg, #3B2314 0%, #311C0F 65%, #27150A 100%)',
+        }}
       >
         <CoffeeBeanIntro />
         <div className="relative z-10 mx-auto max-w-content px-5 tablet:px-[30px] text-center">
@@ -269,7 +273,7 @@ export function HomeClient({
       </section>
 
       {/* 2. BRAND STATEMENT (Scroll Word Scrub + Inline Pills + 3D Cup on FIZZ) */}
-      <section className="bg-white py-[70px] tablet:py-[100px] desktop:py-[120px]">
+      <section className="bg-logo-pattern-warm py-[70px] tablet:py-[100px] desktop:py-[120px]">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-14 tablet:space-y-18">
           <div className="mx-auto max-w-[700px] text-center">
             <ScrollWordReveal
@@ -302,20 +306,14 @@ export function HomeClient({
       {/* 3. LIVE CAFE MENU — Full Interactive Menu Embedded on Home */}
       <section
         id="menu"
-        className="bg-white py-[60px] tablet:py-[80px] border-t border-darkBrown/10 scroll-mt-20"
+        className="bg-logo-pattern-toasted py-[60px] tablet:py-[80px] border-t border-[#D6BE9E]/70 scroll-mt-20"
       >
-        <div className="mx-auto max-w-content px-5 tablet:px-[30px] text-center space-y-3 mb-4">
-          <p className="font-label text-xs uppercase tracking-[0.22em] text-deepBrown/70">
-            LIVE CAFE MENU
-          </p>
+        <div className="mx-auto max-w-content px-5 tablet:px-[30px] text-center mb-4">
           <SectionHeadingReveal
             text="CRAFT BREWS & FIZZ"
             as="h2"
             className="font-label text-4xl tablet:text-5xl desktop:text-[54px] uppercase leading-[1.08] tracking-[0.02em] text-darkBrown"
           />
-          <p className="mx-auto max-w-headingBlock font-body text-sm tablet:text-base text-darkBrown/75">
-            Tap any drink or bite to customize size, milk, or fizz add-ons.
-          </p>
         </div>
 
         <MenuClient
@@ -326,7 +324,13 @@ export function HomeClient({
       </section>
 
       {/* 4. EVERY CUP, PERFECTLY BREWED — 4 Dark Feature Cards Around Centered Floating Cup */}
-      <section className="bg-darkBrown text-textOnDark py-[70px] tablet:py-[100px] overflow-hidden">
+      <section
+        className="bg-darkBrown text-textOnDark py-[70px] tablet:py-[100px] overflow-hidden border-y border-primary/15"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 50% 54%, rgba(226,184,107,0.16) 0%, rgba(59,35,20,0) 58%), linear-gradient(180deg, #3B2314 0%, #2B180C 100%)',
+        }}
+      >
         <div className="mx-auto max-w-[1040px] px-5 tablet:px-[30px] space-y-14">
           <div className="text-center">
             <SectionHeadingReveal
@@ -346,7 +350,7 @@ export function HomeClient({
                   delay={idx * 0.1}
                   className={idx === 0 ? 'tablet:-translate-x-6' : 'tablet:translate-x-2'}
                 >
-                  <div className="w-full tablet:max-w-[265px] rounded-[12px] bg-deepBrown p-5 space-y-2">
+                  <div className="w-full tablet:max-w-[265px] rounded-[12px] border border-primary/15 bg-gradient-to-b from-[#2E190D] to-[#231208] p-5 space-y-2 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,232,206,0.08)]">
                     <h3 className="font-label text-base uppercase tracking-wider text-textOnDark">
                       {pillar.title}
                     </h3>
@@ -380,7 +384,7 @@ export function HomeClient({
                   delay={idx * 0.1}
                   className={idx === 0 ? 'tablet:-translate-x-2' : 'tablet:translate-x-6'}
                 >
-                  <div className="w-full tablet:max-w-[265px] rounded-[12px] bg-deepBrown p-5 space-y-2">
+                  <div className="w-full tablet:max-w-[265px] rounded-[12px] border border-primary/15 bg-gradient-to-b from-[#2E190D] to-[#231208] p-5 space-y-2 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,232,206,0.08)]">
                     <h3 className="font-label text-base uppercase tracking-wider text-textOnDark">
                       {pillar.title}
                     </h3>
@@ -396,7 +400,7 @@ export function HomeClient({
       </section>
 
       {/* 5. CRAFTED FOR EVERY MOMENT — Scroll-Spreading Photo Gallery */}
-      <section className="bg-white py-[70px] tablet:py-[100px] overflow-hidden">
+      <section className="bg-logo-pattern-warm py-[70px] tablet:py-[100px] overflow-hidden">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-10">
           <div className="text-center">
             <SectionHeadingReveal
@@ -411,7 +415,7 @@ export function HomeClient({
       </section>
 
       {/* 6. BRANCHES / LOCATIONS — 2 Side-by-Side Ambiance Cards */}
-      <section className="bg-white py-[60px] tablet:py-[80px]">
+      <section className="bg-logo-pattern-toasted py-[60px] tablet:py-[80px] border-t border-[#D6BE9E]/50">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-12">
           <div className="text-center">
             <SectionHeadingReveal
@@ -424,7 +428,7 @@ export function HomeClient({
           <div className="grid grid-cols-1 tablet:grid-cols-2 gap-8">
             {BRANCHES.map((branch, idx) => (
               <PhotoReveal key={branch.name} delay={idx * 120}>
-                <div className="overflow-hidden rounded-card bg-warmWhite border border-hairline">
+                <div className="overflow-hidden rounded-card bg-gradient-to-b from-[#FCF6EA] to-[#F4E6CE] border border-[#DCC6A8] shadow-[0_12px_28px_-10px_rgba(42,23,11,0.16),inset_0_1px_0_rgba(255,255,255,0.6)]">
                   <div className="h-[240px] tablet:h-[300px] w-full overflow-hidden">
                     {branch.mapEmbedUrl ? (
                       <iframe
@@ -479,7 +483,7 @@ export function HomeClient({
       </section>
 
       {/* 7. LOVED BY COFFEE LOVERS — Dark Wood Tray + Side Splashes + Sliding Quotes */}
-      <section className="bg-white py-[70px] tablet:py-[100px] overflow-hidden">
+      <section className="bg-logo-pattern-warm py-[70px] tablet:py-[100px] overflow-hidden">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-12">
           <div className="text-center">
             <SectionHeadingReveal
@@ -547,11 +551,10 @@ export function HomeClient({
                         type="button"
                         aria-label={`Show testimonial from ${t.author}`}
                         onClick={() => setActiveTestimonial(idx)}
-                        className={`h-2.5 rounded-pill transition-all duration-300 ${
-                          idx === activeTestimonial
+                        className={`h-2.5 rounded-pill transition-all duration-300 ${idx === activeTestimonial
                             ? 'w-7 bg-primary'
                             : 'w-2.5 bg-textOnDark/30 hover:bg-textOnDark/60'
-                        }`}
+                          }`}
                       />
                     ))}
                   </div>
@@ -563,7 +566,7 @@ export function HomeClient({
       </section>
 
       {/* 8. EVERYTHING YOU NEED TO KNOW — Centered Narrow FAQ */}
-      <section className="bg-white pt-[60px] pb-[90px] tablet:pt-[80px] tablet:pb-[110px]">
+      <section className="bg-logo-pattern-toasted pt-[60px] pb-[90px] tablet:pt-[80px] tablet:pb-[110px] border-t border-[#D6BE9E]/50">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-10">
           <div className="text-center">
             <SectionHeadingReveal

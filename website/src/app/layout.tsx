@@ -44,7 +44,7 @@ export default function RootLayout({
       lang="en"
       className={`${boldonse.variable} ${bayon.variable} ${cabinCondensed.variable}`}
     >
-      <body className="min-h-screen flex flex-col bg-white text-darkBrown font-body antialiased overflow-x-hidden">
+      <body className="min-h-screen flex flex-col bg-white text-darkBrown font-body antialiased overflow-x-clip">
         <CartProvider>
           <CartUIProvider>
             <Navbar />
