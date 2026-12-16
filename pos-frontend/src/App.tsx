@@ -102,7 +102,7 @@ export const App: React.FC = () => {
       }
     };
 
-    const checkInterval = setInterval(checkForUpdate, 3 * 60 * 1000);
+    const checkInterval = setInterval(checkForUpdate, 5 * 60 * 1000);
     const pendingInterval = setInterval(() => {
       if (pendingReload && isSafeToReload()) {
         window.location.reload();
