@@ -40,6 +40,7 @@ export const TenderModal: React.FC<TenderModalProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const splitInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef<boolean>(false);
 
   const baseNet = netTotal !== undefined ? netTotal : grandTotal;
   const taxableBase = taxableNetAmount !== undefined ? Math.max(0, taxableNetAmount) : baseNet;
@@ -68,9 +69,9 @@ export const TenderModal: React.FC<TenderModalProps> = ({
     ? Math.round((baseNet + taxAmount + cleanDeliveryFee) * 100) / 100
     : grandTotal;
 
-  // Initialize state when opened - by default exact amount filled
+  // Initialize state only when modal transitions from closed -> open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setMethod('CASH');
       const initRate = taxConfig?.isEnabled && taxableBase > 0 ? taxConfig.cashRate : 0;
       const initTax = Math.round(((taxableBase * initRate) / 100) * 100) / 100;
@@ -84,7 +85,8 @@ export const TenderModal: React.FC<TenderModalProps> = ({
         inputRef.current?.select();
       }, 50);
     }
-  }, [isOpen, grandTotal, baseNet, cleanDeliveryFee, taxConfig]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, grandTotal, baseNet, taxableBase, cleanDeliveryFee, taxConfig]);
 
   useEffect(() => {
     if (isOpen && isPristine && method === 'CASH') {

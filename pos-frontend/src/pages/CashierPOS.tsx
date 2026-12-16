@@ -206,7 +206,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     } catch {
       // ignore audio autoplay restrictions
     }
-  }, [variantTaxableMap]);
+  }, []);
 
   const applyActiveOrdersPayload = useCallback((orders: any[]) => {
     setPunchedOrders(orders.filter((o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE'));
@@ -343,7 +343,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       clearInterval(syncInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [variantTaxableMap]);
+  }, []);
 
   // Instant local cache match + fast sub-second DB customer search
   useEffect(() => {
@@ -889,7 +889,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     } finally {
       setOrdersLoading(false);
     }
-  }, [variantTaxableMap]);
+  }, []);
 
   const handleToggleWebsitePause = async () => {
     setWebsitePauseLoading(true);
@@ -1393,7 +1393,7 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       day: 'numeric',
       month: 'long',
     });
-  }, [variantTaxableMap]);
+  }, []);
 
   return (
     <div className="h-[100dvh] w-full bg-cafe-bg p-3 sm:p-4 pb-0 sm:pb-0 flex flex-col gap-3 overflow-hidden font-sans select-none relative">
