@@ -8,7 +8,6 @@ import {
   BlockReveal,
   CoffeeBeanIntro,
   CupFrame,
-  HeroTitleReveal,
   PhotoReveal,
   ScrollParallaxCup,
   ScrollSpreadGallery,
@@ -78,9 +77,9 @@ const BREW_PILLARS_RIGHT = [
 ];
 
 const SPREAD_CARDS = [
-  { image: '/images/ambiance-1.png', alt: 'Fizz & Brew Lounge Seating' },
-  { image: '/images/choose-card-1.png', alt: 'Inside Fizz & Brew Roastery' },
-  { image: '/images/ambiance-2.png', alt: 'Evening Espresso & Fizz Bar' },
+  { image: '/images/spread-library.jpg', alt: 'Fizz & Brew Book Library Lounge' },
+  { image: '/images/spread-storefront.jpg', alt: 'Fizz & Brew Storefront' },
+  { image: '/images/spread-quotes.jpg', alt: 'Fizz & Brew Framed Quotes Wall' },
 ];
 
 const BRANCHES = [
@@ -88,7 +87,7 @@ const BRANCHES = [
     name: 'THE RESERVE ROASTERY',
     address: 'Flagship Espresso & Craft Fizz Bar',
     hours: 'ALL DAYS OPEN · 9:00 AM – 3:00 AM',
-    image: '/images/ambiance-1.png',
+    image: '/images/branch-storefront.jpg',
     mapEmbedUrl: null as string | null,
     cta: 'ORDER PICKUP',
     href: '/#menu',
@@ -203,10 +202,24 @@ export function HomeClient({
       >
         <CoffeeBeanIntro />
         <div className="relative z-10 mx-auto max-w-content px-5 tablet:px-[30px] text-center">
-          <HeroTitleReveal
-            text={'YOUR DAILY\nCOFFEE RITUAL'}
-            className="mx-auto max-w-[760px] font-label text-5xl tablet:text-7xl desktop:text-[84px] uppercase leading-[1.06] tracking-[0.02em] text-textOnDark"
-          />
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28, delay: 0.45 }}
+            className="mb-2 flex flex-col items-center gap-3 tablet:gap-4"
+          >
+            <img
+              src="/images/logo-mark-cream.png"
+              alt="Fizz & Brew"
+              className="h-28 tablet:h-40 desktop:h-48 w-auto object-contain select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+            />
+            <h1
+              className="font-extrabold uppercase tracking-[0.06em] text-textOnDark text-2xl tablet:text-4xl desktop:text-[44px] leading-none select-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.3)]"
+              style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+            >
+              FIZZ &amp; BREW
+            </h1>
+          </motion.div>
         </div>
 
         {/* Curved Ticker + Overlapping 3 Cups */}
