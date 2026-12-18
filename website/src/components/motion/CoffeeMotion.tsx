@@ -609,13 +609,16 @@ export function CoffeeBeanIntro() {
           transition={{ duration: 0.25, delay: 0.7, ease: 'easeOut' }}
         >
           <div className="flex flex-col items-center gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col items-center gap-2.5">
               <img
-                src="/images/logo-icon.png"
+                src="/images/logo-mark-cream.png"
                 alt="Fizz & Brew"
-                className="h-9 w-auto object-contain select-none"
+                className="h-20 tablet:h-24 w-auto object-contain select-none"
               />
-              <span className="font-heading text-xl uppercase tracking-wide text-textOnDark">
+              <span
+                className="font-extrabold uppercase tracking-[0.06em] text-textOnDark text-xl tablet:text-2xl leading-none select-none"
+                style={{ fontFamily: 'var(--font-montserrat), sans-serif' }}
+              >
                 FIZZ &amp; BREW
               </span>
             </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Bayon, Boldonse, Cabin_Condensed } from 'next/font/google';
+import { Bayon, Boldonse, Cabin_Condensed, Montserrat } from 'next/font/google';
 import './globals.css';
 import { CartProvider } from '@/context/CartContext';
 import { CartUIProvider } from '@/context/CartUIContext';
@@ -28,6 +28,13 @@ const cabinCondensed = Cabin_Condensed({
   variable: '--font-cabin-condensed',
 });
 
+const montserrat = Montserrat({
+  weight: ['700', '800'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-montserrat',
+});
+
 export const metadata: Metadata = {
   title: 'Fizz & Brew — Specialty Coffee & Craft Sodas',
   description:
@@ -42,13 +49,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${boldonse.variable} ${bayon.variable} ${cabinCondensed.variable}`}
+      className={`${boldonse.variable} ${bayon.variable} ${cabinCondensed.variable} ${montserrat.variable}`}
     >
       <body className="min-h-screen flex flex-col bg-white text-darkBrown font-body antialiased overflow-x-clip">
         <CartProvider>
           <CartUIProvider>
             <Navbar />
-            <main className="flex-1">{children}</main>
+            <main className="flex-1 pt-[68px]">{children}</main>
             <Footer />
             <CartDrawer />
           </CartUIProvider>

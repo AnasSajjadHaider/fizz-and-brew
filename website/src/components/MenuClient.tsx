@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Coffee, Phone, RefreshCw, Search, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Coffee, Phone, RefreshCw, AlertTriangle } from 'lucide-react';
 import {
   fetchWebsiteMenu,
   resolveAssetUrl,
@@ -30,11 +30,17 @@ export function MenuClient({
 
   const [categories, setCategories] = useState<WebsiteCategoryDTO[]>(initialCategories);
   const [activeCategoryId, setActiveCategoryId] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<WebsiteProductDTO | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadError, setLoadError] = useState(initialFetchFailed);
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
+
+  const menuTopRef = useRef<HTMLDivElement | null>(null);
+  const tabListRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const isProgrammaticScrollRef = useRef(false);
+  const scrollTimeoutRef = useRef<number | null>(null);
 
   const applyCartReconciliation = (menuCategories: WebsiteCategoryDTO[]) => {
     const res = reconcileWithMenu(menuCategories);
@@ -75,22 +81,93 @@ export function MenuClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated]);
 
-  const filteredCategories = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return categories
-      .filter((cat) => activeCategoryId === 'ALL' || cat.id === activeCategoryId)
-      .map((cat) => ({
-        ...cat,
-        products: cat.products.filter((prod) => {
-          if (!q) return true;
-          return (
-            prod.name.toLowerCase().includes(q) ||
-            (prod.description ?? '').toLowerCase().includes(q)
-          );
-        }),
-      }))
-      .filter((cat) => cat.products.length > 0);
-  }, [categories, activeCategoryId, searchQuery]);
+  const visibleCategories = useMemo(
+    () => categories.filter((cat) => cat.products.length > 0),
+    [categories]
+  );
+
+  // Auto-center the active category pill inside the horizontal tab bar
+  useEffect(() => {
+    const container = tabListRef.current;
+    const btn = tabRefs.current[activeCategoryId];
+    if (!container || !btn) return;
+    const targetLeft =
+      btn.offsetLeft - container.clientWidth / 2 + btn.clientWidth / 2;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: 'smooth',
+    });
+  }, [activeCategoryId]);
+
+  // Scroll-spy: highlight whichever category section is currently in view
+  useEffect(() => {
+    if (visibleCategories.length === 0) return;
+    let rafId = 0;
+
+    const updateActiveOnScroll = () => {
+      rafId = 0;
+      if (isProgrammaticScrollRef.current) return;
+
+      // Sticky bar sits at top-[68px] (~68px navbar + ~70px bar + buffer)
+      const thresholdY = 160;
+      let currentId = 'ALL';
+
+      for (const cat of visibleCategories) {
+        const el = sectionRefs.current[cat.id];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= thresholdY && rect.bottom > thresholdY - 40) {
+          currentId = cat.id;
+        }
+      }
+
+      setActiveCategoryId((prev) => (prev === currentId ? prev : currentId));
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActiveOnScroll);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [visibleCategories]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current !== null) {
+        window.clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleSelectCategory = (categoryId: string) => {
+    setActiveCategoryId(categoryId);
+    isProgrammaticScrollRef.current = true;
+    if (scrollTimeoutRef.current !== null) {
+      window.clearTimeout(scrollTimeoutRef.current);
+    }
+
+    const targetEl =
+      categoryId === 'ALL' ? menuTopRef.current : sectionRefs.current[categoryId];
+    if (targetEl) {
+      const stickyOffset = 148;
+      const top =
+        targetEl.getBoundingClientRect().top + window.scrollY - stickyOffset;
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: 'smooth',
+      });
+    }
+
+    scrollTimeoutRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 650);
+  };
 
   const isStoreClosed = publicConfig !== null && (!publicConfig.isOpen || publicConfig.isPaused);
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
@@ -114,7 +191,7 @@ export function MenuClient({
         </section>
       )}
 
-      <div className="mx-auto max-w-content px-5 tablet:px-[30px] pt-6 space-y-6">
+      <div ref={menuTopRef} className="mx-auto max-w-content px-5 tablet:px-[30px] pt-4 space-y-6">
         {/* Closed / Paused Banner */}
         {isStoreClosed && (
           <div className="rounded-card border border-amber-300 bg-amber-50 p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
@@ -158,46 +235,42 @@ export function MenuClient({
           </div>
         )}
 
-        {/* Search & Category Tabs */}
-        <div className="space-y-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-darkBrown/55" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search item..."
-              className="w-full min-h-[48px] rounded-pill border border-[#D4BEA0] bg-[#FBF4E6] pl-12 pr-5 font-body text-base text-darkBrown placeholder:text-darkBrown/50 shadow-[0_2px_10px_-3px_rgba(42,23,11,0.10),inset_0_1px_2px_rgba(42,23,11,0.04)] focus:border-darkBrown focus:bg-[#FFF9EE] focus:outline-none transition-all"
-            />
-          </div>
-
+        {/* Sticky Category Tabs (pins right under fixed 68px Navbar) */}
+        <div className="sticky top-[68px] z-30 -mx-5 tablet:-mx-[30px] px-5 tablet:px-[30px] py-3 bg-[#F4E6CE]/95 backdrop-blur-md border-b border-[#D6BE9E]/80 shadow-[0_6px_18px_-8px_rgba(42,23,11,0.16)]">
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            ref={tabListRef}
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar"
             role="tablist"
             aria-label="Menu categories"
           >
             <button
+              ref={(el) => {
+                tabRefs.current['ALL'] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={activeCategoryId === 'ALL'}
-              onClick={() => setActiveCategoryId('ALL')}
+              onClick={() => handleSelectCategory('ALL')}
               className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === 'ALL'
-                  ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
-                  : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
+                ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
+                : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                 }`}
             >
               All Items
             </button>
-            {categories.map((cat) => (
+            {visibleCategories.map((cat) => (
               <button
                 key={cat.id}
+                ref={(el) => {
+                  tabRefs.current[cat.id] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={activeCategoryId === cat.id}
-                onClick={() => setActiveCategoryId(cat.id)}
+                onClick={() => handleSelectCategory(cat.id)}
                 className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === cat.id
-                    ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
-                    : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
+                  ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
+                  : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                   }`}
               >
                 {cat.name}
@@ -225,30 +298,18 @@ export function MenuClient({
               <span>Retry</span>
             </button>
           </div>
-        ) : filteredCategories.length === 0 ? (
+        ) : visibleCategories.length === 0 ? (
           <div className="rounded-card border border-hairline bg-warmWhite p-10 text-center space-y-3">
             <p className="font-label text-xl uppercase text-darkBrown">
-              No matching menu items
+              No menu items available
             </p>
             <p className="font-body text-base text-darkBrown/75">
-              Try clearing your search or selecting another category.
+              Please check back shortly.
             </p>
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setActiveCategoryId('ALL');
-                }}
-                className="inline-flex min-h-[44px] items-center rounded-pill bg-primary px-6 font-label text-base uppercase text-darkBrown"
-              >
-                Show All Items
-              </button>
-            )}
           </div>
         ) : (
           <div className="space-y-12 pt-2">
-            {filteredCategories.map((cat) => {
+            {visibleCategories.map((cat) => {
               const customBanner = cat.bannerImageUrl
                 ? resolveAssetUrl(cat.bannerImageUrl)
                 : null;
@@ -256,13 +317,20 @@ export function MenuClient({
                 customBanner ??
                 (cat.products.find((p) => p.imageUrl)?.imageUrl ?? null);
               return (
-                <section key={cat.id} className="space-y-6">
+                <section
+                  key={cat.id}
+                  id={`menu-cat-${cat.id}`}
+                  ref={(el) => {
+                    sectionRefs.current[cat.id] = el;
+                  }}
+                  className="space-y-6 scroll-mt-[148px]"
+                >
                   {customBanner ? (
-                    <div className="relative overflow-hidden rounded-card border border-[#C9B08E] bg-[#2D190D] shadow-[0_12px_28px_-10px_rgba(42,23,11,0.28)]">
+                    <div className="relative overflow-hidden rounded-card border border-[#C9B08E] bg-warmWhite shadow-[0_12px_28px_-10px_rgba(42,23,11,0.28)]">
                       <img
                         src={customBanner}
                         alt={cat.name}
-                        className="w-full h-[140px] tablet:h-[200px] object-cover"
+                        className="w-full h-auto block"
                       />
                     </div>
                   ) : (
@@ -324,8 +392,8 @@ export function MenuClient({
                           type="button"
                           onClick={() => setSelectedProduct(prod)}
                           className={`group flex w-full overflow-hidden rounded-card border text-left transition-all duration-200 ${soldOut
-                              ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
-                              : 'border-[#DCC6A8] bg-gradient-to-br from-[#FCF6EA] via-[#FBF2E1] to-[#F4E6CE] shadow-[0_6px_18px_-6px_rgba(42,23,11,0.14),0_1px_3px_rgba(42,23,11,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] hover:-translate-y-0.5 hover:border-[#C29E6E] hover:shadow-[0_14px_28px_-10px_rgba(42,23,11,0.22),0_4px_10px_-4px_rgba(42,23,11,0.10)]'
+                            ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
+                            : 'border-[#DCC6A8] bg-gradient-to-br from-[#FCF6EA] via-[#FBF2E1] to-[#F4E6CE] shadow-[0_6px_18px_-6px_rgba(42,23,11,0.14),0_1px_3px_rgba(42,23,11,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] hover:-translate-y-0.5 hover:border-[#C29E6E] hover:shadow-[0_14px_28px_-10px_rgba(42,23,11,0.22),0_4px_10px_-4px_rgba(42,23,11,0.10)]'
                             }`}
                         >
                           <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-gradient-to-br from-[#351E11] to-[#231208] p-2 flex items-center justify-center overflow-hidden border-r border-[#D6BE9E]/60">

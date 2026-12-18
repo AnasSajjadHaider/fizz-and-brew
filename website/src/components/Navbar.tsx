@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, ShoppingBag, X } from 'lucide-react';
@@ -19,37 +19,9 @@ export function Navbar() {
   const { itemCount, isHydrated } = useCart();
   const { openCart } = useCartUI();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const lastScrollY = useRef(0);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const currentY = window.scrollY;
-      if (mobileOpen || currentY < 80) {
-        setHidden(false);
-        lastScrollY.current = currentY;
-        return;
-      }
-      const delta = currentY - lastScrollY.current;
-      if (delta > 6) {
-        setHidden(true);
-        lastScrollY.current = currentY;
-      } else if (delta < -6) {
-        setHidden(false);
-        lastScrollY.current = currentY;
-      }
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [mobileOpen]);
 
   return (
-    <header
-      className={`sticky top-0 z-40 w-full bg-darkBrown/95 backdrop-blur-md text-textOnDark border-b border-primary/15 shadow-[0_6px_24px_-6px_rgba(20,9,3,0.35)] transition-transform duration-300 ease-out ${
-        hidden ? '-translate-y-full' : 'translate-y-0'
-      }`}
-    >
+    <header className="fixed top-0 inset-x-0 z-40 w-full bg-darkBrown/95 backdrop-blur-md text-textOnDark border-b border-primary/15 shadow-[0_6px_24px_-6px_rgba(20,9,3,0.35)]">
       <div className="mx-auto flex h-[68px] max-w-content items-center justify-between px-5 tablet:px-[30px]">
         {/* Brand Logo */}
         <Link
@@ -58,9 +30,9 @@ export function Navbar() {
           onClick={() => setMobileOpen(false)}
         >
           <img
-            src="/images/logo-icon.png"
+            src="/images/logo-mark-cream.png"
             alt="Fizz & Brew"
-            className="h-6 w-auto object-contain"
+            className="h-7 w-auto object-contain"
           />
           <span className="font-label text-lg tracking-[0.08em] text-textOnDark uppercase">
             Fizz &amp; Brew
