@@ -239,7 +239,7 @@ export function MenuClient({
         <div className="sticky top-[68px] z-30 -mx-5 tablet:-mx-[30px] px-5 tablet:px-[30px] py-3 bg-[#F4E6CE]/95 backdrop-blur-md border-b border-[#D6BE9E]/80 shadow-[0_6px_18px_-8px_rgba(42,23,11,0.16)]">
           <div
             ref={tabListRef}
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-1.5 tablet:gap-2 overflow-x-auto no-scrollbar"
             role="tablist"
             aria-label="Menu categories"
           >
@@ -251,7 +251,7 @@ export function MenuClient({
               role="tab"
               aria-selected={activeCategoryId === 'ALL'}
               onClick={() => handleSelectCategory('ALL')}
-              className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === 'ALL'
+              className={`min-h-[36px] tablet:min-h-[44px] shrink-0 rounded-pill px-3.5 tablet:px-5 font-label text-xs tablet:text-base uppercase tracking-wider transition-all ${activeCategoryId === 'ALL'
                 ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
                 : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                 }`}
@@ -268,7 +268,7 @@ export function MenuClient({
                 role="tab"
                 aria-selected={activeCategoryId === cat.id}
                 onClick={() => handleSelectCategory(cat.id)}
-                className={`min-h-[44px] shrink-0 rounded-pill px-5 font-label text-base uppercase tracking-wider transition-all ${activeCategoryId === cat.id
+                className={`min-h-[36px] tablet:min-h-[44px] shrink-0 rounded-pill px-3.5 tablet:px-5 font-label text-xs tablet:text-base uppercase tracking-wider transition-all ${activeCategoryId === cat.id
                   ? 'bg-gradient-to-b from-[#462A19] to-[#2D190D] text-textOnDark shadow-[0_4px_12px_-2px_rgba(42,23,11,0.35)] ring-1 ring-primary/30'
                   : 'border border-[#D7C2A5] bg-[#FBF4E6] text-darkBrown shadow-[0_2px_6px_-2px_rgba(42,23,11,0.08)] hover:border-darkBrown/45 hover:bg-[#FFF9EE]'
                   }`}
@@ -417,7 +417,7 @@ export function MenuClient({
 
                           <div className="flex flex-1 flex-col justify-between p-4 min-w-0">
                             <div className="space-y-1">
-                              <h3 className="font-label text-lg tablet:text-xl uppercase text-darkBrown leading-tight line-clamp-2">
+                              <h3 className="font-heading text-base tablet:text-lg uppercase text-darkBrown leading-snug line-clamp-2">
                                 {prod.name}
                               </h3>
                               {prod.description && (
@@ -428,7 +428,7 @@ export function MenuClient({
                             </div>
 
                             <div className="mt-3 flex items-center justify-between gap-2">
-                              <span className="font-heading text-base tablet:text-lg text-darkBrown">
+                              <span className="font-label text-base tablet:text-lg text-darkBrown whitespace-nowrap">
                                 {prod.variants.length > 1 ? 'From ' : ''}
                                 {formatPrice(minPrice)}
                               </span>

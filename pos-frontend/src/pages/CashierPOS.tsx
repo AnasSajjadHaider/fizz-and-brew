@@ -186,23 +186,59 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+
+      // Master compressor + boosted gain so the bell hits full 0dBFS loudness
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-18, ctx.currentTime);
+      compressor.knee.setValueAtTime(6, ctx.currentTime);
+      compressor.ratio.setValueAtTime(12, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.001, ctx.currentTime);
+      compressor.release.setValueAtTime(0.12, ctx.currentTime);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(1.8, ctx.currentTime);
+      compressor.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      const strikeBell = (startTime: number, decayScale = 1.0) => {
+        // Metallic kitchen/counter bell harmonics (bright, full-volume, non-ringtone)
+        const partials: Array<{ freq: number; type: OscillatorType; amp: number; decay: number }> = [
+          { freq: 1046.5, type: 'triangle', amp: 1.2, decay: 0.90 * decayScale }, // C6 fundamental
+          { freq: 2093.0, type: 'sine', amp: 0.95, decay: 0.75 * decayScale },    // C7 octave
+          { freq: 2637.0, type: 'sine', amp: 0.80, decay: 0.60 * decayScale },    // E7 shimmer
+          { freq: 3136.0, type: 'sine', amp: 0.65, decay: 0.45 * decayScale },    // G7 bright ping
+        ];
+
+        partials.forEach(({ freq, type, amp, decay }) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.exponentialRampToValueAtTime(amp, startTime + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0008, startTime + decay);
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(startTime);
+          osc.stop(startTime + decay + 0.02);
+        });
+      };
+
+      // Pattern: pingping ... pingping ... pingpinggggggg
       const now = ctx.currentTime;
-      [587.33, 880].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-        gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + idx * 0.14);
-        osc.stop(now + idx * 0.14 + 0.3);
-      });
+      strikeBell(now, 0.7);
+      strikeBell(now + 0.16, 0.7);
+      strikeBell(now + 0.70, 0.7);
+      strikeBell(now + 0.86, 0.7);
+      strikeBell(now + 1.40, 0.7);
+      strikeBell(now + 1.56, 2.0);
+
       setTimeout(() => {
         ctx.close().catch(() => { });
-      }, 900);
+      }, 3800);
     } catch {
       // ignore audio autoplay restrictions
     }
