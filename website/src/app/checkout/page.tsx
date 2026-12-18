@@ -229,7 +229,7 @@ export default function CheckoutPage() {
       <section className="bg-darkBrown text-textOnDark py-10 border-b border-textOnDark/15">
         <div className="mx-auto max-w-content px-5 tablet:px-[30px] space-y-2">
           <Link
-            href="/menu"
+            href="/#menu"
             className="inline-flex min-h-[44px] items-center gap-2 font-label text-sm uppercase tracking-wider text-primary hover:text-textOnDark transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -290,7 +290,7 @@ export default function CheckoutPage() {
               Add drinks or snacks from our live menu before checking out.
             </p>
             <Link
-              href="/menu"
+              href="/#menu"
               className="inline-flex min-h-[48px] items-center justify-center rounded-pill bg-primary px-7 font-label text-lg uppercase tracking-wider text-darkBrown"
             >
               Browse Live Menu

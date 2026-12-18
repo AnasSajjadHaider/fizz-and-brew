@@ -109,7 +109,7 @@ export default function ContactPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href="/menu"
+                  href="/#menu"
                   className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-pill bg-darkBrown px-4 font-label text-base uppercase text-textOnDark hover:bg-deepBrown transition-colors"
                 >
                   <ShoppingBag className="h-4 w-4" />

@@ -85,7 +85,7 @@ export default function TrackLookupPage() {
                 No recent orders saved on this device yet.
               </p>
               <Link
-                href="/menu"
+                href="/#menu"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-primary px-6 font-label text-base uppercase tracking-wider text-darkBrown"
               >
                 Order Now

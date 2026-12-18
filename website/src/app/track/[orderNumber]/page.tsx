@@ -276,7 +276,7 @@ export default function TrackOrderDetailPage() {
             {/* Actions */}
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/menu"
+                href="/#menu"
                 className="inline-flex min-h-[48px] flex-1 tablet:flex-none items-center justify-center rounded-pill bg-primary px-7 font-label text-lg uppercase tracking-wider text-darkBrown hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 transition-colors"
               >
                 Order More / Back to Menu

@@ -55,7 +55,7 @@ export default function LegalPage() {
 
           <div className="flex flex-wrap gap-3">
             <Link
-              href="/menu"
+              href="/#menu"
               className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-primary px-6 font-label text-base uppercase tracking-wider text-darkBrown hover:bg-textOnDark border border-transparent hover:border-darkBrown/20 transition-colors"
             >
               Back to Menu
