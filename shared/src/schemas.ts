@@ -315,6 +315,7 @@ export type CreatePurchaseReturnInput = z.infer<typeof CreatePurchaseReturnSchem
 export const RecipeItemInputSchema = z.object({
   ingredientId: z.string().min(1, 'Ingredient is required'),
   quantityRequired: z.number().finite().positive('Quantity must be greater than zero'),
+  skipOnDineIn: z.boolean().optional().default(false),
 });
 
 export const UpsertRecipeSchema = z.object({

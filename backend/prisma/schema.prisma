@@ -465,6 +465,7 @@ model RecipeItem {
   recipeId         String
   ingredientId     String
   quantityRequired Decimal    @db.Decimal(12, 4)
+  skipOnDineIn     Boolean    @default(false)
 
   recipe           Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   ingredient       Ingredient @relation(fields: [ingredientId], references: [id])
