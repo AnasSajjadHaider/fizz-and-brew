@@ -321,6 +321,7 @@ export async function createOrder(req: Request, res: Response) {
                     select: {
                       ingredientId: true,
                       quantityRequired: true,
+                      skipOnDineIn: true,
                     },
                   },
                 },
@@ -483,6 +484,7 @@ export async function createOrder(req: Request, res: Response) {
                   items: variant.recipes[0].items.map((r: any) => ({
                     ingredientId: r.ingredientId,
                     quantityRequired: Number(r.quantityRequired),
+                    skipOnDineIn: Boolean(r.skipOnDineIn),
                   })),
                 }
               : null,
@@ -497,7 +499,7 @@ export async function createOrder(req: Request, res: Response) {
           };
         });
 
-        const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
+        const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction, orderType);
         const { taxCalc, finalGrandTotal, finalCash, finalCard, finalChangeDue } = settlement;
 
         const now = new Date();
@@ -670,6 +672,7 @@ async function settleOrderInTx(
     taxableItems: TaxableLineItem[];
     deliveryFee?: number;
     orderCustomerId: string | null;
+    orderType: OrderType | string;
     itemsForDeduction: Parameters<typeof RecipeDeductionService.calculateDeductions>[0];
     cashierId: string;
     paymentData: {
@@ -688,6 +691,7 @@ async function settleOrderInTx(
     taxableItems,
     deliveryFee = 0,
     orderCustomerId,
+    orderType,
     itemsForDeduction,
     cashierId,
     paymentData,
@@ -695,7 +699,7 @@ async function settleOrderInTx(
   const { paymentMethod, amountPaidCash, amountPaidCard, amountPaidDigital, cashTendered } =
     paymentData;
 
-  const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
+  const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction, orderType);
 
   // B. Verify active open shift & validate SRB Split Tax settlement
   const currentOpenShift = await tx.shift.findFirst({
@@ -758,6 +762,7 @@ export async function collectPayment(req: Request, res: Response) {
     select: {
       id: true,
       status: true,
+      orderType: true,
       subtotal: true,
       discountAmount: true,
       deliveryFee: true,
@@ -781,6 +786,7 @@ export async function collectPayment(req: Request, res: Response) {
                     select: {
                       ingredientId: true,
                       quantityRequired: true,
+                      skipOnDineIn: true,
                     },
                   },
                 },
@@ -827,6 +833,7 @@ export async function collectPayment(req: Request, res: Response) {
           items: item.productVariant.recipes[0].items.map((r) => ({
             ingredientId: r.ingredientId,
             quantityRequired: Number(r.quantityRequired),
+            skipOnDineIn: Boolean(r.skipOnDineIn),
           })),
         }
       : null,
@@ -861,6 +868,7 @@ export async function collectPayment(req: Request, res: Response) {
         taxableItems,
         deliveryFee: Number(order.deliveryFee ?? 0),
         orderCustomerId: order.customerId,
+        orderType: order.orderType,
         itemsForDeduction,
         cashierId: req.user!.userId,
         paymentData: parsed.data,
@@ -1326,6 +1334,7 @@ export async function cancelOrder(req: Request, res: Response) {
                     select: {
                       ingredientId: true,
                       quantityRequired: true,
+                      skipOnDineIn: true,
                     },
                   },
                 },
@@ -1370,6 +1379,7 @@ export async function cancelOrder(req: Request, res: Response) {
                 items: item.productVariant.recipes[0].items.map((r) => ({
                   ingredientId: r.ingredientId,
                   quantityRequired: Number(r.quantityRequired),
+                  skipOnDineIn: Boolean(r.skipOnDineIn),
                 })),
               }
             : null,
@@ -1378,7 +1388,8 @@ export async function cancelOrder(req: Request, res: Response) {
             ingredientId: m.modifier.ingredientId,
             ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
           })),
-        }))
+        })),
+        order.orderType
       )
     : new Map<string, number>();
 
