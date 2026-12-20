@@ -239,7 +239,7 @@ export function MenuClient({
         <div className="sticky top-[68px] z-30 -mx-5 tablet:-mx-[30px] px-5 tablet:px-[30px] py-3 bg-[#F4E6CE]/95 backdrop-blur-md border-b border-[#D6BE9E]/80 shadow-[0_6px_18px_-8px_rgba(42,23,11,0.16)]">
           <div
             ref={tabListRef}
-            className="flex items-center gap-1.5 tablet:gap-2 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-1.5 tablet:gap-2 overflow-x-auto overscroll-x-contain touch-pan-x no-scrollbar"
             role="tablist"
             aria-label="Menu categories"
           >

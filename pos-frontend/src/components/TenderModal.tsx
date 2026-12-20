@@ -70,8 +70,10 @@ export const TenderModal: React.FC<TenderModalProps> = ({
     : grandTotal;
 
   // Initialize state only when modal transitions from closed -> open
+  const submittingRef = useRef(false);
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
+      submittingRef.current = false;
       setMethod('CASH');
       const initRate = taxConfig?.isEnabled && taxableBase > 0 ? taxConfig.cashRate : 0;
       const initTax = Math.round(((taxableBase * initRate) / 100) * 100) / 100;
@@ -154,7 +156,8 @@ export const TenderModal: React.FC<TenderModalProps> = ({
   }, [method, isPristine, isSplitPristine]);
 
   const handleConfirm = useCallback(() => {
-    if (isConfirmDisabled) return;
+    if (isConfirmDisabled || submittingRef.current) return;
+    submittingRef.current = true;
     if (method === 'CASH') {
       onCompletePayment('CASH', payableTotal, 0, tenderedNum);
     } else if (method === 'CARD') {

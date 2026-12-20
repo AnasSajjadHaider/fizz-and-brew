@@ -136,7 +136,7 @@ export const VendorPaymentsTab: React.FC = () => {
 
   const handleConfirmVoid = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!voidTarget || !voidReason.trim() || !voidPassword) return;
+    if (voiding || !voidTarget || !voidReason.trim() || !voidPassword) return;
     try {
       setVoiding(true);
       await adminApi.voidPurchaseInvoice(voidTarget.id, {

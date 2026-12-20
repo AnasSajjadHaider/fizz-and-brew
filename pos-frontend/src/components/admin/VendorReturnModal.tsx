@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, RotateCcw, Plus, Trash2, AlertCircle } from 'lucide-react';
 import { api } from '../../services/api';
@@ -50,8 +50,11 @@ export const VendorReturnModal: React.FC<VendorReturnModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
     setError('');
     setVendorId(initialVendorId || vendors[0]?.id || '');
     setPurchaseInvoiceId('');

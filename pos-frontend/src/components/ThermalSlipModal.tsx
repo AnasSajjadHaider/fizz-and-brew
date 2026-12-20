@@ -47,11 +47,13 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   });
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printedSuccess, setPrintedSuccess] = useState<boolean>(false);
+  const [printError, setPrintError] = useState<string>('');
 
   // Keep slipText in sync when modal opens or receiptData changes
   useEffect(() => {
     if (!isOpen) {
       setPrintedSuccess(false);
+      setPrintError('');
       return;
     }
 
@@ -102,25 +104,38 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
   const handlePrint = async () => {
     if (isPrinting || (!orderId && !slipText)) return;
     setIsPrinting(true);
+    setPrintError('');
     try {
+      let printOk = true;
+      let errMsg = '';
       if (orderId) {
-        if (type === 'KOT') {
-          await printService.printKOT(orderId, width);
-        } else if (includeKot) {
-          await printService.printReceiptWithKOT(orderId, width);
-        } else {
-          await printService.printReceipt(orderId, width);
+        const res =
+          type === 'KOT'
+            ? await printService.printKOT(orderId, width)
+            : includeKot
+            ? await printService.printReceiptWithKOT(orderId, width)
+            : await printService.printReceipt(orderId, width);
+        if (res && res.success === false) {
+          printOk = false;
+          errMsg = res.message || 'Printer failed to print slip';
         }
       } else {
         printService.printViaIframe(slipText, width);
       }
+
+      if (!printOk) {
+        setPrintError(errMsg);
+        return;
+      }
+
       setPrintedSuccess(true);
       if (onPrinted) onPrinted();
       setTimeout(() => {
         onClose();
       }, 700);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Print error:', err);
+      setPrintError(err?.message || 'Failed to print slip');
     } finally {
       setIsPrinting(false);
     }
@@ -140,7 +155,7 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, orderId, slipText, width]);
+  });
 
   if (!isOpen) return null;
 
@@ -167,7 +182,12 @@ export const ThermalSlipModal: React.FC<ThermalSlipModalProps> = ({
         </div>
 
         {/* Thermal Slip Body - Authentic 80mm Paper Style */}
-        <div className="p-4 overflow-y-auto flex-1 flex justify-center items-start bg-zinc-200/60">
+        <div className="p-4 overflow-y-auto flex-1 flex flex-col items-center gap-3 bg-zinc-200/60">
+          {printError && (
+            <div className="w-full rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+              {printError}
+            </div>
+          )}
           <div className="bg-white text-black px-5 py-4 font-mono text-[11px] leading-tight tracking-normal shadow-lg border border-zinc-300 rounded whitespace-pre overflow-x-hidden select-text shrink-0 w-fit max-w-full">
             {/* Dashed paper cut indicator */}
             <div className="border-b border-dashed border-zinc-400 pb-2 mb-2 text-center text-[10px] text-zinc-400">

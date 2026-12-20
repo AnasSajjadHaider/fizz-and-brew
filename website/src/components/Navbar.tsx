@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -20,8 +21,32 @@ export function Navbar() {
   const { openCart } = useCartUI();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useBodyScrollLock(mobileOpen);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   return (
-    <header className="fixed top-0 inset-x-0 z-40 w-full bg-darkBrown/95 backdrop-blur-md text-textOnDark border-b border-primary/15 shadow-[0_6px_24px_-6px_rgba(20,9,3,0.35)]">
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 top-[68px] z-30 bg-deepBrown/40 touch-none tablet:hidden cursor-default"
+        />
+      )}
+      <header className="fixed top-0 inset-x-0 z-40 w-full bg-darkBrown/95 backdrop-blur-md text-textOnDark border-b border-primary/15 shadow-[0_6px_24px_-6px_rgba(20,9,3,0.35)]">
       <div className="mx-auto flex h-[68px] max-w-content items-center justify-between px-5 tablet:px-[30px]">
         {/* Brand Logo */}
         <Link
@@ -67,7 +92,10 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={openCart}
+            onClick={() => {
+              setMobileOpen(false);
+              openCart();
+            }}
             aria-label={`Open cart${isHydrated && itemCount > 0 ? ` with ${itemCount} items` : ''}`}
             className="relative inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-pill border border-textOnDark/25 px-2 text-textOnDark hover:border-primary hover:text-primary transition-colors"
           >
@@ -101,7 +129,7 @@ export function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileOpen && (
-        <div className="tablet:hidden border-t border-textOnDark/15 bg-deepBrown px-5 py-4">
+        <div className="tablet:hidden border-t border-textOnDark/15 bg-deepBrown px-5 py-4 max-h-[calc(100dvh-68px)] overflow-y-auto overscroll-contain">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => {
               const isActive =
@@ -134,5 +162,6 @@ export function Navbar() {
         </div>
       )}
     </header>
+    </>
   );
 }

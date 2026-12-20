@@ -920,6 +920,8 @@ export async function voidPurchaseInvoice(req: Request, res: Response) {
 
     const updated = await prisma.$transaction(
       async (tx) => {
+        // Lock PurchaseInvoice row FIRST to prevent concurrent double-void
+        await tx.$queryRaw`SELECT id FROM "PurchaseInvoice" WHERE id = ${id} FOR UPDATE`;
         const invoice = await tx.purchaseInvoice.findUnique({
           where: { id },
           select: {

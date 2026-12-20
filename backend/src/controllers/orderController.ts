@@ -757,96 +757,9 @@ export async function collectPayment(req: Request, res: Response) {
     return res.status(400).json({ error: 'Invalid payment payload', details: parsed.error.issues });
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      status: true,
-      orderType: true,
-      subtotal: true,
-      discountAmount: true,
-      deliveryFee: true,
-      customerId: true,
-      items: {
-        select: {
-          productVariantId: true,
-          quantity: true,
-          subtotal: true,
-          productVariant: {
-            select: {
-              product: {
-                select: {
-                  category: { select: { isTaxable: true } },
-                },
-              },
-              recipes: {
-                take: 1,
-                select: {
-                  items: {
-                    select: {
-                      ingredientId: true,
-                      quantityRequired: true,
-                      skipOnDineIn: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          modifiers: {
-            select: {
-              modifierId: true,
-              modifier: {
-                select: {
-                  ingredientId: true,
-                  ingredientQuantity: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return res.status(404).json({ error: 'Order not found' });
-  }
-
-  if (order.status === 'PAID') {
-    return res.status(400).json({ error: 'Order is already paid' });
-  }
-  if (order.status === 'CANCELLED') {
-    return res.status(400).json({ error: 'Cannot pay a cancelled order' });
-  }
-
-  const taxableItems: TaxableLineItem[] = order.items.map((item) => ({
-    lineTotal: Number(item.subtotal),
-    isTaxable: item.productVariant.product.category.isTaxable,
-  }));
-
-  const itemsForDeduction = order.items.map((item) => ({
-    productVariantId: item.productVariantId,
-    quantity: item.quantity,
-    recipe: item.productVariant.recipes[0]
-      ? {
-          items: item.productVariant.recipes[0].items.map((r) => ({
-            ingredientId: r.ingredientId,
-            quantityRequired: Number(r.quantityRequired),
-            skipOnDineIn: Boolean(r.skipOnDineIn),
-          })),
-        }
-      : null,
-    modifiers: item.modifiers.map((m) => ({
-      modifierId: m.modifierId,
-      ingredientId: m.modifier.ingredientId,
-      ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
-    })),
-  }));
-
   const result = await prisma.$transaction(
     async (tx) => {
-      // Lock order row to guarantee idempotent single-settlement under concurrent requests
+      // Lock order row FIRST to guarantee fresh totals/items & single-settlement under concurrent requests
       const locked = await tx.$queryRaw<Array<{ status: string }>>`
         SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
       `;
@@ -860,6 +773,86 @@ export async function collectPayment(req: Request, res: Response) {
       if (currentStatus === 'CANCELLED') {
         return { errorStatus: 400 as const, errorMessage: 'Cannot pay a cancelled order' };
       }
+
+      const order = await tx.order.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          status: true,
+          orderType: true,
+          subtotal: true,
+          discountAmount: true,
+          deliveryFee: true,
+          customerId: true,
+          items: {
+            select: {
+              productVariantId: true,
+              quantity: true,
+              subtotal: true,
+              productVariant: {
+                select: {
+                  product: {
+                    select: {
+                      category: { select: { isTaxable: true } },
+                    },
+                  },
+                  recipes: {
+                    take: 1,
+                    select: {
+                      items: {
+                        select: {
+                          ingredientId: true,
+                          quantityRequired: true,
+                          skipOnDineIn: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              modifiers: {
+                select: {
+                  modifierId: true,
+                  modifier: {
+                    select: {
+                      ingredientId: true,
+                      ingredientQuantity: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!order) {
+        return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+      }
+
+      const taxableItems: TaxableLineItem[] = order.items.map((item) => ({
+        lineTotal: Number(item.subtotal),
+        isTaxable: item.productVariant.product.category.isTaxable,
+      }));
+
+      const itemsForDeduction = order.items.map((item) => ({
+        productVariantId: item.productVariantId,
+        quantity: item.quantity,
+        recipe: item.productVariant.recipes[0]
+          ? {
+              items: item.productVariant.recipes[0].items.map((r) => ({
+                ingredientId: r.ingredientId,
+                quantityRequired: Number(r.quantityRequired),
+                skipOnDineIn: Boolean(r.skipOnDineIn),
+              })),
+            }
+          : null,
+        modifiers: item.modifiers.map((m) => ({
+          modifierId: m.modifierId,
+          ingredientId: m.modifier.ingredientId,
+          ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
+        })),
+      }));
 
       const settled = await settleOrderInTx(tx, {
         orderId: id,
@@ -1058,6 +1051,7 @@ export async function addOrderItems(req: Request, res: Response) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`;
     const existing = await tx.order.findUnique({ where: { id } });
     if (!existing) {
       return { errorStatus: 404 as const, errorMessage: 'Order not found' };
@@ -1162,6 +1156,7 @@ export async function editOrderItems(req: Request, res: Response) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`;
     const existing = await tx.order.findUnique({
       where: { id },
       include: {

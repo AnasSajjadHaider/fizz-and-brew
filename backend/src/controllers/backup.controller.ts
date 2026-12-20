@@ -19,7 +19,15 @@ const updateBackupConfigSchema = z.object({
     .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Schedule time must be in HH:mm (24-hour) format')
     .optional(),
   localEnabled: z.boolean().optional(),
-  localDir: z.string().min(1).max(260).optional(),
+  localDir: z
+    .string()
+    .trim()
+    .min(1)
+    .max(260)
+    .refine((p) => !p.includes('..') && !p.startsWith('/') && !p.startsWith('\\') && !/^[a-zA-Z]:/.test(p), {
+      message: 'Local backup directory must be a safe relative folder name (e.g. backups)',
+    })
+    .optional(),
   gdriveEnabled: z.boolean().optional(),
   gdriveFolderId: z.string().max(200).nullable().optional(),
   gdriveClientId: z.string().max(300).nullable().optional(),
@@ -87,9 +95,7 @@ export async function triggerManualBackup(_req: Request, res: Response): Promise
     res.json(log);
   } catch (err) {
     console.error('triggerManualBackup error:', err);
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to run backup',
-    });
+    res.status(500).json({ error: 'Failed to run backup' });
   }
 }
 
@@ -115,9 +121,7 @@ export async function triggerCronBackup(req: Request, res: Response): Promise<vo
     res.json({ ok: true, log });
   } catch (err) {
     console.error('triggerCronBackup error:', err);
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to run scheduled backup',
-    });
+    res.status(500).json({ error: 'Failed to run scheduled backup' });
   }
 }
 

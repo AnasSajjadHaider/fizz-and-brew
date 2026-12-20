@@ -16,6 +16,18 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Mobile touch ergonomics: prevent double-tap zoom delay & harsh tap flash */
+button,
+a,
+input,
+select,
+textarea,
+[role='button'],
+[role='tab'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background-color: var(--color-white);
   background-image: url('/images/bg-pattern-logo.png');

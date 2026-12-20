@@ -19,10 +19,15 @@ export function useKeyboardNav(handlers: KeyNavHandlers, isModalOpen: boolean = 
       const activeTag = (document.activeElement?.tagName || '').toLowerCase();
       const isInputFocused = activeTag === 'input' || activeTag === 'textarea';
 
-      // Global keys (work even when typing if Esc or F-keys)
+      // Global Escape always works
       if (e.key === 'Escape') {
         e.preventDefault();
         handlers.onEscape?.();
+        return;
+      }
+
+      // If a modal is open or user is actively typing in an input, don't hijack F-keys, arrows, or enter
+      if (isModalOpen || isInputFocused) {
         return;
       }
 
@@ -47,11 +52,6 @@ export function useKeyboardNav(handlers: KeyNavHandlers, isModalOpen: boolean = 
       if (e.key === 'F2') {
         e.preventDefault();
         handlers.onShift?.();
-        return;
-      }
-
-      // If a modal is open or user is actively typing in an input, don't hijack arrows/enter
-      if (isModalOpen || isInputFocused) {
         return;
       }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, ShoppingCart, AlertCircle, Lock, FileDown } from 'lucide-react';
 import { api } from '../../services/api';
@@ -75,8 +75,11 @@ export const PurchaseInvoiceModal: React.FC<PurchaseInvoiceModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
     setError('');
     setSupplierId(initialVendorId || vendors[0]?.id || '');
     setNextInvoiceNumber('PUR-AUTO');

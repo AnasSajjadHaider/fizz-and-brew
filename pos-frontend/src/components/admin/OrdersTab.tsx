@@ -99,7 +99,7 @@ export const OrdersTab: React.FC = () => {
 
   const handleConfirmCancel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cancelOrderTarget || !cancelReason.trim() || !cancelPassword) return;
+    if (cancelling || !cancelOrderTarget || !cancelReason.trim() || !cancelPassword) return;
     try {
       setCancelling(true);
       setCancelError('');

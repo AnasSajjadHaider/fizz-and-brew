@@ -108,6 +108,7 @@ export default function CheckoutPage() {
     let taxableSub = 0;
     let hasNonTax = false;
     for (const item of items) {
+      if (item.unavailable) continue;
       const unitWithMods =
         item.unitPrice +
         item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
@@ -129,8 +130,10 @@ export default function CheckoutPage() {
     [subtotal, estimatedTax, deliveryFee]
   );
 
+  const submittingRef = useRef(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || isSubmitting) return;
     setFormError(null);
 
     if (items.length === 0) {
@@ -164,6 +167,7 @@ export default function CheckoutPage() {
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const created = await submitPublicOrder({
@@ -171,7 +175,7 @@ export default function CheckoutPage() {
         customerName: cleanName,
         customerPhone: cleanPhone,
         deliveryAddress: fulfillmentType === 'DELIVERY' ? cleanAddress : undefined,
-        deliveryNotes: cleanNotes || undefined,
+        deliveryNotes: fulfillmentType === 'DELIVERY' && cleanNotes ? cleanNotes : undefined,
         promoCode:
           publicConfig?.couponsEnabled && promoCode.trim().length > 0
             ? promoCode.trim()
@@ -209,6 +213,7 @@ export default function CheckoutPage() {
         setFormError('Unable to place order right now. Please try again.');
       }
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
