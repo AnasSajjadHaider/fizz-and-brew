@@ -149,6 +149,8 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   const roundedDineInCost = Math.round(dineInEstimatedCost * 100) / 100;
   const marginPct =
     variant.price > 0 ? Math.round(((variant.price - roundedCost) / variant.price) * 100) : 0;
+  const dineInMarginPct =
+    variant.price > 0 ? Math.round(((variant.price - roundedDineInCost) / variant.price) * 100) : 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,7 +211,19 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                         : 'bg-red-500/20 text-red-200 border-red-400/30'
                     }`}
                 >
-                  Margin: {marginPct}%
+                  {hasDineInSkip ? 'Takeaway Margin' : 'Margin'}: {marginPct}%
+                </span>
+              )}
+              {rows.length > 0 && hasDineInSkip && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full font-mono tabular-nums font-bold border ${dineInMarginPct >= 50
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+                      : dineInMarginPct > 0
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+                        : 'bg-red-500/20 text-red-200 border-red-400/30'
+                    }`}
+                >
+                  Dine-In Margin: {dineInMarginPct}%
                 </span>
               )}
             </div>
