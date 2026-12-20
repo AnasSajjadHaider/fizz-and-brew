@@ -232,6 +232,7 @@ export const api = {
           id: string;
           ingredientId: string;
           quantityRequired: number;
+          skipOnDineIn: boolean;
           ingredientName: string;
           ingredientType: string;
           unit: string;
@@ -241,7 +242,7 @@ export const api = {
     }>(`/admin/recipes/${variantId}`),
   upsertVariantRecipe: (
     variantId: string,
-    items: Array<{ ingredientId: string; quantityRequired: number }>
+    items: Array<{ ingredientId: string; quantityRequired: number; skipOnDineIn?: boolean }>
   ) =>
     request<{ success: boolean; recipeId: string; itemsCount: number }>(`/admin/recipes/${variantId}`, {
       method: 'PUT',

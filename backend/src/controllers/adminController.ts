@@ -1216,6 +1216,7 @@ export async function getVariantRecipe(req: Request, res: Response) {
           id: true,
           ingredientId: true,
           quantityRequired: true,
+          skipOnDineIn: true,
           ingredient: {
             select: {
               id: true,
@@ -1242,6 +1243,7 @@ export async function getVariantRecipe(req: Request, res: Response) {
         id: i.id,
         ingredientId: i.ingredientId,
         quantityRequired: Number(i.quantityRequired),
+        skipOnDineIn: i.skipOnDineIn,
         ingredientName: i.ingredient.name,
         ingredientType: i.ingredient.type,
         unit: i.ingredient.baseUnit.symbol,
@@ -1259,10 +1261,15 @@ export async function upsertVariantRecipe(req: Request, res: Response) {
   }
 
   // Merge duplicate ingredientIds cleanly
-  const merged = new Map<string, number>();
+  const merged = new Map<string, { quantityRequired: number; skipOnDineIn: boolean }>();
   for (const item of parsed.data.items) {
-    const prev = merged.get(item.ingredientId) || 0;
-    merged.set(item.ingredientId, Math.round((prev + item.quantityRequired) * 10000) / 10000);
+    const prev = merged.get(item.ingredientId);
+    const nextQty = Math.round(((prev?.quantityRequired ?? 0) + item.quantityRequired) * 10000) / 10000;
+    const itemSkip = Boolean(item.skipOnDineIn);
+    merged.set(item.ingredientId, {
+      quantityRequired: nextQty,
+      skipOnDineIn: prev ? prev.skipOnDineIn && itemSkip : itemSkip,
+    });
   }
   const uniqueIngredientIds = Array.from(merged.keys());
 
@@ -1298,11 +1305,15 @@ export async function upsertVariantRecipe(req: Request, res: Response) {
 
     if (uniqueIngredientIds.length > 0) {
       await tx.recipeItem.createMany({
-        data: uniqueIngredientIds.map((ingredientId) => ({
-          recipeId,
-          ingredientId,
-          quantityRequired: merged.get(ingredientId)!,
-        })),
+        data: uniqueIngredientIds.map((ingredientId) => {
+          const entry = merged.get(ingredientId)!;
+          return {
+            recipeId,
+            ingredientId,
+            quantityRequired: entry.quantityRequired,
+            skipOnDineIn: entry.skipOnDineIn,
+          };
+        }),
       });
     }
 
