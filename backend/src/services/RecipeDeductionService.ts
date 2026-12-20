@@ -1,6 +1,7 @@
 export interface RecipeItemForDeduction {
   ingredientId: string;
   quantityRequired: number;
+  skipOnDineIn?: boolean;
 }
 
 export interface ModifierForDeduction {
@@ -23,7 +24,10 @@ export class RecipeDeductionService {
    * Calculates the exact total base units to deduct for each raw ingredient
    * across all items and modifiers in an order.
    */
-  static calculateDeductions(orderItems: OrderItemForDeduction[]): Map<string, number> {
+  static calculateDeductions(
+    orderItems: OrderItemForDeduction[],
+    orderType?: 'DINE_IN' | 'TAKEAWAY' | 'ONLINE' | string
+  ): Map<string, number> {
     const deductions = new Map<string, number>();
 
     for (const item of orderItems) {
@@ -32,6 +36,7 @@ export class RecipeDeductionService {
       // 1. Deduct Base Recipe Ingredients
       if (item.recipe && Array.isArray(item.recipe.items)) {
         for (const recipeItem of item.recipe.items) {
+          if (orderType === 'DINE_IN' && recipeItem.skipOnDineIn) continue;
           const required = recipeItem.quantityRequired * item.quantity;
           const currentTotal = deductions.get(recipeItem.ingredientId) || 0;
           deductions.set(recipeItem.ingredientId, Math.round((currentTotal + required) * 10000) / 10000);

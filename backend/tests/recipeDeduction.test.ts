@@ -57,6 +57,38 @@ describe('RecipeDeductionService (Raw Materials + Packaging + Vendor Ready Goods
     expect(deductions.size).toBe(0);
   });
 
+  it('skips recipe items marked skipOnDineIn when orderType is DINE_IN, but deducts them on TAKEAWAY and ONLINE', () => {
+    const orderItems = [
+      {
+        productVariantId: 'hot-coffee-reg',
+        quantity: 2,
+        recipe: {
+          items: [
+            { ingredientId: 'ing-beans', quantityRequired: 18, skipOnDineIn: false },
+            { ingredientId: 'ing-milk', quantityRequired: 200 },
+            { ingredientId: 'ing-paper-cup', quantityRequired: 1, skipOnDineIn: true },
+            { ingredientId: 'ing-lid', quantityRequired: 1, skipOnDineIn: true },
+          ],
+        },
+        modifiers: [{ modifierId: 'mod-shot', ingredientId: 'ing-beans', ingredientQuantity: 9 }],
+      },
+    ];
+
+    const dineIn = RecipeDeductionService.calculateDeductions(orderItems, 'DINE_IN');
+    expect(dineIn.get('ing-beans')).toBe(54);
+    expect(dineIn.get('ing-milk')).toBe(400);
+    expect(dineIn.has('ing-paper-cup')).toBe(false);
+    expect(dineIn.has('ing-lid')).toBe(false);
+
+    const takeaway = RecipeDeductionService.calculateDeductions(orderItems, 'TAKEAWAY');
+    expect(takeaway.get('ing-paper-cup')).toBe(2);
+    expect(takeaway.get('ing-lid')).toBe(2);
+
+    const online = RecipeDeductionService.calculateDeductions(orderItems, 'ONLINE');
+    expect(online.get('ing-paper-cup')).toBe(2);
+    expect(online.get('ing-lid')).toBe(2);
+  });
+
   it('computes Weighted Average Cost (WAC) on restock and handles negative/zero stock cleanly', () => {
     // 1000g @ 0.10/g (100/kg) + 1000g @ 0.12/g (120/kg) => 0.11/g (110/kg)
     expect(
