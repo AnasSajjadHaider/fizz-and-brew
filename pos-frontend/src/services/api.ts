@@ -28,17 +28,24 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers,
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !endpoint.includes('/auth/login')) {
       removeAuthToken();
       localStorage.removeItem('fb_user');
-      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data?.error }));
     }
-    const err = new Error(data.error || 'Request failed') as Error & { status?: number; data?: any };
+    const err = new Error(data?.error || `Request failed (HTTP ${res.status})`) as Error & {
+      status?: number;
+      data?: any;
+    };
     err.status = res.status;
     err.data = data;
     throw err;
+  }
+
+  if (data === null) {
+    throw new Error('Invalid non-JSON response from server');
   }
 
   return data;
@@ -232,6 +239,7 @@ export const api = {
           id: string;
           ingredientId: string;
           quantityRequired: number;
+          skipOnDineIn: boolean;
           ingredientName: string;
           ingredientType: string;
           unit: string;
@@ -241,7 +249,7 @@ export const api = {
     }>(`/admin/recipes/${variantId}`),
   upsertVariantRecipe: (
     variantId: string,
-    items: Array<{ ingredientId: string; quantityRequired: number }>
+    items: Array<{ ingredientId: string; quantityRequired: number; skipOnDineIn?: boolean }>
   ) =>
     request<{ success: boolean; recipeId: string; itemsCount: number }>(`/admin/recipes/${variantId}`, {
       method: 'PUT',

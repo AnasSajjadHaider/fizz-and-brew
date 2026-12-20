@@ -13,6 +13,7 @@ interface InventoryOption {
 interface RecipeRow {
   ingredientId: string;
   quantityRequired: string;
+  skipOnDineIn: boolean;
 }
 
 export interface RecipeVariantTarget {
@@ -75,6 +76,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
             recRes.recipe.items.map((item) => ({
               ingredientId: item.ingredientId,
               quantityRequired: String(item.quantityRequired),
+              skipOnDineIn: Boolean(item.skipOnDineIn),
             }))
           );
         } else {
@@ -103,6 +105,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
           res.recipe.items.map((item) => ({
             ingredientId: item.ingredientId,
             quantityRequired: String(item.quantityRequired),
+            skipOnDineIn: Boolean(item.skipOnDineIn),
           }))
         );
         setError('');
@@ -116,14 +119,14 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
 
   const handleQuickDirectLink = () => {
     if (!quickReadyId) return;
-    setRows([{ ingredientId: quickReadyId, quantityRequired: '1' }]);
+    setRows([{ ingredientId: quickReadyId, quantityRequired: '1', skipOnDineIn: false }]);
     setError('');
   };
 
   const handleAddRow = () => {
     if (inventory.length === 0) return;
     const unused = inventory.find((i) => !rows.some((r) => r.ingredientId === i.id)) || inventory[0];
-    setRows((prev) => [...prev, { ingredientId: unused.id, quantityRequired: '1' }]);
+    setRows((prev) => [...prev, { ingredientId: unused.id, quantityRequired: '1', skipOnDineIn: false }]);
   };
 
   const estimatedCost = rows.reduce((sum, r) => {
@@ -133,22 +136,34 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
     return sum + qty * Number(ing.costPerUnit || 0);
   }, 0);
 
+  const hasDineInSkip = rows.some((r) => r.skipOnDineIn);
+  const dineInEstimatedCost = rows.reduce((sum, r) => {
+    if (r.skipOnDineIn) return sum;
+    const ing = inventory.find((i) => i.id === r.ingredientId);
+    const qty = Number(r.quantityRequired);
+    if (!ing || !Number.isFinite(qty) || qty <= 0) return sum;
+    return sum + qty * Number(ing.costPerUnit || 0);
+  }, 0);
+
   const roundedCost = Math.round(estimatedCost * 100) / 100;
+  const roundedDineInCost = Math.round(dineInEstimatedCost * 100) / 100;
   const marginPct =
     variant.price > 0 ? Math.round(((variant.price - roundedCost) / variant.price) * 100) : 0;
+  const dineInMarginPct =
+    variant.price > 0 ? Math.round(((variant.price - roundedDineInCost) / variant.price) * 100) : 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    const payloadItems: Array<{ ingredientId: string; quantityRequired: number }> = [];
+    const payloadItems: Array<{ ingredientId: string; quantityRequired: number; skipOnDineIn: boolean }> = [];
     for (const r of rows) {
       const qty = Number(r.quantityRequired);
       if (!r.ingredientId || !Number.isFinite(qty) || qty <= 0) {
         setError('All rows must have a valid quantity greater than 0.');
         return;
       }
-      payloadItems.push({ ingredientId: r.ingredientId, quantityRequired: qty });
+      payloadItems.push({ ingredientId: r.ingredientId, quantityRequired: qty, skipOnDineIn: r.skipOnDineIn });
     }
 
     setSaving(true);
@@ -180,8 +195,13 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                 Price: Rs. {variant.price.toLocaleString()}
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 font-mono tabular-nums font-bold text-[#EAE1D5]">
-                Cost: Rs. {roundedCost.toLocaleString()}
+                {hasDineInSkip ? 'Takeaway Cost' : 'Cost'}: Rs. {roundedCost.toLocaleString()}
               </span>
+              {hasDineInSkip && (
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 font-mono tabular-nums font-bold text-sky-100">
+                  Dine-In Cost: Rs. {roundedDineInCost.toLocaleString()}
+                </span>
+              )}
               {rows.length > 0 && (
                 <span
                   className={`px-2.5 py-0.5 rounded-full font-mono tabular-nums font-bold border ${marginPct >= 50
@@ -191,7 +211,19 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                         : 'bg-red-500/20 text-red-200 border-red-400/30'
                     }`}
                 >
-                  Margin: {marginPct}%
+                  {hasDineInSkip ? 'Takeaway Margin' : 'Margin'}: {marginPct}%
+                </span>
+              )}
+              {rows.length > 0 && hasDineInSkip && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full font-mono tabular-nums font-bold border ${dineInMarginPct >= 50
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+                      : dineInMarginPct > 0
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+                        : 'bg-red-500/20 text-red-200 border-red-400/30'
+                    }`}
+                >
+                  Dine-In Margin: {dineInMarginPct}%
                 </span>
               )}
             </div>
@@ -291,11 +323,12 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                 </div>
               ) : (
                 <div className="rounded-xl border border-[#E5DDD2] bg-white overflow-hidden shadow-2xs">
-                  <div className="grid grid-cols-[1fr_90px_48px_68px_36px] gap-2 px-3 py-2 bg-[#F3EDE4] border-b border-[#E5DDD2] text-[10px] font-extrabold uppercase tracking-widest text-[#6B5A4E]">
+                  <div className="grid grid-cols-[1fr_82px_44px_64px_64px_34px] gap-2 px-3 py-2 bg-[#F3EDE4] border-b border-[#E5DDD2] text-[10px] font-extrabold uppercase tracking-widest text-[#6B5A4E]">
                     <span>Item</span>
                     <span className="text-right">Qty</span>
                     <span>Unit</span>
                     <span className="text-right">Cost</span>
+                    <span className="text-center" title="Skip deduction on Dine-In orders">No Dine-In</span>
                     <span></span>
                   </div>
                   <div className="divide-y divide-[#EFE8DE] max-h-60 overflow-y-auto bg-white">
@@ -310,7 +343,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                       return (
                         <div
                           key={idx}
-                          className="grid grid-cols-[1fr_90px_48px_68px_36px] gap-2 items-center px-3 py-2.5"
+                          className="grid grid-cols-[1fr_82px_44px_64px_64px_34px] gap-2 items-center px-3 py-2.5"
                         >
                           <select
                             value={row.ingredientId}
@@ -350,6 +383,24 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
                           <span className="text-[11px] font-mono tabular-nums font-bold text-right text-[#2B150C]">
                             Rs. {rowCost}
                           </span>
+
+                          <label
+                            className="flex items-center justify-center cursor-pointer"
+                            title="Skip deduction on Dine-In orders (e.g. takeaway cups/lids)"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={row.skipOnDineIn}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, skipOnDineIn: checked } : r))
+                                );
+                              }}
+                              aria-label={`Skip ${selectedIng?.name || 'item'} on Dine-In`}
+                              className="w-4 h-4 rounded border-[#D5C8B7] accent-[#8C5835] cursor-pointer"
+                            />
+                          </label>
 
                           <button
                             type="button"

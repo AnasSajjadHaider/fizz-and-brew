@@ -18,14 +18,17 @@ async function adminRequest<T>(endpoint: string, options: RequestInit = {}): Pro
     headers,
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401) {
       removeAuthToken();
       localStorage.removeItem('fb_user');
-      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data?.error }));
     }
-    throw new Error(data.error || 'Admin request failed');
+    throw new Error(data?.error || `Admin request failed (HTTP ${res.status})`);
+  }
+  if (data === null) {
+    throw new Error('Invalid non-JSON response from server');
   }
 
   return data;
@@ -326,14 +329,17 @@ async function uploadImageRequest<T>(path: string, file: File): Promise<T> {
     headers,
     body: formData,
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401) {
       removeAuthToken();
       localStorage.removeItem('fb_user');
-      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data.error }));
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: data?.error }));
     }
-    throw new Error(data.error || 'Failed to upload image');
+    throw new Error(data?.error || `Failed to upload image (HTTP ${res.status})`);
+  }
+  if (data === null) {
+    throw new Error('Invalid non-JSON response from server');
   }
   return data as T;
 }
@@ -628,6 +634,12 @@ export const adminApi = {
     const res = await fetch(`${API_BASE}/admin/vendors/${vendorId}/ledger?${qs.toString()}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
+    if (res.status === 401) {
+      removeAuthToken();
+      localStorage.removeItem('fb_user');
+      window.dispatchEvent(new CustomEvent('fb_session_expired', { detail: 'Session expired' }));
+      throw new Error('Session expired');
+    }
     if (!res.ok) throw new Error('Failed to export CSV');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

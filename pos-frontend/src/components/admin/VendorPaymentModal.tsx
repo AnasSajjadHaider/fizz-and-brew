@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Banknote, AlertCircle } from 'lucide-react';
 import {
@@ -48,8 +48,11 @@ export const VendorPaymentModal: React.FC<VendorPaymentModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
     setError('');
     const targetVendor = initialInvoice?.supplierId || initialVendorId || vendors[0]?.id || '';
     setVendorId(targetVendor);

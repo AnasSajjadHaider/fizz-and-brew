@@ -5,6 +5,7 @@ import { Check, Coffee, Minus, Plus, X } from 'lucide-react';
 import type { WebsiteModifierGroupDTO, WebsiteProductDTO } from '@/lib/api';
 import { useCart, type CartItemModifier } from '@/context/CartContext';
 import { formatPrice } from '@/lib/format';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 interface ProductModalProps {
   product: WebsiteProductDTO | null;
@@ -20,6 +21,8 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useBodyScrollLock(Boolean(product));
 
   useEffect(() => {
     if (!product) return;
@@ -159,11 +162,11 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
         type="button"
         aria-label="Close product details"
         onClick={onClose}
-        className="absolute inset-0 cursor-default"
+        className="absolute inset-0 cursor-default touch-none"
       />
 
       {/* Bottom Sheet (Mobile) / Centered Card (Tablet+) */}
-      <div className="relative z-10 flex w-full max-w-lg max-h-[90vh] flex-col rounded-t-[20px] tablet:rounded-card bg-white border border-hairline overflow-hidden">
+      <div className="relative z-10 flex w-full max-w-lg max-h-[90dvh] flex-col rounded-t-[20px] tablet:rounded-card bg-white border border-hairline overflow-hidden">
         {/* Mobile handle */}
         <div className="flex justify-center pt-3 pb-1 tablet:hidden">
           <div className="h-1 w-10 rounded-pill bg-hairline" />
@@ -180,7 +183,7 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
         </button>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
           {/* Product Image */}
           <div className="relative h-52 tablet:h-60 w-full bg-warmWhite border-b border-hairline flex items-center justify-center overflow-hidden">
             {product.imageUrl ? (

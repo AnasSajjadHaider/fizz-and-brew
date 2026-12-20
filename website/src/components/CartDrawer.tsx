@@ -6,10 +6,13 @@ import { Minus, Plus, ShoppingBag, Trash2, X, AlertCircle } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
 import { formatPrice } from '@/lib/format';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 export function CartDrawer() {
   const { items, itemCount, subtotal, updateQuantity, removeItem, clearCart } = useCart();
   const { isCartOpen, closeCart } = useCartUI();
+
+  useBodyScrollLock(isCartOpen);
 
   useEffect(() => {
     if (!isCartOpen) return;
@@ -36,11 +39,11 @@ export function CartDrawer() {
         type="button"
         aria-label="Close cart"
         onClick={closeCart}
-        className="absolute inset-0 cursor-default"
+        className="absolute inset-0 cursor-default touch-none"
       />
 
       {/* Drawer / Bottom Sheet */}
-      <div className="relative z-10 flex w-full max-h-[88vh] tablet:max-h-none tablet:h-full tablet:max-w-md flex-col rounded-t-[20px] tablet:rounded-none bg-white border-t tablet:border-t-0 tablet:border-l border-hairline overflow-hidden">
+      <div className="relative z-10 flex w-full max-h-[88dvh] tablet:max-h-none tablet:h-full tablet:max-w-md flex-col rounded-t-[20px] tablet:rounded-none bg-white border-t tablet:border-t-0 tablet:border-l border-hairline overflow-hidden">
         {/* Mobile drag handle */}
         <div className="flex justify-center pt-3 pb-1 tablet:hidden">
           <div className="h-1 w-10 rounded-pill bg-hairline" />
@@ -76,7 +79,7 @@ export function CartDrawer() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center space-y-4">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-warmWhite border border-hairline text-darkBrown">

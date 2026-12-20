@@ -14,7 +14,7 @@ export default function TrackLookupPage() {
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = orderNumber.trim();
+    const trimmed = orderNumber.trim().replace(/^#+/, '');
     if (!trimmed) return;
     router.push(`/track/${encodeURIComponent(trimmed)}`);
   };

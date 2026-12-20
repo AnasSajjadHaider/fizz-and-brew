@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet, Globe, X } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
@@ -179,7 +179,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
     isAdminAuthOpen ||
     isLogoutConfirmOpen ||
     posOrdersModal.isOpen ||
-    slipModal.isOpen;
+    slipModal.isOpen ||
+    loyaltyRewardModal.isOpen;
 
   const playOnlineOrderChime = useCallback(() => {
     try {
@@ -740,8 +741,10 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
   };
 
   // Punch KOT (Kitchen / Barista ticket) - Instant Subsecond Popup
+  const isPunchingKotRef = useRef(false);
   const handlePunchKOT = async () => {
-    if (cartItems.length === 0 || !requireActiveShift()) return;
+    if (isPunchingKotRef.current || cartItems.length === 0 || !requireActiveShift()) return;
+    isPunchingKotRef.current = true;
     const currentCart = [...cartItems];
     const currentOrderType = orderType;
     const currentTableNumber = orderType === 'DINE_IN' ? tableNumber : undefined;
@@ -902,6 +905,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
       }
       console.error('KOT punch error:', err);
       alert('KOT Punch Error: ' + (err.message || 'Failed to punch order.'));
+    } finally {
+      isPunchingKotRef.current = false;
     }
   };
 

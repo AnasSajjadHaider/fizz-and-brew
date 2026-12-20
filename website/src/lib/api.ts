@@ -161,13 +161,27 @@ export class ApiError extends Error {
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${getApiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
+  const controller = !init?.signal ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: init?.signal ?? controller?.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new ApiError('Request timed out. Please try again.', 408, 'TIMEOUT');
+    }
+    throw err;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 
   const payload = await response.json().catch(() => null);
 
@@ -177,6 +191,10 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       `Request failed with status ${response.status}`;
     const code = payload && typeof payload.error === 'string' ? payload.error : undefined;
     throw new ApiError(message, response.status, code, payload?.details);
+  }
+
+  if (payload === null) {
+    throw new ApiError('Invalid response from server.', 502, 'INVALID_RESPONSE');
   }
 
   return payload as T;

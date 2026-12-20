@@ -249,10 +249,7 @@ export async function recordCashMovement(req: Request, res: Response) {
         status: 'OPEN',
         ...(req.user!.role === 'SUPER_ADMIN' ? {} : { userId }),
       },
-      include: {
-        user: { select: { id: true, name: true, username: true } },
-        movements: true,
-      },
+      select: { id: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -260,8 +257,22 @@ export async function recordCashMovement(req: Request, res: Response) {
       return { error: 'No active shift found to record cash movement', status: 400 as const };
     }
 
+    // Lock Shift row to prevent concurrent CASH_OUT overdraw
+    await tx.$queryRaw`SELECT id FROM "Shift" WHERE id = ${activeShift.id} FOR UPDATE`;
+
+    const lockedShift = await tx.shift.findUnique({
+      where: { id: activeShift.id },
+      include: {
+        user: { select: { id: true, name: true, username: true } },
+        movements: true,
+      },
+    });
+    if (!lockedShift || lockedShift.status !== 'OPEN') {
+      return { error: 'No active shift found to record cash movement', status: 400 as const };
+    }
+
     const orderAgg = await tx.order.aggregate({
-      where: { shiftId: activeShift.id, status: 'PAID' },
+      where: { shiftId: lockedShift.id, status: 'PAID' },
       _sum: {
         amountPaidCash: true,
         amountPaidCard: true,
@@ -278,10 +289,10 @@ export async function recordCashMovement(req: Request, res: Response) {
     };
 
     const { cashIn, cashOut } = ShiftAccountingService.summarizeMovements(
-      activeShift.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
+      lockedShift.movements.map((m) => ({ type: m.type, amount: Number(m.amount) }))
     );
     const currentExpectedCash = ShiftAccountingService.calculateExpectedCash({
-      openingFloat: ShiftAccountingService.roundCurrency(Number(activeShift.openingFloat || 0)),
+      openingFloat: ShiftAccountingService.roundCurrency(Number(lockedShift.openingFloat || 0)),
       cashSales: ShiftAccountingService.roundCurrency(orderTotals.cashSales),
       cashIn,
       cashOut,
@@ -296,7 +307,7 @@ export async function recordCashMovement(req: Request, res: Response) {
 
     const movement = await tx.cashMovement.create({
       data: {
-        shiftId: activeShift.id,
+        shiftId: lockedShift.id,
         userId,
         type: parsed.data.type,
         amount,
@@ -305,8 +316,8 @@ export async function recordCashMovement(req: Request, res: Response) {
     });
 
     const updatedShift = {
-      ...activeShift,
-      movements: [...activeShift.movements, movement],
+      ...lockedShift,
+      movements: [...lockedShift.movements, movement],
     };
 
     return {
@@ -339,18 +350,30 @@ export async function closeShift(req: Request, res: Response) {
   const countedCashInput = ShiftAccountingService.roundCurrency(parsed.data.countedCash);
 
   const result = await prisma.$transaction(async (tx) => {
-    const shift = await tx.shift.findFirst({
+    const shiftCandidate = await tx.shift.findFirst({
       where: {
         status: 'OPEN',
         ...(req.user!.role === 'SUPER_ADMIN' ? {} : { userId }),
       },
-      include: {
-        movements: { select: { type: true, amount: true } },
-      },
+      select: { id: true },
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!shift) {
+    if (!shiftCandidate) {
+      return { error: 'No active shift found to close', status: 400 as const };
+    }
+
+    // Lock Shift row so concurrent payment / cash movement cannot drift closingExpectedCash
+    await tx.$queryRaw`SELECT id FROM "Shift" WHERE id = ${shiftCandidate.id} FOR UPDATE`;
+
+    const shift = await tx.shift.findUnique({
+      where: { id: shiftCandidate.id },
+      include: {
+        movements: { select: { type: true, amount: true } },
+      },
+    });
+
+    if (!shift || shift.status !== 'OPEN') {
       return { error: 'No active shift found to close', status: 400 as const };
     }
 

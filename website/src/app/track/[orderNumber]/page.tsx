@@ -36,10 +36,12 @@ export default function TrackOrderDetailPage() {
 
   const [order, setOrder] = useState<PublicOrderTrackingDTO | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadStatus = useCallback(async () => {
+  const loadStatus = useCallback(async (isManual = false) => {
     if (!orderNumber) return;
+    if (isManual) setIsRefreshing(true);
     try {
       const data = await fetchPublicOrderStatus(orderNumber);
       setOrder(data);
@@ -52,6 +54,7 @@ export default function TrackOrderDetailPage() {
       }
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, [orderNumber]);
 
@@ -61,6 +64,16 @@ export default function TrackOrderDetailPage() {
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
+
+  // Conservative 30s live status poll while order is active & tab is visible
+  useEffect(() => {
+    if (isTerminal || !orderNumber) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      void loadStatus(false);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [isTerminal, orderNumber, loadStatus]);
 
   const getStatusBanner = (data: PublicOrderTrackingDTO) => {
     if (data.status === 'CANCELLED') {
@@ -169,6 +182,11 @@ export default function TrackOrderDetailPage() {
           </div>
         ) : order ? (
           <>
+            {error && (
+              <div className="rounded-faq border border-red-200 bg-red-50 px-4 py-2.5 font-body text-sm text-red-800">
+                {error}
+              </div>
+            )}
             {/* Status Card */}
             {(() => {
               const banner = getStatusBanner(order);
@@ -190,11 +208,12 @@ export default function TrackOrderDetailPage() {
                     {!isTerminal && (
                       <button
                         type="button"
-                        onClick={() => void loadStatus()}
+                        disabled={isRefreshing}
+                        onClick={() => void loadStatus(true)}
                         aria-label="Refresh order status"
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-darkBrown/20 bg-white text-darkBrown hover:bg-warmWhite transition-colors shrink-0"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-darkBrown/20 bg-white text-darkBrown hover:bg-warmWhite transition-colors shrink-0 disabled:opacity-60"
                       >
-                        <RefreshCw className="h-4 w-4" />
+                        <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                       </button>
                     )}
                   </div>

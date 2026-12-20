@@ -5,6 +5,7 @@ import { AdminDashboard } from './pages/AdminDashboard.js';
 import { WaiterTablet } from './pages/WaiterTablet.js';
 import { CustomerDisplay } from './pages/CustomerDisplay.js';
 import { Login } from './pages/Login.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { getAuthToken, removeAuthToken } from './services/api.js';
 
 type ViewMode = 'POS' | 'ADMIN' | 'WAITER';
@@ -211,18 +212,20 @@ export const App: React.FC = () => {
   // 1. Waiter Tablet View (Floor Staff or manually toggled)
   if (viewMode === 'WAITER' || currentUser?.role === 'WAITER') {
     return (
-      <WaiterTablet
-        currentUser={currentUser}
-        onLogout={handleLogout}
-        onSwitchToPOS={currentUser?.role !== 'WAITER' ? () => switchView('POS') : undefined}
-      />
+      <ErrorBoundary fallbackTitle="Waiter Tablet Error">
+        <WaiterTablet
+          currentUser={currentUser}
+          onLogout={handleLogout}
+          onSwitchToPOS={currentUser?.role !== 'WAITER' ? () => switchView('POS') : undefined}
+        />
+      </ErrorBoundary>
     );
   }
 
   // 2. Admin Dashboard View
   if (viewMode === 'ADMIN' && currentUser?.role === 'SUPER_ADMIN') {
     return (
-      <>
+      <ErrorBoundary fallbackTitle="Admin Dashboard Error">
         <AdminDashboard
           currentUser={currentUser}
           onBackToPOS={() => switchView('POS')}
@@ -257,16 +260,18 @@ export const App: React.FC = () => {
             </div>
           </div>
         )}
-      </>
+      </ErrorBoundary>
     );
   }
 
   // 3. Cashier POS View
   return (
-    <CashierPOS
-      userRole={currentUser?.role}
-      onOpenAdmin={() => switchView('ADMIN')}
-      onLogout={handleLogout}
-    />
+    <ErrorBoundary fallbackTitle="Cashier POS Error">
+      <CashierPOS
+        userRole={currentUser?.role}
+        onOpenAdmin={() => switchView('ADMIN')}
+        onLogout={handleLogout}
+      />
+    </ErrorBoundary>
   );
 };

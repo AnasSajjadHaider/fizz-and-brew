@@ -321,6 +321,7 @@ export async function createOrder(req: Request, res: Response) {
                     select: {
                       ingredientId: true,
                       quantityRequired: true,
+                      skipOnDineIn: true,
                     },
                   },
                 },
@@ -483,6 +484,7 @@ export async function createOrder(req: Request, res: Response) {
                   items: variant.recipes[0].items.map((r: any) => ({
                     ingredientId: r.ingredientId,
                     quantityRequired: Number(r.quantityRequired),
+                    skipOnDineIn: Boolean(r.skipOnDineIn),
                   })),
                 }
               : null,
@@ -497,7 +499,7 @@ export async function createOrder(req: Request, res: Response) {
           };
         });
 
-        const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
+        const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction, orderType);
         const { taxCalc, finalGrandTotal, finalCash, finalCard, finalChangeDue } = settlement;
 
         const now = new Date();
@@ -670,6 +672,7 @@ async function settleOrderInTx(
     taxableItems: TaxableLineItem[];
     deliveryFee?: number;
     orderCustomerId: string | null;
+    orderType: OrderType | string;
     itemsForDeduction: Parameters<typeof RecipeDeductionService.calculateDeductions>[0];
     cashierId: string;
     paymentData: {
@@ -688,6 +691,7 @@ async function settleOrderInTx(
     taxableItems,
     deliveryFee = 0,
     orderCustomerId,
+    orderType,
     itemsForDeduction,
     cashierId,
     paymentData,
@@ -695,7 +699,7 @@ async function settleOrderInTx(
   const { paymentMethod, amountPaidCash, amountPaidCard, amountPaidDigital, cashTendered } =
     paymentData;
 
-  const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction);
+  const deductions = RecipeDeductionService.calculateDeductions(itemsForDeduction, orderType);
 
   // B. Verify active open shift & validate SRB Split Tax settlement
   const currentOpenShift = await tx.shift.findFirst({
@@ -753,93 +757,9 @@ export async function collectPayment(req: Request, res: Response) {
     return res.status(400).json({ error: 'Invalid payment payload', details: parsed.error.issues });
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      status: true,
-      subtotal: true,
-      discountAmount: true,
-      deliveryFee: true,
-      customerId: true,
-      items: {
-        select: {
-          productVariantId: true,
-          quantity: true,
-          subtotal: true,
-          productVariant: {
-            select: {
-              product: {
-                select: {
-                  category: { select: { isTaxable: true } },
-                },
-              },
-              recipes: {
-                take: 1,
-                select: {
-                  items: {
-                    select: {
-                      ingredientId: true,
-                      quantityRequired: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          modifiers: {
-            select: {
-              modifierId: true,
-              modifier: {
-                select: {
-                  ingredientId: true,
-                  ingredientQuantity: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return res.status(404).json({ error: 'Order not found' });
-  }
-
-  if (order.status === 'PAID') {
-    return res.status(400).json({ error: 'Order is already paid' });
-  }
-  if (order.status === 'CANCELLED') {
-    return res.status(400).json({ error: 'Cannot pay a cancelled order' });
-  }
-
-  const taxableItems: TaxableLineItem[] = order.items.map((item) => ({
-    lineTotal: Number(item.subtotal),
-    isTaxable: item.productVariant.product.category.isTaxable,
-  }));
-
-  const itemsForDeduction = order.items.map((item) => ({
-    productVariantId: item.productVariantId,
-    quantity: item.quantity,
-    recipe: item.productVariant.recipes[0]
-      ? {
-          items: item.productVariant.recipes[0].items.map((r) => ({
-            ingredientId: r.ingredientId,
-            quantityRequired: Number(r.quantityRequired),
-          })),
-        }
-      : null,
-    modifiers: item.modifiers.map((m) => ({
-      modifierId: m.modifierId,
-      ingredientId: m.modifier.ingredientId,
-      ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
-    })),
-  }));
-
   const result = await prisma.$transaction(
     async (tx) => {
-      // Lock order row to guarantee idempotent single-settlement under concurrent requests
+      // Lock order row FIRST to guarantee fresh totals/items & single-settlement under concurrent requests
       const locked = await tx.$queryRaw<Array<{ status: string }>>`
         SELECT status::text AS status FROM "Order" WHERE id = ${id} FOR UPDATE
       `;
@@ -854,6 +774,86 @@ export async function collectPayment(req: Request, res: Response) {
         return { errorStatus: 400 as const, errorMessage: 'Cannot pay a cancelled order' };
       }
 
+      const order = await tx.order.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          status: true,
+          orderType: true,
+          subtotal: true,
+          discountAmount: true,
+          deliveryFee: true,
+          customerId: true,
+          items: {
+            select: {
+              productVariantId: true,
+              quantity: true,
+              subtotal: true,
+              productVariant: {
+                select: {
+                  product: {
+                    select: {
+                      category: { select: { isTaxable: true } },
+                    },
+                  },
+                  recipes: {
+                    take: 1,
+                    select: {
+                      items: {
+                        select: {
+                          ingredientId: true,
+                          quantityRequired: true,
+                          skipOnDineIn: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              modifiers: {
+                select: {
+                  modifierId: true,
+                  modifier: {
+                    select: {
+                      ingredientId: true,
+                      ingredientQuantity: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!order) {
+        return { errorStatus: 404 as const, errorMessage: 'Order not found' };
+      }
+
+      const taxableItems: TaxableLineItem[] = order.items.map((item) => ({
+        lineTotal: Number(item.subtotal),
+        isTaxable: item.productVariant.product.category.isTaxable,
+      }));
+
+      const itemsForDeduction = order.items.map((item) => ({
+        productVariantId: item.productVariantId,
+        quantity: item.quantity,
+        recipe: item.productVariant.recipes[0]
+          ? {
+              items: item.productVariant.recipes[0].items.map((r) => ({
+                ingredientId: r.ingredientId,
+                quantityRequired: Number(r.quantityRequired),
+                skipOnDineIn: Boolean(r.skipOnDineIn),
+              })),
+            }
+          : null,
+        modifiers: item.modifiers.map((m) => ({
+          modifierId: m.modifierId,
+          ingredientId: m.modifier.ingredientId,
+          ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
+        })),
+      }));
+
       const settled = await settleOrderInTx(tx, {
         orderId: id,
         orderSubtotal: Number(order.subtotal),
@@ -861,6 +861,7 @@ export async function collectPayment(req: Request, res: Response) {
         taxableItems,
         deliveryFee: Number(order.deliveryFee ?? 0),
         orderCustomerId: order.customerId,
+        orderType: order.orderType,
         itemsForDeduction,
         cashierId: req.user!.userId,
         paymentData: parsed.data,
@@ -1050,6 +1051,7 @@ export async function addOrderItems(req: Request, res: Response) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`;
     const existing = await tx.order.findUnique({ where: { id } });
     if (!existing) {
       return { errorStatus: 404 as const, errorMessage: 'Order not found' };
@@ -1154,6 +1156,7 @@ export async function editOrderItems(req: Request, res: Response) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id} FOR UPDATE`;
     const existing = await tx.order.findUnique({
       where: { id },
       include: {
@@ -1326,6 +1329,7 @@ export async function cancelOrder(req: Request, res: Response) {
                     select: {
                       ingredientId: true,
                       quantityRequired: true,
+                      skipOnDineIn: true,
                     },
                   },
                 },
@@ -1370,6 +1374,7 @@ export async function cancelOrder(req: Request, res: Response) {
                 items: item.productVariant.recipes[0].items.map((r) => ({
                   ingredientId: r.ingredientId,
                   quantityRequired: Number(r.quantityRequired),
+                  skipOnDineIn: Boolean(r.skipOnDineIn),
                 })),
               }
             : null,
@@ -1378,7 +1383,8 @@ export async function cancelOrder(req: Request, res: Response) {
             ingredientId: m.modifier.ingredientId,
             ingredientQuantity: m.modifier.ingredientQuantity ? Number(m.modifier.ingredientQuantity) : null,
           })),
-        }))
+        })),
+        order.orderType
       )
     : new Map<string, number>();
 

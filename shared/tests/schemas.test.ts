@@ -5,6 +5,7 @@ import {
   OpenShiftSchema,
   CloseShiftSchema,
   VerifyAdminPasswordSchema,
+  UpsertRecipeSchema,
   UserRole,
   OrderStatus,
   OrderType,
@@ -107,6 +108,19 @@ describe('Zod Validation Schemas', () => {
     const valid = { adminPassword: 'superSecretPassword123' };
     expect(VerifyAdminPasswordSchema.safeParse(valid).success).toBe(true);
     expect(VerifyAdminPasswordSchema.safeParse({ adminPassword: '' }).success).toBe(false);
+  });
+});
+
+describe('UpsertRecipeSchema', () => {
+  it('defaults skipOnDineIn to false when omitted and preserves true when provided', () => {
+    const parsed = UpsertRecipeSchema.parse({
+      items: [
+        { ingredientId: 'ing-coffee', quantityRequired: 18 },
+        { ingredientId: 'ing-cup', quantityRequired: 1, skipOnDineIn: true },
+      ],
+    });
+    expect(parsed.items[0].skipOnDineIn).toBe(false);
+    expect(parsed.items[1].skipOnDineIn).toBe(true);
   });
 });
 
