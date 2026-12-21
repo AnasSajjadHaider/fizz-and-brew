@@ -195,12 +195,24 @@ export function HomeClient({
       <section
         onPointerMove={handleHeroPointerMove}
         onPointerLeave={handleHeroPointerLeave}
-        className="relative bg-gradient-to-b from-[#3B2314] via-[#341E10] to-[#28160B] text-textOnDark overflow-hidden pt-10 tablet:pt-14 desktop:pt-16"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 65% 55% at 50% 68%, rgba(226,184,107,0.14) 0%, transparent 70%), linear-gradient(180deg, #3B2314 0%, #311C0F 65%, #27150A 100%)',
-        }}
+        className="relative bg-[#27150A] text-textOnDark overflow-hidden pt-10 tablet:pt-14 desktop:pt-16"
       >
+        {/* Illustrated Karachi & Fizz & Brew Sketch Backdrop */}
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <img
+            src="/images/hero-bg-sketch.jpg"
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover object-center opacity-45 select-none"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage:
+                'radial-gradient(ellipse 46% 38% at 50% 24%, rgba(35,18,8,0.62) 0%, transparent 100%), radial-gradient(ellipse 65% 55% at 50% 68%, rgba(226,184,107,0.12) 0%, transparent 70%), linear-gradient(180deg, rgba(43,23,11,0.72) 0%, rgba(43,23,11,0.46) 48%, rgba(39,21,10,0.84) 100%)',
+            }}
+          />
+        </div>
         <CoffeeBeanIntro />
         <div className="relative z-10 mx-auto max-w-content px-5 tablet:px-[30px] text-center">
           <motion.div
