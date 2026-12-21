@@ -65,13 +65,13 @@ export default function TrackOrderDetailPage() {
     void loadStatus();
   }, [loadStatus]);
 
-  // Conservative 30s live status poll while order is active & tab is visible
+  // Conservative 60s live status poll while order is active & tab is visible
   useEffect(() => {
     if (isTerminal || !orderNumber) return;
     const interval = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       void loadStatus(false);
-    }, 30000);
+    }, 60000);
     return () => clearInterval(interval);
   }, [isTerminal, orderNumber, loadStatus]);
 

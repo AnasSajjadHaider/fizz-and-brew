@@ -164,7 +164,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         .catch(() => {});
     };
 
-    const interval = setInterval(syncOrders, 30000);
+    const interval = setInterval(syncOrders, 60000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncOrders();
     };
