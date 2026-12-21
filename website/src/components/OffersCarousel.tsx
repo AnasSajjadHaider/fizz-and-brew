@@ -59,14 +59,14 @@ export function OffersCarousel() {
   const isExternalLink = Boolean(current.linkUrl && /^https?:\/\//i.test(current.linkUrl));
 
   const imageElement = (
-    <div className="relative w-full aspect-[16/9] max-h-[540px] bg-deepBrown overflow-hidden">
+    <div className="relative w-full bg-deepBrown overflow-hidden">
       <img
         src={current.imageUrl!}
         alt={current.title || 'Offer banner'}
         onError={() =>
           setFailedImages((prev) => ({ ...prev, [current.id]: true }))
         }
-        className="h-full w-full object-cover"
+        className="block w-full h-auto"
       />
     </div>
   );
