@@ -369,8 +369,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         .catch(() => { });
     };
 
-    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 30s (paused when tab hidden)
-    const syncInterval = setInterval(syncOrders, 30000);
+    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 60s (paused when tab hidden)
+    const syncInterval = setInterval(syncOrders, 60000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncOrders();
     };
