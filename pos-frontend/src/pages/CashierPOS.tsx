@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet, Globe, X } from 'lucide-react';
+import { Search, LogOut, Shield, AlertTriangle, Clock, Wallet, Globe, X, RefreshCw } from 'lucide-react';
 import { CategoryHeroCard } from '../components/pos/CategoryHeroCard';
 import { ProductCard } from '../components/pos/ProductCard';
 import { OrderReceiptPanel, ActiveCouponOption, CartDiscountMode } from '../components/pos/OrderReceiptPanel';
@@ -369,8 +369,8 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
         .catch(() => { });
     };
 
-    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 60s (paused when tab hidden)
-    const syncInterval = setInterval(syncOrders, 60000);
+    // Zero-DB-load versioned sync for incoming Waiter KOT orders every 5 min (paused when tab hidden)
+    const syncInterval = setInterval(syncOrders, 300000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncOrders();
     };
@@ -1485,6 +1485,19 @@ export const CashierPOS: React.FC<CashierPOSProps> = ({ userRole, onOpenAdmin, o
             <span>
               {activeShift ? `${shiftTimer.elapsed}` : 'Closed'}
             </span>
+          </button>
+
+          {/* Manual Refresh Orders Button */}
+          <button
+            type="button"
+            disabled={ordersLoading}
+            onClick={() => void refreshPosOrders()}
+            title="Refresh orders"
+            aria-label="Refresh orders"
+            className="h-9 px-2.5 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+          >
+            <RefreshCw size={13} className={ordersLoading ? 'animate-spin' : ''} />
+            <span className="hidden xl:inline">Refresh</span>
           </button>
 
           {/* Online Orders Button */}
