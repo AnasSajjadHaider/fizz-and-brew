@@ -19,6 +19,7 @@ import {
 import { HeroRibbonTicker } from '@/components/motion/HeroRibbonTicker';
 import { FaqAccordion } from '@/components/FaqAccordion';
 import { MenuClient } from '@/components/MenuClient';
+import { OffersCarousel } from '@/components/OffersCarousel';
 import { useCartUI } from '@/context/CartUIContext';
 
 const STATEMENT_TOKENS: StatementToken[] = [
@@ -328,6 +329,8 @@ export function HomeClient({
             className="font-label text-4xl tablet:text-5xl desktop:text-[54px] uppercase leading-[1.08] tracking-[0.02em] text-darkBrown"
           />
         </div>
+
+        <OffersCarousel />
 
         <MenuClient
           initialCategories={initialCategories}
