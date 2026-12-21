@@ -228,7 +228,14 @@ export async function fetchWebsiteMenu(init?: RequestInit): Promise<WebsiteMenuR
 }
 
 export async function fetchPublicConfig(init?: RequestInit): Promise<PublicConfigDTO> {
-  return requestJson<PublicConfigDTO>('/public/config', init);
+  const data = await requestJson<PublicConfigDTO>('/public/config', init);
+  return {
+    ...data,
+    carouselSlides: (data.carouselSlides ?? []).map((slide) => ({
+      ...slide,
+      imageUrl: resolveAssetUrl(slide.imageUrl),
+    })),
+  };
 }
 
 export async function submitPublicOrder(
