@@ -107,6 +107,28 @@ export function Footer() {
             </Link>
           </div>
         </div>
+
+        {/* Agency Signature */}
+        <div className="mt-5 pt-5 border-t border-primary/10 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-label text-[11px] uppercase tracking-[0.16em] text-textOnDark/60">
+          <span>POS &amp; WEBSITE CRAFTED &amp; POWERED BY</span>
+          <a
+            href="https://systemsten.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nav-link-underline text-primary hover:text-textOnDark transition-colors py-1"
+          >
+            SYSTEMSTEN.COM
+          </a>
+          <span aria-hidden="true" className="text-textOnDark/35">·</span>
+          <a
+            href="https://wa.me/923282790838?text=Hi%20Systemsten%2C%20I%20saw%20Fizz%20%26%20Brew%20and%20want%20to%20discuss%20a%20project"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nav-link-underline text-textOnDark/80 hover:text-primary transition-colors py-1"
+          >
+            +92 328 2790838
+          </a>
+        </div>
       </div>
 
       {/* Massive Full-Width Display Wordmark */}

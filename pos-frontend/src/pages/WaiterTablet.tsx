@@ -8,6 +8,7 @@ import {
   Trash2,
   Plus,
   Minus,
+  RefreshCw,
   Send,
   UtensilsCrossed,
   FileText,
@@ -87,6 +88,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
   );
   const [activeOrders, setActiveOrders] = useState<any[]>([]);
   const [isOpenActiveOrdersModal, setIsOpenActiveOrdersModal] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
   const [editingNoteIdx, setEditingNoteIdx] = useState<number | null>(null);
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
@@ -164,7 +166,7 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
         .catch(() => {});
     };
 
-    const interval = setInterval(syncOrders, 60000);
+    const interval = setInterval(syncOrders, 300000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncOrders();
     };
@@ -874,6 +876,42 @@ export const WaiterTablet: React.FC<WaiterTabletProps> = ({
             />
             <span>{activeShift ? 'Counter Open' : 'Counter Closed'}</span>
           </div>
+
+          {/* Manual Refresh Button */}
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                const [shiftRes, tableRes, ordersRes] = await Promise.allSettled([
+                  api.getActiveShift(),
+                  api.getTables(),
+                  api.getActiveOrders(),
+                ]);
+                if (shiftRes.status === 'fulfilled') setActiveShift(shiftRes.value.activeShift);
+                if (tableRes.status === 'fulfilled' && tableRes.value.tables?.length > 0) {
+                  setTables(tableRes.value.tables);
+                }
+                if (ordersRes.status === 'fulfilled' && !ordersRes.value.unchanged) {
+                  activeOrdersVersionRef.current = ordersRes.value.version;
+                  setActiveOrders(
+                    (ordersRes.value.orders || []).filter(
+                      (o: any) => o.status === 'PUNCHED' && o.orderType !== 'ONLINE'
+                    )
+                  );
+                }
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            title="Refresh orders & tables"
+            aria-label="Refresh orders and tables"
+            className="h-9 px-2.5 rounded-xl bg-cafe-surface border border-cafe-border hover:border-cafe-black/40 text-xs font-bold text-cafe-black flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+          >
+            <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
 
           {/* Punched Orders Button */}
           <button
