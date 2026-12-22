@@ -393,6 +393,8 @@ export async function createOrder(req: Request, res: Response) {
     prisma.$transaction(async (tx) => {
       // Validate promotion / discount & payment BEFORE incrementing token or invoice counters
       let discountAmount = 0;
+      let appliedDiscountType: 'PERCENTAGE' | 'FIXED_AMOUNT' | undefined = undefined;
+      let appliedDiscountValue: number | undefined = undefined;
       let grandTotal = subtotal;
       let appliedPromotionId: string | undefined = undefined;
 
@@ -415,6 +417,8 @@ export async function createOrder(req: Request, res: Response) {
           isActive: promo.isActive,
         });
         discountAmount = calc.discountAmount;
+        appliedDiscountType = promo.type;
+        appliedDiscountValue = Number(promo.value);
         grandTotal = calc.finalTotal;
         appliedPromotionId = promo.id;
       } else if (manualDiscountType && manualDiscountValue && manualDiscountValue > 0) {
@@ -425,6 +429,8 @@ export async function createOrder(req: Request, res: Response) {
           isActive: true,
         });
         discountAmount = calc.discountAmount;
+        appliedDiscountType = manualDiscountType;
+        appliedDiscountValue = manualDiscountValue;
         grandTotal = calc.finalTotal;
       }
 
@@ -523,6 +529,8 @@ export async function createOrder(req: Request, res: Response) {
               paidAt: now,
               subtotal,
               discountAmount,
+              discountType: appliedDiscountType,
+              discountValue: appliedDiscountValue,
               taxRate: taxCalc.taxRate,
               taxAmount: taxCalc.taxAmount,
               grandTotal: finalGrandTotal,
@@ -563,6 +571,8 @@ export async function createOrder(req: Request, res: Response) {
           kotPrintedAt: new Date(),
           subtotal,
           discountAmount,
+          discountType: appliedDiscountType,
+          discountValue: appliedDiscountValue,
           grandTotal,
           promotionId: appliedPromotionId,
           items: { create: orderItemsData },
@@ -1621,6 +1631,9 @@ export async function getActiveOrders(req: Request, res: Response) {
       cancelReason: true,
       subtotal: true,
       discountAmount: true,
+      discountType: true,
+      discountValue: true,
+      promotion: { select: { type: true, value: true } },
       grandTotal: true,
       kotPrintedAt: true,
       isEdited: true,
@@ -1681,6 +1694,9 @@ export async function getShiftOrders(req: Request, res: Response) {
       paymentMethod: true,
       subtotal: true,
       discountAmount: true,
+      discountType: true,
+      discountValue: true,
+      promotion: { select: { type: true, value: true } },
       taxRate: true,
       taxAmount: true,
       grandTotal: true,
@@ -1737,6 +1753,9 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
       customerPhone: true,
       subtotal: true,
       discountAmount: true,
+      discountType: true,
+      discountValue: true,
+      promotion: { select: { type: true, value: true } },
       deliveryFee: true,
       taxRate: true,
       taxAmount: true,
@@ -1856,6 +1875,13 @@ export async function getOrderPrintPayload(orderId: string): Promise<PrintOrderD
     isEdited: order.isEdited,
     subtotal: Number(order.subtotal),
     discountAmount: Number(order.discountAmount),
+    discountType: order.discountType ?? order.promotion?.type ?? null,
+    discountValue:
+      order.discountValue != null
+        ? Number(order.discountValue)
+        : order.promotion?.value != null
+        ? Number(order.promotion.value)
+        : null,
     deliveryFee,
     taxRate: Number(order.taxRate || 0),
     taxAmount: Number(order.taxAmount || 0),

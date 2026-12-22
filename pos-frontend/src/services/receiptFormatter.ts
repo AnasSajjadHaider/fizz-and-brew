@@ -20,6 +20,8 @@ export interface ReceiptFormatInput {
   }[];
   subtotal: number;
   discountAmount: number;
+  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
+  discountValue?: number | null;
   deliveryFee?: number;
   taxRate?: number;
   taxAmount?: number;
@@ -34,6 +36,36 @@ export interface ReceiptFormatInput {
   loyaltyTarget?: number;
   loyaltyRewardCompleted?: boolean;
   createdAt?: string;
+}
+
+function formatDiscountLabel(data: {
+  subtotal: number;
+  discountAmount: number;
+  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
+  discountValue?: number | null;
+}): string {
+  const type = data.discountType;
+  const val = data.discountValue != null ? Number(data.discountValue) : null;
+  if (type === 'PERCENTAGE' && val != null && val > 0) {
+    const pctStr = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+    return `Discount (${pctStr}%):`;
+  }
+  if (type === 'FIXED_AMOUNT' && val != null && val > 0) {
+    const flatStr = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+    return `Discount (Flat ${flatStr}):`;
+  }
+  if (data.subtotal > 0 && data.discountAmount > 0) {
+    const rawPct = (data.discountAmount / data.subtotal) * 100;
+    const roundedPct = Math.round(rawPct);
+    if (roundedPct >= 1 && roundedPct <= 100 && Math.abs(rawPct - roundedPct) < 0.05) {
+      return `Discount (${roundedPct}%):`;
+    }
+    const flatStr = Number.isInteger(data.discountAmount)
+      ? String(data.discountAmount)
+      : String(Number(data.discountAmount.toFixed(2)));
+    return `Discount (Flat ${flatStr}):`;
+  }
+  return 'Discount:';
 }
 
 /**
@@ -221,7 +253,7 @@ export function formatReceiptText(data: ReceiptFormatInput, width: PaperWidth = 
   out += divider('-');
   out += padRow('Subtotal:', `Rs. ${formatPrice(data.subtotal)}`, lineWidth) + '\n';
   if (data.discountAmount > 0) {
-    out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
+    out += padRow(formatDiscountLabel(data), `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
   const d = data as any;
   const netOrderTotal = Math.max(0, data.subtotal - data.discountAmount);
@@ -368,6 +400,8 @@ export interface PurchaseBillSlipInput {
   invoiceDate: string;
   subtotal: number;
   discountAmount: number;
+  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT' | null;
+  discountValue?: number | null;
   otherCharges: number;
   totalAmount: number;
   paidAmount: number;
@@ -438,7 +472,7 @@ export function formatPurchaseBillSlipText(data: PurchaseBillSlipInput, width: P
   out += divider('-');
   out += padRow('Subtotal:', `Rs. ${formatPrice(data.subtotal)}`, lineWidth) + '\n';
   if (data.discountAmount > 0) {
-    out += padRow('Discount:', `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
+    out += padRow(formatDiscountLabel(data), `-Rs. ${formatPrice(data.discountAmount)}`, lineWidth) + '\n';
   }
   if (data.otherCharges > 0) {
     out += padRow('Other Charges:', `Rs. ${formatPrice(data.otherCharges)}`, lineWidth) + '\n';

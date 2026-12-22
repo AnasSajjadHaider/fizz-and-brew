@@ -242,6 +242,31 @@ export class EscPosGenerator {
     return out;
   }
 
+  private static formatDiscountLabel(order: PrintOrderData): string {
+    const type = order.discountType;
+    const val = order.discountValue != null ? Number(order.discountValue) : null;
+    if (type === 'PERCENTAGE' && val != null && val > 0) {
+      const pctStr = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+      return `Discount (${pctStr}%):`;
+    }
+    if (type === 'FIXED_AMOUNT' && val != null && val > 0) {
+      const flatStr = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
+      return `Discount (Flat ${flatStr}):`;
+    }
+    if (order.subtotal > 0 && order.discountAmount > 0) {
+      const rawPct = (order.discountAmount / order.subtotal) * 100;
+      const roundedPct = Math.round(rawPct);
+      if (roundedPct >= 1 && roundedPct <= 100 && Math.abs(rawPct - roundedPct) < 0.05) {
+        return `Discount (${roundedPct}%):`;
+      }
+      const flatStr = Number.isInteger(order.discountAmount)
+        ? String(order.discountAmount)
+        : String(Number(order.discountAmount.toFixed(2)));
+      return `Discount (Flat ${flatStr}):`;
+    }
+    return 'Discount:';
+  }
+
   private static formatReceiptTotals(
     order: PrintOrderData,
     width: PaperWidth,
@@ -255,7 +280,7 @@ export class EscPosGenerator {
     out += this.divider('-', width);
     out += this.padRow('Subtotal:', `Rs. ${this.formatPrice(order.subtotal)}`, lineWidth) + '\n';
     if (order.discountAmount > 0) {
-      out += this.padRow('Discount:', `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
+      out += this.padRow(this.formatDiscountLabel(order), `-Rs. ${this.formatPrice(order.discountAmount)}`, lineWidth) + '\n';
     }
     const netOrderTotal = Math.max(0, order.subtotal - order.discountAmount);
     if (order.taxableSubtotal !== undefined && order.taxableSubtotal < netOrderTotal) {
