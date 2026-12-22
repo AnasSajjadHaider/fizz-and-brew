@@ -6,6 +6,7 @@ import { CartUIProvider } from '@/context/CartUIContext';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { CartDrawer } from '@/components/CartDrawer';
+import { BrewBuddy } from '@/components/BrewBuddy';
 
 const boldonse = Boldonse({
   weight: '400',
@@ -58,6 +59,7 @@ export default function RootLayout({
             <main className="flex-1 pt-[68px]">{children}</main>
             <Footer />
             <CartDrawer />
+            <BrewBuddy />
           </CartUIProvider>
         </CartProvider>
       </body>
