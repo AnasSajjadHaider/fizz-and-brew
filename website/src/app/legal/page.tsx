@@ -66,6 +66,12 @@ export default function LegalPage() {
             >
               Contact Us
             </Link>
+            <Link
+              href="/refund-policy"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-pill border border-hairline bg-warmWhite px-6 font-label text-base uppercase tracking-wider text-darkBrown hover:border-darkBrown transition-colors"
+            >
+              Refund Policy
+            </Link>
           </div>
         </div>
       </section>

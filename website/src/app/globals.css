@@ -101,4 +101,150 @@ body {
   .faq-transition {
     transition: none;
   }
+  .brew-buddy-float,
+  .brew-buddy-roll,
+  .brew-buddy-wave,
+  .brew-buddy-blink,
+  .brew-buddy-shadow,
+  .brew-buddy-antenna-hover {
+    animation: none !important;
+  }
+}
+
+/* Brew Buddy Mascot Animations */
+@keyframes brewBuddyAntennaBlink {
+  0%, 100% {
+    fill: #E2B86B;
+    filter: drop-shadow(0 0 0px rgba(226, 184, 107, 0));
+  }
+  50% {
+    fill: #FFF7E0;
+    filter: drop-shadow(0 0 6px rgba(255, 240, 180, 0.95));
+  }
+}
+
+@keyframes brewBuddyWaveFast {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-28deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+  75% {
+    transform: rotate(-24deg);
+  }
+}
+
+@keyframes brewBuddyFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes brewBuddyRoll {
+  0%, 72%, 100% {
+    transform: rotate(0deg);
+  }
+  78% {
+    transform: rotate(-10deg);
+  }
+  88% {
+    transform: rotate(368deg);
+  }
+  94% {
+    transform: rotate(358deg);
+  }
+}
+
+@keyframes brewBuddyWave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-22deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-20deg);
+  }
+  80% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes brewBuddyBlink {
+  0%, 44%, 48%, 92%, 96%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 94% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes brewBuddyShadow {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.14;
+  }
+}
+
+.brew-buddy-float {
+  animation: brewBuddyFloat 3s ease-in-out infinite;
+}
+
+.brew-buddy-roll {
+  transform-origin: 50% 52%;
+  animation: brewBuddyRoll 7.5s ease-in-out infinite;
+}
+
+.brew-buddy-wave {
+  transform-origin: 67px 66px;
+  animation: brewBuddyWave 2.2s ease-in-out infinite;
+}
+
+.brew-buddy-blink {
+  transform-origin: center 44px;
+  animation: brewBuddyBlink 4.2s ease-in-out infinite;
+}
+
+.brew-buddy-shadow {
+  transform-origin: center;
+  animation: brewBuddyShadow 3s ease-in-out infinite;
+}
+
+.group:hover .brew-buddy-antenna-hover {
+  animation: brewBuddyAntennaBlink 0.65s ease-in-out infinite;
+}
+
+.group:hover .brew-buddy-wave {
+  animation: brewBuddyWaveFast 0.65s ease-in-out infinite;
+}
+
+.brew-buddy-smile-idle {
+  transition: opacity 0.15s ease;
+}
+
+.brew-buddy-smile-happy {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.group:hover .brew-buddy-smile-idle {
+  opacity: 0;
+}
+
+.group:hover .brew-buddy-smile-happy {
+  opacity: 1;
 }

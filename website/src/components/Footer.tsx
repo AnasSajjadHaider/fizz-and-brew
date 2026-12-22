@@ -98,12 +98,15 @@ export function Footer() {
         {/* Legal / Copyright Row */}
         <div className="mt-12 flex flex-col tablet:flex-row items-center justify-between gap-4 font-label text-xs uppercase tracking-widest text-textOnDark/65">
           <p>&copy; {new Date().getFullYear()} FIZZ &amp; BREW. ALL RIGHTS RESERVED.</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6">
             <Link href="/legal" className="hover:text-textOnDark transition-colors">
               PRIVACY POLICY
             </Link>
             <Link href="/legal#terms" className="hover:text-textOnDark transition-colors">
               TERMS &amp; CONDITIONS
+            </Link>
+            <Link href="/refund-policy" className="hover:text-textOnDark transition-colors">
+              REFUND POLICY
             </Link>
           </div>
         </div>
