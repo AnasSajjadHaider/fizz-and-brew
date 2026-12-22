@@ -241,11 +241,8 @@ export default function CheckoutPage() {
             <span>Back to Menu</span>
           </Link>
           <h1 className="font-heading text-3xl tablet:text-5xl uppercase text-textOnDark">
-            GUEST CHECKOUT
+            CHECKOUT
           </h1>
-          <p className="font-body text-base text-textOnDark/80">
-            No account needed. Confirm your details and pay on pickup or delivery.
-          </p>
         </div>
       </section>
 
