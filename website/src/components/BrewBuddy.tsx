@@ -723,6 +723,21 @@ export function BrewBuddy() {
                       </button>
                     ))}
                   </div>
+                  {!isHuddling && groupPlan && (
+                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-primary bg-primary/25 px-3 py-2">
+                      <div>
+                        <p className="font-body text-[11px] font-semibold uppercase tracking-wide text-darkBrown/75">
+                          Split for {groupPlan.peopleCount} {groupPlan.peopleCount === 1 ? 'person' : 'people'}
+                        </p>
+                        <p className="font-body text-base font-bold text-darkBrown leading-tight">
+                          Rs. {groupPlan.perPersonPrice.toLocaleString('en-PK')} / person
+                        </p>
+                      </div>
+                      <span className="rounded-pill bg-darkBrown px-2.5 py-1 font-body text-xs font-semibold text-warmWhite shrink-0">
+                        Total Rs. {groupPlan.totalPrice.toLocaleString('en-PK')}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Multi-Buddy Huddle Animation */}
@@ -736,7 +751,7 @@ export function BrewBuddy() {
                         {groupPlan.title}
                       </p>
                       <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
-                        Rs. {groupPlan.perPersonPrice}/person
+                        {groupPlan.savingsLabel}
                       </span>
                     </div>
                     <p className="font-body text-[13px] text-darkBrown/85 leading-snug">
