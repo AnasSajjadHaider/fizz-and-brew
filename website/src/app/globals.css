@@ -106,7 +106,11 @@ body {
   .brew-buddy-wave,
   .brew-buddy-blink,
   .brew-buddy-shadow,
-  .brew-buddy-antenna-hover {
+  .brew-buddy-antenna-hover,
+  .brew-buddy-think,
+  .brew-buddy-celebrate,
+  .brew-buddy-sparkle,
+  .brew-buddy-huddle-pop {
     animation: none !important;
   }
 }
@@ -247,4 +251,70 @@ body {
 
 .group:hover .brew-buddy-smile-happy {
   opacity: 1;
+}
+
+@keyframes brewBuddyThink {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-4deg) translateY(-3px);
+  }
+}
+
+@keyframes brewBuddyCelebrate {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  30% {
+    transform: translateY(-9px) scale(1.06);
+  }
+  60% {
+    transform: translateY(-2px) scale(0.98);
+  }
+}
+
+@keyframes brewBuddySparkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes brewBuddyHuddlePop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.brew-buddy-think {
+  transform-origin: 50% 60%;
+  animation: brewBuddyThink 1.3s ease-in-out infinite;
+}
+
+.brew-buddy-celebrate {
+  transform-origin: 50% 70%;
+  animation: brewBuddyCelebrate 0.75s ease-in-out infinite;
+}
+
+.brew-buddy-sparkle {
+  transform-origin: center;
+  animation: brewBuddySparkle 0.9s ease-in-out infinite;
+}
+
+.brew-buddy-huddle-pop {
+  animation: brewBuddyHuddlePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
