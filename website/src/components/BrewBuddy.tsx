@@ -42,6 +42,7 @@ import {
 } from '@/lib/buddyVoice';
 import { BrewBuddySvg, type BuddyEmote } from '@/components/buddy/BrewBuddySvg';
 import { BrewBuddyHuddle } from '@/components/buddy/BrewBuddyHuddle';
+import { BrewBuddyScreenTour } from '@/components/buddy/BrewBuddyScreenTour';
 
 type BuddyTab = 'foryou' | 'trending' | 'combos';
 
@@ -88,6 +89,7 @@ export function BrewBuddy() {
 
   const [selectedPeople, setSelectedPeople] = useState<number | null>(null);
   const [isHuddling, setIsHuddling] = useState(false);
+  const [isTouring, setIsTouring] = useState(false);
   const [groupPlan, setGroupPlan] = useState<BuddyGroupPlan | null>(null);
   const [selectedMood, setSelectedMood] = useState<BuddyMood | null>(null);
   const [surpriseRec, setSurpriseRec] = useState<BuddyRecommendation | null>(null);
@@ -161,7 +163,7 @@ export function BrewBuddy() {
 
   useEffect(() => {
     if (!isOpen) {
-      stopBuddySpeech();
+      if (!isTouring) stopBuddySpeech();
       return;
     }
     const handleKey = (e: KeyboardEvent) => {
@@ -178,7 +180,7 @@ export function BrewBuddy() {
       window.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isOpen]);
+  }, [isOpen, isTouring]);
 
   const timeSuggestion = useMemo(
     () => getTimeAwareSuggestion(menuCategories),
@@ -326,29 +328,47 @@ export function BrewBuddy() {
 
     if (count >= 2) {
       setIsHuddling(true);
+      setIsTouring(false);
       setGroupPlan(null);
       setEmote('thinking');
       playBuddySfx('huddle');
-      speakBuddyLine(`Hold on! Calling ${count} buddies to plan your combo!`);
+      speakBuddyLine(`Hold on! Calling ${count} buddies to show you our picks!`);
       huddleTimerRef.current = window.setTimeout(() => {
         const plan = buildGroupPlan(menuCategories, count, DEFAULT_BUDDY_SALES_CONFIG);
         setIsHuddling(false);
         setGroupPlan(plan);
-        setEmote('barista');
-        playBuddySfx('chime');
-        if (plan) {
-          speakBuddyLine(plan.pitch);
+        if (plan && plan.items.length > 0) {
+          setIsOpen(false);
+          setIsTouring(true);
+        } else {
+          setEmote('barista');
+          playBuddySfx('chime');
         }
       }, 1100);
     } else {
       const plan = buildGroupPlan(menuCategories, 1, DEFAULT_BUDDY_SALES_CONFIG);
       setIsHuddling(false);
       setGroupPlan(plan);
-      setEmote('barista');
-      playBuddySfx('chime');
-      if (plan) speakBuddyLine(plan.pitch);
+      if (plan && plan.items.length > 0) {
+        setIsOpen(false);
+        setIsTouring(true);
+      } else {
+        setEmote('barista');
+        playBuddySfx('chime');
+        if (plan) speakBuddyLine(plan.pitch);
+      }
     }
   };
+
+  const handleTourComplete = useCallback(() => {
+    setIsTouring(false);
+    setIsOpen(true);
+    setEmote('excited');
+    playBuddySfx('celebrate');
+    if (groupPlan) {
+      speakBuddyLine(groupPlan.pitch);
+    }
+  }, [groupPlan]);
 
   const handleSelectMood = (mood: BuddyMood) => {
     setSelectedMood(mood);
@@ -459,13 +479,20 @@ export function BrewBuddy() {
   );
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
-      }}
-      className="fixed left-0 top-0 z-[35] select-none"
-    >
+    <>
+      <BrewBuddyScreenTour
+        items={groupPlan?.items ?? []}
+        buddyCount={selectedPeople ?? 1}
+        active={isTouring}
+        onComplete={handleTourComplete}
+      />
+      <div
+        ref={containerRef}
+        style={{
+          transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+        }}
+        className="fixed left-0 top-0 z-[35] select-none"
+      >
       {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
       {!isOpen && !proactiveBubble && !isDragging && (
         <button
@@ -887,6 +914,7 @@ export function BrewBuddy() {
         <BrewBuddySvg emote={emote} isActive={isDragging || isOpen} />
       </button>
     </div>
+    </>
   );
 }
 

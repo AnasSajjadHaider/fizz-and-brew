@@ -110,7 +110,9 @@ body {
   .brew-buddy-think,
   .brew-buddy-celebrate,
   .brew-buddy-sparkle,
-  .brew-buddy-huddle-pop {
+  .brew-buddy-huddle-pop,
+  .brew-buddy-card-highlight,
+  .brew-buddy-point {
     animation: none !important;
   }
 }
@@ -317,4 +319,34 @@ body {
 
 .brew-buddy-huddle-pop {
   animation: brewBuddyHuddlePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes brewBuddyCardHighlight {
+  0%, 100% {
+    box-shadow: 0 0 0 4px #E2B86B, 0 0 26px 4px rgba(226, 184, 107, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 0 7px #FFF7E0, 0 0 36px 8px rgba(226, 184, 107, 0.95);
+  }
+}
+
+@keyframes brewBuddyPoint {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.06);
+  }
+}
+
+.brew-buddy-card-highlight {
+  position: relative;
+  z-index: 20;
+  transform: translateY(-3px) scale(1.015);
+  transition: transform 0.25s ease;
+  animation: brewBuddyCardHighlight 0.85s ease-in-out infinite;
+}
+
+.brew-buddy-point {
+  animation: brewBuddyPoint 0.55s ease-in-out infinite;
 }

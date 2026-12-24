@@ -390,6 +390,7 @@ export function MenuClient({
                         <button
                           key={prod.id}
                           type="button"
+                          data-buddy-product-id={prod.id}
                           onClick={() => setSelectedProduct(prod)}
                           className={`group flex w-full overflow-hidden rounded-card border text-left transition-all duration-200 ${soldOut
                             ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
