@@ -49,6 +49,19 @@ const POPOVER_WIDTH = 336;
 const POPOVER_MAX_HEIGHT = 490;
 const BUBBLE_WIDTH = 248;
 
+const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
+  { text: 'got a suggestion 👀', tab: 'trending' },
+  { text: 'got a deal 🔥', tab: 'combos' },
+  { text: 'wanna save $$?', tab: 'combos' },
+  { text: 'how many people?', tab: 'foryou' },
+  { text: 'budget picks here', tab: 'combos' },
+  { text: 'peep top sellers', tab: 'trending' },
+  { text: 'save your money!', tab: 'combos' },
+  { text: 'squad order? 👀', tab: 'foryou' },
+  { text: 'craving a vibe?', tab: 'foryou' },
+  { text: 'need a combo?', tab: 'combos' },
+];
+
 const MOOD_OPTIONS: Array<{ id: BuddyMood; label: string }> = [
   { id: 'coffee', label: 'Coffee' },
   { id: 'fizz', label: 'Fizz' },
@@ -85,6 +98,7 @@ export function BrewBuddy() {
     message: string;
     rec: BuddyRecommendation | null;
   } | null>(null);
+  const [ambientIndex, setAmbientIndex] = useState(0);
 
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
@@ -210,6 +224,16 @@ export function BrewBuddy() {
     }
     prevItemCountRef.current = itemCount;
   }, [itemCount, cartItems, subtotal, menuCategories, isOpen]);
+
+  // Rotate 2-3 word Gen-Z comic speech bubble above Buddy when closed
+  useEffect(() => {
+    if (isOpen || proactiveBubble) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      setAmbientIndex((prev) => (prev + 1) % AMBIENT_BUBBLES.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isOpen, proactiveBubble]);
 
   // 18s idle nudge when cart is empty and popover is closed
   useEffect(() => {
@@ -442,6 +466,43 @@ export function BrewBuddy() {
       }}
       className="fixed left-0 top-0 z-[35] select-none"
     >
+      {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
+      {!isOpen && !proactiveBubble && !isDragging && (
+        <button
+          type="button"
+          onClick={() => {
+            const current = AMBIENT_BUBBLES[ambientIndex];
+            setActiveTab(current.tab);
+            setIsOpen(true);
+            setEmote(current.tab === 'trending' ? 'whisper' : 'barista');
+            playBuddySfx('pop');
+            speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
+          }}
+          style={{
+            left: `${Math.min(Math.max(12 - pos.x, size / 2 - 76), viewport.w - 168 - pos.x)}px`,
+            ...(openAbove ? { bottom: `${size + 6}px` } : { top: `${size + 6}px` }),
+          }}
+          className="absolute w-[154px] rounded-2xl border-2 border-darkBrown bg-warmWhite px-3 py-1.5 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
+          aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
+        >
+          <span
+            key={ambientIndex}
+            className="block font-label text-[11px] font-bold tracking-wide text-darkBrown leading-tight"
+          >
+            {AMBIENT_BUBBLES[ambientIndex].text}
+          </span>
+          {/* Speech bubble tail */}
+          <span
+            aria-hidden="true"
+            className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-warmWhite border-darkBrown ${
+              openAbove
+                ? '-bottom-[6px] border-r-2 border-b-2'
+                : '-top-[6px] border-l-2 border-t-2'
+            }`}
+          />
+        </button>
+      )}
+
       {/* Proactive Floating Speech Bubble when Closed */}
       {!isOpen && proactiveBubble && (
         <div
