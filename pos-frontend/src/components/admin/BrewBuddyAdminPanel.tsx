@@ -214,7 +214,10 @@ export const BrewBuddyAdminPanel: React.FC = () => {
       {/* ROI KPI Cards */}
       {report && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <div className="relative rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+            <span className="absolute -top-2.5 right-3 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white ring-2 ring-white shadow-sm">
+              BUDDY
+            </span>
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
               Buddy-Driven Revenue
             </p>
@@ -289,7 +292,14 @@ export const BrewBuddyAdminPanel: React.FC = () => {
                 <tbody>
                   {report.topBuddyItems.map((item) => (
                     <tr key={item.productId} className="border-b border-cafe-border/50 last:border-0">
-                      <td className="py-2 pr-3 font-bold text-cafe-black">{item.productName}</td>
+                      <td className="py-2 pr-3 font-bold text-cafe-black">
+                        <span className="inline-flex items-center gap-2">
+                          <span>{item.productName}</span>
+                          <span className="rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white ring-1 ring-white shadow-sm">
+                            BUDDY
+                          </span>
+                        </span>
+                      </td>
                       <td className="py-2 px-3 text-right text-cafe-black">{item.quantitySold}</td>
                       <td className="py-2 pl-3 text-right font-bold text-emerald-700">
                         Rs. {item.revenue.toLocaleString('en-PK')}

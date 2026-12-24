@@ -107,13 +107,18 @@ export const WebsiteSettingsPanel: React.FC = () => {
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
-            className={`h-8 px-3.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+            className={`relative h-8 px-3.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
               subTab === tab.id
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'border border-cafe-border bg-cafe-surface text-cafe-grey hover:bg-cafe-hover hover:text-cafe-black'
             }`}
           >
             {tab.label}
+            {tab.id === 'BUDDY' && (
+              <span className="absolute -top-2 -right-2 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white ring-2 ring-white shadow-sm leading-none">
+                BUDDY
+              </span>
+            )}
           </button>
         ))}
       </div>
