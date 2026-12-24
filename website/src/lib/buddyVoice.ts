@@ -103,6 +103,35 @@ export function stopBuddySpeech(): void {
   }
 }
 
+export function pickRoboKidVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const englishVoices = voices.filter((v) => /^en/i.test(v.lang));
+  if (englishVoices.length === 0) return undefined;
+
+  const femalePattern =
+    /female|zira|hazel|susan|samantha|victoria|karen|moira|tessa|fiona|veena|aria|jenny|sonia|libby|natasha|ava|allison|kate|serena|sara|emma|clara|ana|linda|catherine|heather/i;
+  const preferredMaleOrRoboPattern =
+    /david|mark|george|daniel|ryan|guy|chris|andrew|brian|steffan|eric|alex|rishi|aaron|fred|albert|junior|male/i;
+
+  return (
+    englishVoices.find(
+      (v) => !femalePattern.test(v.name) && preferredMaleOrRoboPattern.test(v.name)
+    ) ||
+    englishVoices.find((v) => !femalePattern.test(v.name)) ||
+    englishVoices[0]
+  );
+}
+
+function playRoboChirp(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    scheduleTone(ctx, 680, 0, 0.045, 'square', 0.02);
+    scheduleTone(ctx, 920, 0.045, 0.05, 'square', 0.018);
+  } catch {
+    // Ignore audio restriction errors
+  }
+}
+
 export function speakBuddyLine(text: string): void {
   if (isBuddyMuted()) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -112,15 +141,14 @@ export function speakBuddyLine(text: string): void {
 
   try {
     window.speechSynthesis.cancel();
+    playRoboChirp();
     const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.pitch = 1.22;
-    utterance.rate = 1.05;
+    utterance.pitch = 1.15;
+    utterance.rate = 1.12;
     utterance.volume = 0.85;
 
     const voices = window.speechSynthesis.getVoices?.() ?? [];
-    const preferred =
-      voices.find((v) => /en[-_]US/i.test(v.lang) && /natural|google|samantha|aria|jenny/i.test(v.name)) ||
-      voices.find((v) => /^en/i.test(v.lang));
+    const preferred = pickRoboKidVoice(voices);
     if (preferred) {
       utterance.voice = preferred;
     }
@@ -130,3 +158,4 @@ export function speakBuddyLine(text: string): void {
     // Ignore synthesis errors
   }
 }
+

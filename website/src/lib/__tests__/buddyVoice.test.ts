@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isBuddyMuted,
+  pickRoboKidVoice,
   playBuddySfx,
   setBuddyMuted,
   speakBuddyLine,
@@ -57,4 +58,16 @@ describe('buddyVoice', () => {
     speakBuddyLine('Should not speak when muted');
     expect(speak).toHaveBeenCalledTimes(1);
   });
+
+  it('prefers non-girl male/robo English voices over female voices', () => {
+    const fakeVoices = [
+      { name: 'Microsoft Zira - English (United States)', lang: 'en-US' },
+      { name: 'Microsoft Aria Online (Natural)', lang: 'en-US' },
+      { name: 'Microsoft David - English (United States)', lang: 'en-US' },
+    ] as unknown as SpeechSynthesisVoice[];
+
+    const chosen = pickRoboKidVoice(fakeVoices);
+    expect(chosen?.name).toContain('David');
+  });
 });
+
