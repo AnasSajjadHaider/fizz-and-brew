@@ -186,6 +186,7 @@ export default function CheckoutPage() {
           quantity: item.quantity,
           modifierIds: item.modifiers.map((m) => m.modifierId),
           notes: item.notes,
+          addedViaBuddy: Boolean(item.addedViaBuddy),
         })),
       });
 

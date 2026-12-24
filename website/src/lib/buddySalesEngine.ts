@@ -140,12 +140,15 @@ function matchByKeywords(
 export function getSpotlightSuggestion(
   categories: WebsiteCategoryDTO[],
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
-  seed = 0
+  seed = 0,
+  priorityProductIds: string[] = []
 ): BuddyRecommendation | null {
   const catalog = getAvailableCatalog(categories);
   if (catalog.length === 0) return null;
 
-  const matches = matchByKeywords(catalog, config.spotlightKeywords);
+  const idSet = new Set(priorityProductIds);
+  const idMatches = idSet.size > 0 ? catalog.filter((c) => idSet.has(c.product.id)) : [];
+  const matches = idMatches.length > 0 ? idMatches : matchByKeywords(catalog, config.spotlightKeywords);
   const pool = matches.length > 0 ? matches : catalog;
   const idx = Math.abs(Math.floor(seed)) % pool.length;
   const chosen = pool[idx];
@@ -178,12 +181,16 @@ export function getMostDemandingSuggestions(
   categories: WebsiteCategoryDTO[],
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   limit = 3,
-  seed = 0
+  seed = 0,
+  priorityProductIds: string[] = []
 ): BuddyRecommendation[] {
   const catalog = getAvailableCatalog(categories);
   if (catalog.length === 0) return [];
 
-  const matches = matchByKeywords(catalog, config.mostDemandingKeywords);
+  const idSet = new Set(priorityProductIds);
+  const idMatches = idSet.size > 0 ? catalog.filter((c) => idSet.has(c.product.id)) : [];
+  const matches =
+    idMatches.length > 0 ? idMatches : matchByKeywords(catalog, config.mostDemandingKeywords);
   const pool = [...matches, ...catalog.filter((c) => !matches.some((m) => m.product.id === c.product.id))];
   const offset = pool.length > 0 ? Math.abs(Math.floor(seed)) % pool.length : 0;
   const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];

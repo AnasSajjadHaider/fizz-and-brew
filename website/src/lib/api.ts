@@ -1,4 +1,5 @@
 import type {
+  BuddyRemoteConfig,
   CreatePublicOrderInput,
   OnlineFulfillmentType,
   OrderStatus,
@@ -96,6 +97,7 @@ export interface PublicConfigDTO {
   taxRate: number;
   taxEnabled: boolean;
   cafePhone: string | null;
+  buddyConfig?: BuddyRemoteConfig | null;
   carouselSlides?: WebsiteCarouselSlideDTO[];
 }
 

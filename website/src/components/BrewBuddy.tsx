@@ -193,19 +193,50 @@ export function BrewBuddy() {
     };
   }, [isOpen, isTouring]);
 
+  const remoteBuddy = publicConfig?.buddyConfig ?? null;
+  const effectiveSalesConfig = useMemo(
+    () => ({
+      ...DEFAULT_BUDDY_SALES_CONFIG,
+      upsellThresholdRs:
+        remoteBuddy?.upsellThresholdRs ?? DEFAULT_BUDDY_SALES_CONFIG.upsellThresholdRs,
+    }),
+    [remoteBuddy?.upsellThresholdRs]
+  );
+  const spotlightIds = useMemo(
+    () => remoteBuddy?.spotlightProductIds ?? [],
+    [remoteBuddy?.spotlightProductIds]
+  );
+  const demandingIds = useMemo(
+    () => remoteBuddy?.mostDemandingProductIds ?? [],
+    [remoteBuddy?.mostDemandingProductIds]
+  );
+
   const timeSuggestion = useMemo(
-    () => getTimeAwareSuggestion(menuCategories),
-    [menuCategories]
+    () => getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig),
+    [menuCategories, effectiveSalesConfig]
   );
 
   const spotlightRec = useMemo(
-    () => getSpotlightSuggestion(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, spotlightSeed),
-    [menuCategories, spotlightSeed]
+    () =>
+      getSpotlightSuggestion(
+        menuCategories,
+        effectiveSalesConfig,
+        spotlightSeed,
+        spotlightIds
+      ),
+    [menuCategories, effectiveSalesConfig, spotlightSeed, spotlightIds]
   );
 
   const demandingRecs = useMemo(
-    () => getMostDemandingSuggestions(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, 3, demandingSeed),
-    [menuCategories, demandingSeed]
+    () =>
+      getMostDemandingSuggestions(
+        menuCategories,
+        effectiveSalesConfig,
+        3,
+        demandingSeed,
+        demandingIds
+      ),
+    [menuCategories, effectiveSalesConfig, demandingSeed, demandingIds]
   );
 
   const moodRecs = useMemo(
@@ -323,6 +354,7 @@ export function BrewBuddy() {
         unitPrice: rec.variant.price,
         quantity: 1,
         modifiers: [],
+        addedViaBuddy: true,
       });
       recordBuddyConversion(rec.variant.price);
       setEmote('excited');
@@ -350,6 +382,7 @@ export function BrewBuddy() {
           unitPrice: item.variant.price,
           quantity: 1,
           modifiers: [],
+          addedViaBuddy: true,
         });
         recordBuddyConversion(item.variant.price);
       }
@@ -497,6 +530,7 @@ export function BrewBuddy() {
     }
   };
 
+  if (remoteBuddy?.enabled === false) return null;
   if (!pos) return null;
 
   const size = getMascotSize(viewport.w);

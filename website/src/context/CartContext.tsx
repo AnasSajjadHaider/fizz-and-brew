@@ -36,6 +36,7 @@ export interface CartItem {
   modifiers: CartItemModifier[];
   notes?: string;
   unavailable?: boolean;
+  addedViaBuddy?: boolean;
 }
 
 export interface RecentOrderSummary {
@@ -62,6 +63,7 @@ export interface AddToCartInput {
   quantity?: number;
   modifiers?: CartItemModifier[];
   notes?: string;
+  addedViaBuddy?: boolean;
 }
 
 export interface ReconcileResult {
@@ -175,6 +177,7 @@ function normalizeStoredCartItems(raw: unknown): CartItem[] {
       modifiers,
       notes: typeof item.notes === 'string' ? item.notes : undefined,
       unavailable: Boolean(item.unavailable),
+      addedViaBuddy: Boolean((item as { addedViaBuddy?: unknown }).addedViaBuddy),
     });
     return acc;
   }, []);
@@ -236,7 +239,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (existingIdx >= 0) {
         return prev.map((item, idx) =>
           idx === existingIdx
-            ? { ...item, quantity: item.quantity + qty, unavailable: false }
+            ? {
+                ...item,
+                quantity: item.quantity + qty,
+                unavailable: false,
+                addedViaBuddy: item.addedViaBuddy || Boolean(input.addedViaBuddy),
+              }
             : item
         );
       }
@@ -257,6 +265,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           })),
           notes: input.notes?.trim() || undefined,
           unavailable: false,
+          addedViaBuddy: Boolean(input.addedViaBuddy),
         },
       ];
     });
