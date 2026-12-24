@@ -51,15 +51,15 @@ const BUBBLE_WIDTH = 276;
 
 const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
   { text: "i'm your waiter!", tab: 'foryou' },
-  { text: 'order through me', tab: 'foryou' },
-  { text: 'got a suggestion 👀', tab: 'trending' },
-  { text: 'ready to take order', tab: 'foryou' },
-  { text: 'got a deal 🔥', tab: 'combos' },
-  { text: 'tell me what u want', tab: 'foryou' },
-  { text: 'wanna save $$?', tab: 'combos' },
+  { text: 'i can save you money', tab: 'combos' },
+  { text: 'find cheaper options?', tab: 'combos' },
+  { text: 'just tell me your order', tab: 'foryou' },
+  { text: "confused? i'll pick!", tab: 'foryou' },
   { text: 'how many people?', tab: 'foryou' },
-  { text: 'peep top sellers', tab: 'trending' },
-  { text: 'budget picks here', tab: 'combos' },
+  { text: "see what's trending", tab: 'trending' },
+  { text: "don't overpay — combo!", tab: 'combos' },
+  { text: 'wanna split the bill?', tab: 'foryou' },
+  { text: 'best value picks here', tab: 'combos' },
 ];
 
 const MOOD_OPTIONS: Array<{ id: BuddyMood; label: string }> = [
@@ -482,7 +482,7 @@ export function BrewBuddy() {
             left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
             ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
           }}
-          className="absolute min-w-[172px] max-w-[220px] whitespace-nowrap rounded-2xl border-2 border-darkBrown bg-white px-3.5 py-2 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
+          className="absolute min-w-[176px] max-w-[240px] whitespace-nowrap rounded-2xl border-2 border-darkBrown bg-white px-3.5 py-2 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
           aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
         >
           <span
