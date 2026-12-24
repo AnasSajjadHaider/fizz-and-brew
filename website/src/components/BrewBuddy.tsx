@@ -7,6 +7,7 @@ import {
   Package,
   Phone,
   Plus,
+  RefreshCw,
   ShoppingBag,
   Sparkles,
   Users,
@@ -96,6 +97,10 @@ export function BrewBuddy() {
   const [selectedMood, setSelectedMood] = useState<BuddyMood | null>(null);
   const [surpriseRec, setSurpriseRec] = useState<BuddyRecommendation | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
+  const [spotlightSeed, setSpotlightSeed] = useState(0);
+  const [demandingSeed, setDemandingSeed] = useState(0);
+  const [groupSeed, setGroupSeed] = useState(0);
+  const [comboSeeds, setComboSeeds] = useState<Record<number, number>>({});
 
   const [proactiveBubble, setProactiveBubble] = useState<{
     title: string;
@@ -194,13 +199,13 @@ export function BrewBuddy() {
   );
 
   const spotlightRec = useMemo(
-    () => getSpotlightSuggestion(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, 0),
-    [menuCategories]
+    () => getSpotlightSuggestion(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, spotlightSeed),
+    [menuCategories, spotlightSeed]
   );
 
   const demandingRecs = useMemo(
-    () => getMostDemandingSuggestions(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, 3),
-    [menuCategories]
+    () => getMostDemandingSuggestions(menuCategories, DEFAULT_BUDDY_SALES_CONFIG, 3, demandingSeed),
+    [menuCategories, demandingSeed]
   );
 
   const moodRecs = useMemo(
@@ -211,9 +216,9 @@ export function BrewBuddy() {
   const comboPlans = useMemo(
     () =>
       [1, 2, 4]
-        .map((n) => buildGroupPlan(menuCategories, n, DEFAULT_BUDDY_SALES_CONFIG))
+        .map((n) => buildGroupPlan(menuCategories, n, DEFAULT_BUDDY_SALES_CONFIG, comboSeeds[n] ?? 0))
         .filter((plan): plan is BuddyGroupPlan => plan !== null),
-    [menuCategories]
+    [menuCategories, comboSeeds]
   );
 
   // React to new cart additions with an upsell suggestion
@@ -823,9 +828,31 @@ export function BrewBuddy() {
                       <p className="font-body text-sm font-semibold text-darkBrown">
                         {groupPlan.title}
                       </p>
-                      <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
-                        {groupPlan.savingsLabel}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
+                          {groupPlan.savingsLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextSeed = groupSeed + 1;
+                            setGroupSeed(nextSeed);
+                            const refreshed = buildGroupPlan(
+                              menuCategories,
+                              groupPlan.peopleCount,
+                              DEFAULT_BUDDY_SALES_CONFIG,
+                              nextSeed
+                            );
+                            if (refreshed) setGroupPlan(refreshed);
+                            playBuddySfx('pop');
+                          }}
+                          aria-label="New group combo"
+                          title="Try another combo"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                     <p className="font-body text-[13px] text-darkBrown/85 leading-snug">
                       {groupPlan.pitch}
@@ -897,11 +924,19 @@ export function BrewBuddy() {
                 ))}
 
                 {surpriseRec && (
-                  <RecommendationCard rec={surpriseRec} onAdd={handleAddRecommendation} />
+                  <RecommendationCard
+                    rec={surpriseRec}
+                    onAdd={handleAddRecommendation}
+                    onRefresh={handleSurpriseMe}
+                  />
                 )}
 
                 {!groupPlan && !isHuddling && moodRecs.length === 0 && !surpriseRec && timeSuggestion && (
-                  <RecommendationCard rec={timeSuggestion} onAdd={handleAddRecommendation} />
+                  <RecommendationCard
+                    rec={timeSuggestion}
+                    onAdd={handleAddRecommendation}
+                    onRefresh={handleSurpriseMe}
+                  />
                 )}
               </>
             )}
@@ -909,10 +944,25 @@ export function BrewBuddy() {
             {activeTab === 'trending' && (
               <>
                 {spotlightRec && (
-                  <RecommendationCard rec={spotlightRec} onAdd={handleAddRecommendation} />
+                  <RecommendationCard
+                    rec={spotlightRec}
+                    onAdd={handleAddRecommendation}
+                    onRefresh={() => {
+                      setSpotlightSeed((s) => s + 1);
+                      playBuddySfx('pop');
+                    }}
+                  />
                 )}
                 {demandingRecs.map((rec) => (
-                  <RecommendationCard key={rec.id} rec={rec} onAdd={handleAddRecommendation} />
+                  <RecommendationCard
+                    key={rec.id}
+                    rec={rec}
+                    onAdd={handleAddRecommendation}
+                    onRefresh={() => {
+                      setDemandingSeed((s) => s + 1);
+                      playBuddySfx('pop');
+                    }}
+                  />
                 ))}
                 {!spotlightRec && demandingRecs.length === 0 && (
                   <p className="text-xs text-darkBrown/70 text-center py-4">
@@ -933,9 +983,26 @@ export function BrewBuddy() {
                       <p className="font-body text-sm font-semibold text-darkBrown">
                         {plan.title}
                       </p>
-                      <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
-                        {plan.savingsLabel}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
+                          {plan.savingsLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setComboSeeds((prev) => ({
+                              ...prev,
+                              [plan.peopleCount]: (prev[plan.peopleCount] ?? 0) + 1,
+                            }));
+                            playBuddySfx('pop');
+                          }}
+                          aria-label={`Refresh ${plan.title}`}
+                          title="New combo suggestion"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                     <p className="font-body text-[13px] text-darkBrown/80 leading-snug">
                       {plan.items.map((i) => i.product.name).join(' + ')}
@@ -1009,9 +1076,11 @@ export function BrewBuddy() {
 function RecommendationCard({
   rec,
   onAdd,
+  onRefresh,
 }: {
   rec: BuddyRecommendation;
   onAdd: (rec: BuddyRecommendation) => void;
+  onRefresh?: () => void;
 }) {
   return (
     <div className="rounded-faq border border-hairline bg-white p-3 space-y-2">
@@ -1019,9 +1088,22 @@ function RecommendationCard({
         <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
           {rec.badge}
         </span>
-        <span className="font-body text-[13px] font-semibold text-darkBrown">
-          Rs. {rec.variant.price}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="font-body text-[13px] font-semibold text-darkBrown">
+            Rs. {rec.variant.price}
+          </span>
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              aria-label="New suggestion"
+              title="Try another suggestion"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+            >
+              <RefreshCw className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
       <p className="font-body text-sm font-semibold text-darkBrown leading-snug">
         {rec.product.name}

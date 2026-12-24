@@ -177,15 +177,18 @@ export function getTimeAwareSuggestion(
 export function getMostDemandingSuggestions(
   categories: WebsiteCategoryDTO[],
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
-  limit = 3
+  limit = 3,
+  seed = 0
 ): BuddyRecommendation[] {
   const catalog = getAvailableCatalog(categories);
   if (catalog.length === 0) return [];
 
   const matches = matchByKeywords(catalog, config.mostDemandingKeywords);
   const pool = [...matches, ...catalog.filter((c) => !matches.some((m) => m.product.id === c.product.id))];
+  const offset = pool.length > 0 ? Math.abs(Math.floor(seed)) % pool.length : 0;
+  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
 
-  return pool.slice(0, limit).map((entry, idx) =>
+  return rotated.slice(0, limit).map((entry, idx) =>
     toRecommendation(
       entry,
       idx === 0 ? 'Most Demanding' : 'Trending Now',
@@ -287,7 +290,8 @@ export function getCartUpsellSuggestion(
 export function buildGroupPlan(
   categories: WebsiteCategoryDTO[],
   peopleCount: number,
-  config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG
+  config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
+  variantSeed = 0
 ): BuddyGroupPlan | null {
   const catalog = getAvailableCatalog(categories);
   if (catalog.length === 0) return null;
@@ -298,13 +302,40 @@ export function buildGroupPlan(
     config.comboBoxes[config.comboBoxes.length - 1];
 
   const desiredCount = Math.min(Math.max(safePeople, 2), Math.min(4, catalog.length));
+  const drinks = matchByKeywords(catalog, config.drinkKeywords);
+  const sweets = matchByKeywords(catalog, config.dessertKeywords);
   const keywordMatches = combo ? matchByKeywords(catalog, combo.itemKeywords) : [];
-  const combined = [
+
+  const seed = Math.abs(Math.floor(variantSeed));
+  const picked: CatalogEntry[] = [];
+  const pickedIds = new Set<string>();
+
+  const pickFromPool = (pool: CatalogEntry[], shift: number) => {
+    if (pool.length === 0) return;
+    const start = (seed + shift) % pool.length;
+    for (let i = 0; i < pool.length; i++) {
+      const candidate = pool[(start + i) % pool.length];
+      if (!pickedIds.has(candidate.product.id)) {
+        pickedIds.add(candidate.product.id);
+        picked.push(candidate);
+        return;
+      }
+    }
+  };
+
+  // Guarantee at least one beverage + one sweet treat (cookie/cake/ice cream) when available
+  pickFromPool(drinks, 0);
+  pickFromPool(sweets, 0);
+
+  const fallbackPool = [
     ...keywordMatches,
     ...catalog.filter((c) => !keywordMatches.some((m) => m.product.id === c.product.id)),
-  ].slice(0, desiredCount);
+  ];
+  for (let shift = 0; picked.length < desiredCount && shift < fallbackPool.length; shift++) {
+    pickFromPool(fallbackPool, shift);
+  }
 
-  const items = combined.map((entry) =>
+  const items = picked.slice(0, desiredCount).map((entry) =>
     toRecommendation(
       entry,
       `For ${safePeople}`,
@@ -359,3 +390,4 @@ export function recordBuddyConversion(price: number): BuddyAttributionStats {
   }
   return next;
 }
+

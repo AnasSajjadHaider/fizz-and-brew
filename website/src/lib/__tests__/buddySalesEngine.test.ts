@@ -146,12 +146,16 @@ describe('buddySalesEngine', () => {
     expect(upsell?.reasonTag).toBe('upsell');
   });
 
-  it('builds a group plan with per-person price partitioning', () => {
-    const plan = buildGroupPlan(SAMPLE_CATEGORIES, 4);
-    expect(plan).not.toBeNull();
-    expect(plan?.peopleCount).toBe(4);
-    expect(plan?.items.length).toBeGreaterThan(0);
-    expect(plan?.perPersonPrice).toBe(Math.round((plan?.totalPrice ?? 0) / 4));
+  it('builds a group plan with per-person price partitioning and rotates items on seed change', () => {
+    const plan0 = buildGroupPlan(SAMPLE_CATEGORIES, 2, undefined, 0);
+    const plan1 = buildGroupPlan(SAMPLE_CATEGORIES, 2, undefined, 1);
+    expect(plan0).not.toBeNull();
+    expect(plan0?.peopleCount).toBe(2);
+    expect(plan0?.items.length).toBeGreaterThan(0);
+    expect(plan0?.perPersonPrice).toBe(Math.round((plan0?.totalPrice ?? 0) / 2));
+    // First item should be a beverage and second a dessert (cookie/cake/brownie/ice cream)
+    expect(plan0?.items.some((i) => i.product.id === 'p-brownie')).toBe(true);
+    expect(plan1?.items[0].product.id).not.toBe(plan0?.items[0].product.id);
   });
 
   it('returns mood-matched available recommendations', () => {
@@ -160,3 +164,4 @@ describe('buddySalesEngine', () => {
     expect(fizzRecs[0].product.id).toBe('p-mojito');
   });
 });
+
