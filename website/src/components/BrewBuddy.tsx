@@ -105,10 +105,13 @@ export function BrewBuddy() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
   const [isDragging, setIsDragging] = useState(false);
+  const [isDashing, setIsDashing] = useState(false);
+  const [smokeOrigin, setSmokeOrigin] = useState<{ x: number; y: number; key: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const huddleTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const dashTimerRef = useRef<number | null>(null);
   const prevItemCountRef = useRef<number>(itemCount);
   const dragStateRef = useRef<{
     pointerId: number;
@@ -125,6 +128,7 @@ export function BrewBuddy() {
       stopBuddySpeech();
       if (huddleTimerRef.current) window.clearTimeout(huddleTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+      if (dashTimerRef.current) window.clearTimeout(dashTimerRef.current);
     };
   }, []);
 
@@ -226,6 +230,42 @@ export function BrewBuddy() {
     }
     prevItemCountRef.current = itemCount;
   }, [itemCount, cartItems, subtotal, menuCategories, isOpen]);
+
+  // Auto-dash to a new spot every 10s with whoosh SFX + smoke puffs when closed
+  useEffect(() => {
+    if (isOpen || isDragging || isTouring || !pos) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const size = getMascotSize(viewport.w);
+      const minX = 16;
+      const maxX = Math.max(minX + 1, viewport.w - size - 16);
+      const minY = 84;
+      const maxY = Math.max(minY + 1, viewport.h - size - 24);
+
+      setPos((prev) => {
+        if (!prev) return prev;
+        let nextX = prev.x;
+        let nextY = prev.y;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          nextX = minX + Math.random() * (maxX - minX);
+          nextY = minY + Math.random() * (maxY - minY);
+          if (Math.hypot(nextX - prev.x, nextY - prev.y) >= 120) break;
+        }
+        const clamped = clampPos(nextX, nextY, viewport.w, viewport.h);
+        setSmokeOrigin({ x: prev.x + size / 2, y: prev.y + size / 2, key: Date.now() });
+        setIsDashing(true);
+        playBuddySfx('whoosh');
+        if (dashTimerRef.current) window.clearTimeout(dashTimerRef.current);
+        dashTimerRef.current = window.setTimeout(() => {
+          setIsDashing(false);
+          setSmokeOrigin(null);
+        }, 560);
+        return clamped;
+      });
+    }, 10000);
+
+    return () => window.clearInterval(interval);
+  }, [isOpen, isDragging, isTouring, pos !== null, viewport.w, viewport.h, clampPos]);
 
   // Rotate 2-3 word Gen-Z comic speech bubble above Buddy when closed
   useEffect(() => {
@@ -486,10 +526,41 @@ export function BrewBuddy() {
         active={isTouring}
         onComplete={handleTourComplete}
       />
+      {/* Smoke Puffs left behind when Buddy dashes */}
+      {smokeOrigin && (
+        <div
+          key={smokeOrigin.key}
+          style={{ left: `${smokeOrigin.x}px`, top: `${smokeOrigin.y}px` }}
+          className="fixed z-[34] pointer-events-none"
+          aria-hidden="true"
+        >
+          {[
+            { dx: '-28px', dy: '-18px', size: 'h-7 w-7', delay: '0ms' },
+            { dx: '22px', dy: '-24px', size: 'h-6 w-6', delay: '50ms' },
+            { dx: '-18px', dy: '18px', size: 'h-8 w-8', delay: '90ms' },
+            { dx: '26px', dy: '14px', size: 'h-5 w-5', delay: '120ms' },
+          ].map((puff, i) => (
+            <span
+              key={i}
+              style={
+                {
+                  '--smoke-dx': puff.dx,
+                  '--smoke-dy': puff.dy,
+                  animationDelay: puff.delay,
+                } as React.CSSProperties
+              }
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-warmWhite/90 border border-darkBrown/20 shadow-sm brew-buddy-smoke ${puff.size}`}
+            />
+          ))}
+        </div>
+      )}
       <div
         ref={containerRef}
         style={{
           transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+          transition: isDashing
+            ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : undefined,
         }}
         className="fixed left-0 top-0 z-[35] select-none"
       >

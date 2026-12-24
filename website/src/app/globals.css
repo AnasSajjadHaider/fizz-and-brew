@@ -112,7 +112,8 @@ body {
   .brew-buddy-sparkle,
   .brew-buddy-huddle-pop,
   .brew-buddy-card-highlight,
-  .brew-buddy-point {
+  .brew-buddy-point,
+  .brew-buddy-smoke {
     animation: none !important;
   }
 }
@@ -349,4 +350,19 @@ body {
 
 .brew-buddy-point {
   animation: brewBuddyPoint 0.55s ease-in-out infinite;
+}
+
+@keyframes brewBuddySmokePuff {
+  0% {
+    opacity: 0.9;
+    transform: translate(0px, 0px) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--smoke-dx, -22px), var(--smoke-dy, -14px)) scale(1.9);
+  }
+}
+
+.brew-buddy-smoke {
+  animation: brewBuddySmokePuff 0.55s ease-out forwards;
 }

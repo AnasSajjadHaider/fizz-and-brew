@@ -1,4 +1,4 @@
-export type BuddySfxType = 'pop' | 'chime' | 'huddle' | 'celebrate';
+export type BuddySfxType = 'pop' | 'chime' | 'huddle' | 'celebrate' | 'whoosh';
 
 const MUTE_STORAGE_KEY = 'fizz_brew_buddy_muted_v1';
 let sharedAudioCtx: AudioContext | null = null;
@@ -96,6 +96,36 @@ export function playBuddySfx(type: BuddySfxType): void {
       scheduleCartoonSyllable(ctx, 988, 1175, 0.07, 0.08, 'triangle', 0.055);
       scheduleCartoonSyllable(ctx, 1175, 1397, 0.14, 0.1, 'triangle', 0.06);
       scheduleCartoonSyllable(ctx, 1397, 1760, 0.22, 0.16, 'sine', 0.065);
+    } else if (type === 'whoosh') {
+      const duration = 0.32;
+      const sampleRate = ctx.sampleRate || 44100;
+      const frameCount = Math.floor(sampleRate * duration);
+      const buffer = ctx.createBuffer(1, frameCount, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(1.6, ctx.currentTime);
+      filter.frequency.setValueAtTime(280, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(2200, ctx.currentTime + 0.14);
+      filter.frequency.exponentialRampToValueAtTime(380, ctx.currentTime + duration);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(ctx.currentTime);
+      noise.stop(ctx.currentTime + duration + 0.02);
     }
   } catch {
     // Ignore Web Audio errors on restricted devices
