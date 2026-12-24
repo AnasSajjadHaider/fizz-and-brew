@@ -48,6 +48,7 @@ export const OrderItemInputSchema = z.object({
   quantity: z.number().int().positive('Quantity must be at least 1'),
   modifierIds: z.array(z.string()).default([]),
   notes: z.string().optional(),
+  addedViaBuddy: z.boolean().optional(),
 });
 export type OrderItemInput = z.infer<typeof OrderItemInputSchema>;
 
@@ -357,11 +358,20 @@ export const CreatePublicOrderSchema = z
   });
 export type CreatePublicOrderInput = z.infer<typeof CreatePublicOrderSchema>;
 
+export const BuddyRemoteConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  spotlightProductIds: z.array(z.string()).default([]),
+  mostDemandingProductIds: z.array(z.string()).default([]),
+  upsellThresholdRs: z.number().finite().nonnegative().default(1500),
+});
+export type BuddyRemoteConfig = z.infer<typeof BuddyRemoteConfigSchema>;
+
 export const UpdateWebsiteConfigSchema = z.object({
   isPaused: z.boolean(),
   flatDeliveryFee: z.number().finite('Delivery fee must be a valid number').nonnegative('Delivery fee must be non-negative'),
   couponsEnabled: z.boolean(),
   cafePhone: z.string().trim().max(30, 'Phone number too long').optional().nullable(),
+  buddyConfig: BuddyRemoteConfigSchema.optional().nullable(),
 });
 export type UpdateWebsiteConfigInput = z.infer<typeof UpdateWebsiteConfigSchema>;
 

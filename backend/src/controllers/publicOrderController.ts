@@ -253,6 +253,7 @@ export async function createPublicOrder(req: Request, res: Response) {
     unitPrice: number;
     subtotal: number;
     notes?: string;
+    addedViaBuddy: boolean;
     modifiers: { create: Array<{ modifierId: string; extraPrice: number }> };
   }> = [];
 
@@ -303,6 +304,7 @@ export async function createPublicOrder(req: Request, res: Response) {
       unitPrice,
       subtotal: itemSubtotal,
       notes: item.notes,
+      addedViaBuddy: Boolean(item.addedViaBuddy),
       modifiers: { create: itemModifiers },
     });
   }
