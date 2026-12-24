@@ -288,12 +288,40 @@ export interface PromotionItem {
   createdAt: string;
 }
 
+export interface BuddyRemoteConfigDTO {
+  enabled: boolean;
+  spotlightProductIds: string[];
+  mostDemandingProductIds: string[];
+  upsellThresholdRs: number;
+}
+
+export interface BuddyRoiReportDTO {
+  days: number;
+  buddyRevenue: number;
+  directRevenue: number;
+  buddyItemsSold: number;
+  directItemsSold: number;
+  buddyOrdersCount: number;
+  directOrdersCount: number;
+  buddyOrderSharePct: number;
+  buddyOrderAov: number;
+  directOrderAov: number;
+  aovLiftPct: number;
+  topBuddyItems: Array<{
+    productId: string;
+    productName: string;
+    quantitySold: number;
+    revenue: number;
+  }>;
+}
+
 export interface WebsiteConfig {
   id: string;
   isPaused: boolean;
   flatDeliveryFee: number;
   couponsEnabled: boolean;
   cafePhone: string | null;
+  buddyConfig?: BuddyRemoteConfigDTO | null;
 }
 
 export interface LoyaltyConfigItem {
@@ -763,11 +791,15 @@ export const adminApi = {
     flatDeliveryFee: number;
     couponsEnabled: boolean;
     cafePhone?: string | null;
+    buddyConfig?: BuddyRemoteConfigDTO | null;
   }) =>
     adminRequest<{ success: boolean; config: WebsiteConfig }>('/admin/website/config', {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  getBuddyRoiReport: (days = 30) =>
+    adminRequest<BuddyRoiReportDTO>(`/admin/website/buddy-report?days=${days}`),
 
   uploadWebsiteProductImage: (productId: string, file: File) =>
     uploadImageRequest<{ success: boolean; product: { id: string; websiteImageUrl: string | null } }>(

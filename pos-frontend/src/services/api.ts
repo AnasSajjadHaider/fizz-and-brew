@@ -324,6 +324,12 @@ export const api = {
       taxRate: number;
       taxEnabled: boolean;
       cafePhone: string | null;
+      buddyConfig?: {
+        enabled: boolean;
+        spotlightProductIds: string[];
+        mostDemandingProductIds: string[];
+        upsellThresholdRs: number;
+      } | null;
     }>('/public/config'),
 
   toggleWebsitePause: (isPaused: boolean) =>

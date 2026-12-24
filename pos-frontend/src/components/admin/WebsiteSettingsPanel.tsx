@@ -4,8 +4,9 @@ import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
 import { WebsiteMenuManager } from './WebsiteMenuManager';
 import { WebsiteCategoryBanners, WebsiteCarouselsManager } from './WebsiteBannersAndCarousels';
+import { BrewBuddyAdminPanel } from './BrewBuddyAdminPanel';
 
-type WebsiteSubTab = 'SETTINGS' | 'MENU' | 'BANNERS' | 'CAROUSELS';
+type WebsiteSubTab = 'SETTINGS' | 'MENU' | 'BANNERS' | 'CAROUSELS' | 'BUDDY';
 
 export const WebsiteSettingsPanel: React.FC = () => {
   const [subTab, setSubTab] = useState<WebsiteSubTab>('SETTINGS');
@@ -99,6 +100,7 @@ export const WebsiteSettingsPanel: React.FC = () => {
             { id: 'MENU', label: 'Menu & Images' },
             { id: 'BANNERS', label: 'Category Banners' },
             { id: 'CAROUSELS', label: 'Carousels' },
+            { id: 'BUDDY', label: 'Brew Buddy & ROI' },
           ] as Array<{ id: WebsiteSubTab; label: string }>
         ).map((tab) => (
           <button
@@ -119,6 +121,7 @@ export const WebsiteSettingsPanel: React.FC = () => {
       {subTab === 'MENU' && <WebsiteMenuManager />}
       {subTab === 'BANNERS' && <WebsiteCategoryBanners />}
       {subTab === 'CAROUSELS' && <WebsiteCarouselsManager />}
+      {subTab === 'BUDDY' && <BrewBuddyAdminPanel />}
 
       {subTab === 'SETTINGS' && (
         <>
