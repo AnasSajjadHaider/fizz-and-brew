@@ -109,10 +109,18 @@ export function pickRoboKidVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesi
 
   const femalePattern =
     /female|zira|hazel|susan|samantha|victoria|karen|moira|tessa|fiona|veena|aria|jenny|sonia|libby|natasha|ava|allison|kate|serena|sara|emma|clara|ana|linda|catherine|heather/i;
+  const pitchResponsiveMalePattern =
+    /(google.*male|natural.*(guy|ryan|andrew|brian|steffan|eric|christopher|davis)|guy|ryan|daniel|alex)/i;
   const preferredMaleOrRoboPattern =
     /david|mark|george|daniel|ryan|guy|chris|andrew|brian|steffan|eric|alex|rishi|aaron|fred|albert|junior|male/i;
 
   return (
+    englishVoices.find(
+      (v) => !femalePattern.test(v.name) && pitchResponsiveMalePattern.test(v.name)
+    ) ||
+    englishVoices.find(
+      (v) => !femalePattern.test(v.name) && /google|natural/i.test(v.name)
+    ) ||
     englishVoices.find(
       (v) => !femalePattern.test(v.name) && preferredMaleOrRoboPattern.test(v.name)
     ) ||
@@ -144,8 +152,8 @@ export function speakBuddyLine(text: string): void {
     window.speechSynthesis.cancel();
     playRoboChirp();
     const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.pitch = 1.85;
-    utterance.rate = 1.18;
+    utterance.pitch = 2.0;
+    utterance.rate = 1.2;
     utterance.volume = 0.85;
 
     const voices = window.speechSynthesis.getVoices?.() ?? [];
