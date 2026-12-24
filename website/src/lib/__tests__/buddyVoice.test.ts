@@ -59,15 +59,15 @@ describe('buddyVoice', () => {
     expect(speak).toHaveBeenCalledTimes(1);
   });
 
-  it('prefers non-girl male/robo English voices over female voices', () => {
+  it('prefers cartoon/kid high-pitch voices over deep adult male voices', () => {
     const fakeVoices = [
-      { name: 'Microsoft Zira - English (United States)', lang: 'en-US' },
-      { name: 'Microsoft Aria Online (Natural)', lang: 'en-US' },
       { name: 'Microsoft David - English (United States)', lang: 'en-US' },
+      { name: 'Google US English', lang: 'en-US' },
+      { name: 'Microsoft Zira - English (United States)', lang: 'en-US' },
     ] as unknown as SpeechSynthesisVoice[];
 
     const chosen = pickRoboKidVoice(fakeVoices);
-    expect(chosen?.name).toContain('David');
+    expect(chosen?.name).toBe('Google US English');
   });
 });
 

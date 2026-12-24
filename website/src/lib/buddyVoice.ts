@@ -107,24 +107,13 @@ export function pickRoboKidVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesi
   const englishVoices = voices.filter((v) => /^en/i.test(v.lang));
   if (englishVoices.length === 0) return undefined;
 
-  const femalePattern =
-    /female|zira|hazel|susan|samantha|victoria|karen|moira|tessa|fiona|veena|aria|jenny|sonia|libby|natasha|ava|allison|kate|serena|sara|emma|clara|ana|linda|catherine|heather/i;
-  const pitchResponsiveMalePattern =
-    /(google.*male|natural.*(guy|ryan|andrew|brian|steffan|eric|christopher|davis)|guy|ryan|daniel|alex)/i;
-  const preferredMaleOrRoboPattern =
-    /david|mark|george|daniel|ryan|guy|chris|andrew|brian|steffan|eric|alex|rishi|aaron|fred|albert|junior|male/i;
+  const kidOrCartoonPattern =
+    /(ana|junior|google us english|google uk english|natural)/i;
+  const deepMalePattern = /\b(david|mark|george|daniel|guy|ryan|andrew|brian|eric|christopher|davis|male)\b/i;
 
   return (
-    englishVoices.find(
-      (v) => !femalePattern.test(v.name) && pitchResponsiveMalePattern.test(v.name)
-    ) ||
-    englishVoices.find(
-      (v) => !femalePattern.test(v.name) && /google|natural/i.test(v.name)
-    ) ||
-    englishVoices.find(
-      (v) => !femalePattern.test(v.name) && preferredMaleOrRoboPattern.test(v.name)
-    ) ||
-    englishVoices.find((v) => !femalePattern.test(v.name)) ||
+    englishVoices.find((v) => kidOrCartoonPattern.test(v.name)) ||
+    englishVoices.find((v) => !deepMalePattern.test(v.name)) ||
     englishVoices[0]
   );
 }
