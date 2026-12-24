@@ -125,8 +125,9 @@ function playRoboChirp(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
   try {
-    scheduleTone(ctx, 680, 0, 0.045, 'square', 0.02);
-    scheduleTone(ctx, 920, 0.045, 0.05, 'square', 0.018);
+    scheduleTone(ctx, 620, 0, 0.045, 'triangle', 0.035);
+    scheduleTone(ctx, 930, 0.045, 0.045, 'triangle', 0.035);
+    scheduleTone(ctx, 1240, 0.09, 0.06, 'sine', 0.04);
   } catch {
     // Ignore audio restriction errors
   }
@@ -143,8 +144,8 @@ export function speakBuddyLine(text: string): void {
     window.speechSynthesis.cancel();
     playRoboChirp();
     const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.pitch = 1.15;
-    utterance.rate = 1.12;
+    utterance.pitch = 1.85;
+    utterance.rate = 1.18;
     utterance.volume = 0.85;
 
     const voices = window.speechSynthesis.getVoices?.() ?? [];
