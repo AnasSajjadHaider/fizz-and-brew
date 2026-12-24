@@ -51,7 +51,9 @@ const POPOVER_MAX_HEIGHT = 510;
 const BUBBLE_WIDTH = 276;
 
 const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
+  { text: 'HEY SUPP...??', tab: 'foryou' },
   { text: "i'm your waiter!", tab: 'foryou' },
+  { text: 'Oyeeeee.....!!!!', tab: 'foryou' },
   { text: 'i can save you money', tab: 'combos' },
   { text: 'find cheaper options?', tab: 'combos' },
   { text: 'just tell me your order', tab: 'foryou' },
