@@ -50,16 +50,16 @@ const POPOVER_MAX_HEIGHT = 510;
 const BUBBLE_WIDTH = 276;
 
 const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
+  { text: "i'm your waiter!", tab: 'foryou' },
+  { text: 'order through me', tab: 'foryou' },
   { text: 'got a suggestion 👀', tab: 'trending' },
+  { text: 'ready to take order', tab: 'foryou' },
   { text: 'got a deal 🔥', tab: 'combos' },
+  { text: 'tell me what u want', tab: 'foryou' },
   { text: 'wanna save $$?', tab: 'combos' },
   { text: 'how many people?', tab: 'foryou' },
-  { text: 'budget picks here', tab: 'combos' },
   { text: 'peep top sellers', tab: 'trending' },
-  { text: 'save your money!', tab: 'combos' },
-  { text: 'squad order? 👀', tab: 'foryou' },
-  { text: 'craving a vibe?', tab: 'foryou' },
-  { text: 'need a combo?', tab: 'combos' },
+  { text: 'budget picks here', tab: 'combos' },
 ];
 
 const MOOD_OPTIONS: Array<{ id: BuddyMood; label: string }> = [
@@ -581,7 +581,7 @@ export function BrewBuddy() {
                   Brew Buddy
                 </p>
                 <p className="font-body text-xs text-darkBrown/75 leading-tight mt-0.5">
-                  Your Cafe Concierge
+                  Your Waiter · Order Here
                 </p>
               </div>
             </div>
