@@ -2,6 +2,7 @@ export type BuddySfxType = 'pop' | 'chime' | 'huddle' | 'celebrate';
 
 const MUTE_STORAGE_KEY = 'fizz_brew_buddy_muted_v1';
 let sharedAudioCtx: AudioContext | null = null;
+let activeOscillators: OscillatorNode[] = [];
 
 export function isBuddyMuted(): boolean {
   if (typeof window === 'undefined' || !window.localStorage) return false;
@@ -44,26 +45,34 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-function scheduleTone(
+function scheduleCartoonSyllable(
   ctx: AudioContext,
-  freq: number,
+  startFreq: number,
+  endFreq: number,
   startOffsetSec: number,
   durationSec: number,
   type: OscillatorType = 'sine',
-  peakGain = 0.06
+  peakGain = 0.055
 ): void {
   const now = ctx.currentTime + startOffsetSec;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.setValueAtTime(startFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq), now + durationSec);
+
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
-  osc.stop(now + durationSec + 0.02);
+  osc.stop(now + durationSec + 0.015);
+  activeOscillators.push(osc);
+  osc.onended = () => {
+    activeOscillators = activeOscillators.filter((o) => o !== osc);
+  };
 }
 
 export function playBuddySfx(type: BuddySfxType): void {
@@ -73,21 +82,20 @@ export function playBuddySfx(type: BuddySfxType): void {
 
   try {
     if (type === 'pop') {
-      scheduleTone(ctx, 520, 0, 0.07, 'sine', 0.05);
-      scheduleTone(ctx, 760, 0.04, 0.08, 'sine', 0.05);
+      scheduleCartoonSyllable(ctx, 640, 1080, 0, 0.07, 'sine', 0.05);
     } else if (type === 'chime') {
-      scheduleTone(ctx, 587.33, 0, 0.11, 'triangle', 0.05);
-      scheduleTone(ctx, 880, 0.08, 0.14, 'triangle', 0.05);
+      scheduleCartoonSyllable(ctx, 784, 988, 0, 0.09, 'triangle', 0.05);
+      scheduleCartoonSyllable(ctx, 1046, 1318, 0.08, 0.11, 'triangle', 0.05);
     } else if (type === 'huddle') {
-      scheduleTone(ctx, 440, 0, 0.06, 'sine', 0.04);
-      scheduleTone(ctx, 554.37, 0.08, 0.06, 'sine', 0.04);
-      scheduleTone(ctx, 659.25, 0.16, 0.08, 'sine', 0.045);
-      scheduleTone(ctx, 880, 0.25, 0.12, 'triangle', 0.05);
+      scheduleCartoonSyllable(ctx, 720, 960, 0, 0.055, 'sine', 0.045);
+      scheduleCartoonSyllable(ctx, 880, 1140, 0.07, 0.055, 'sine', 0.045);
+      scheduleCartoonSyllable(ctx, 1020, 1360, 0.14, 0.065, 'sine', 0.05);
+      scheduleCartoonSyllable(ctx, 1240, 1560, 0.22, 0.09, 'triangle', 0.055);
     } else if (type === 'celebrate') {
-      scheduleTone(ctx, 523.25, 0, 0.09, 'triangle', 0.055);
-      scheduleTone(ctx, 659.25, 0.07, 0.09, 'triangle', 0.055);
-      scheduleTone(ctx, 783.99, 0.14, 0.11, 'triangle', 0.06);
-      scheduleTone(ctx, 1046.5, 0.22, 0.18, 'triangle', 0.065);
+      scheduleCartoonSyllable(ctx, 784, 880, 0, 0.08, 'triangle', 0.055);
+      scheduleCartoonSyllable(ctx, 988, 1175, 0.07, 0.08, 'triangle', 0.055);
+      scheduleCartoonSyllable(ctx, 1175, 1397, 0.14, 0.1, 'triangle', 0.06);
+      scheduleCartoonSyllable(ctx, 1397, 1760, 0.22, 0.16, 'sine', 0.065);
     }
   } catch {
     // Ignore Web Audio errors on restricted devices
@@ -95,65 +103,53 @@ export function playBuddySfx(type: BuddySfxType): void {
 }
 
 export function stopBuddySpeech(): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore synthesis cancel errors
+  for (const osc of activeOscillators) {
+    try {
+      osc.stop();
+    } catch {
+      // Ignore already stopped oscillators
+    }
+  }
+  activeOscillators = [];
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore synthesis cancel errors
+    }
   }
 }
 
-export function pickRoboKidVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
-  const englishVoices = voices.filter((v) => /^en/i.test(v.lang));
-  if (englishVoices.length === 0) return undefined;
-
-  const kidOrCartoonPattern =
-    /(ana|junior|google us english|google uk english|natural)/i;
-  const deepMalePattern = /\b(david|mark|george|daniel|guy|ryan|andrew|brian|eric|christopher|davis|male)\b/i;
-
-  return (
-    englishVoices.find((v) => kidOrCartoonPattern.test(v.name)) ||
-    englishVoices.find((v) => !deepMalePattern.test(v.name)) ||
-    englishVoices[0]
-  );
-}
-
-function playRoboChirp(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-  try {
-    scheduleTone(ctx, 620, 0, 0.045, 'triangle', 0.035);
-    scheduleTone(ctx, 930, 0.045, 0.045, 'triangle', 0.035);
-    scheduleTone(ctx, 1240, 0.09, 0.06, 'sine', 0.04);
-  } catch {
-    // Ignore audio restriction errors
-  }
-}
-
+/**
+ * Plays a cute, high-pitched cartoon-kid / Astro-Bot syllable melody
+ * synthesized directly via Web Audio (never falls back to deep Windows SAPI voices).
+ */
 export function speakBuddyLine(text: string): void {
   if (isBuddyMuted()) return;
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  if (typeof SpeechSynthesisUtterance === 'undefined') return;
   const clean = text.trim();
   if (!clean) return;
 
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
   try {
-    window.speechSynthesis.cancel();
-    playRoboChirp();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.pitch = 2.0;
-    utterance.rate = 1.2;
-    utterance.volume = 0.85;
+    stopBuddySpeech();
+    const words = clean.split(/\s+/).slice(0, 6);
+    const isQuestion = clean.endsWith('?');
+    const baseFreq = 980;
+    let offset = 0;
 
-    const voices = window.speechSynthesis.getVoices?.() ?? [];
-    const preferred = pickRoboKidVoice(voices);
-    if (preferred) {
-      utterance.voice = preferred;
-    }
+    words.forEach((word, idx) => {
+      const hash = Array.from(word).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const startFreq = baseFreq + (hash % 7) * 85;
+      const isLast = idx === words.length - 1;
+      const endFreq = isLast && isQuestion ? startFreq * 1.32 : startFreq * (idx % 2 === 0 ? 1.14 : 0.92);
+      const dur = Math.min(0.09, Math.max(0.055, word.length * 0.011));
 
-    window.speechSynthesis.speak(utterance);
+      scheduleCartoonSyllable(ctx, startFreq, endFreq, offset, dur, 'sine', 0.05);
+      offset += dur + 0.025;
+    });
   } catch {
-    // Ignore synthesis errors
+    // Ignore Web Audio errors
   }
 }
-

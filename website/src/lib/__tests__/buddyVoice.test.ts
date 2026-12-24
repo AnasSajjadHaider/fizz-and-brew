@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isBuddyMuted,
-  pickRoboKidVoice,
   playBuddySfx,
   setBuddyMuted,
   speakBuddyLine,
@@ -21,25 +20,38 @@ describe('buddyVoice', () => {
     expect(() => stopBuddySpeech()).not.toThrow();
   });
 
-  it('cancels prior speech before speaking and respects mute state', () => {
-    const cancel = vi.fn();
-    const speak = vi.fn();
-    const getVoices = vi.fn(() => []);
+  it('synthesizes high-pitched cartoon syllables via AudioContext and respects mute state', () => {
+    const start = vi.fn();
+    const stop = vi.fn();
+    const setValueAtTime = vi.fn();
+    const exponentialRampToValueAtTime = vi.fn();
     const storage = new Map<string, string>();
 
-    class MockUtterance {
-      text: string;
-      pitch = 1;
-      rate = 1;
-      volume = 1;
-      voice: unknown = null;
-      constructor(text: string) {
-        this.text = text;
+    class MockAudioContext {
+      currentTime = 0;
+      state = 'running';
+      destination = {};
+      createOscillator() {
+        return {
+          type: 'sine',
+          frequency: { setValueAtTime, exponentialRampToValueAtTime },
+          connect: vi.fn(),
+          start,
+          stop,
+          onended: null,
+        };
       }
+      createGain() {
+        return {
+          gain: { setValueAtTime, exponentialRampToValueAtTime },
+          connect: vi.fn(),
+        };
+      }
+      resume = vi.fn();
     }
 
     vi.stubGlobal('window', {
-      speechSynthesis: { cancel, speak, getVoices },
+      AudioContext: MockAudioContext,
       localStorage: {
         getItem: (k: string) => storage.get(k) ?? null,
         setItem: (k: string, v: string) => {
@@ -47,27 +59,13 @@ describe('buddyVoice', () => {
         },
       },
     });
-    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
 
     setBuddyMuted(false);
-    speakBuddyLine('Try our Iced Spanish Latte!');
-    expect(cancel).toHaveBeenCalledTimes(1);
-    expect(speak).toHaveBeenCalledTimes(1);
+    speakBuddyLine('Hi there!');
+    expect(start).toHaveBeenCalledTimes(2);
 
     setBuddyMuted(true);
-    speakBuddyLine('Should not speak when muted');
-    expect(speak).toHaveBeenCalledTimes(1);
-  });
-
-  it('prefers cartoon/kid high-pitch voices over deep adult male voices', () => {
-    const fakeVoices = [
-      { name: 'Microsoft David - English (United States)', lang: 'en-US' },
-      { name: 'Google US English', lang: 'en-US' },
-      { name: 'Microsoft Zira - English (United States)', lang: 'en-US' },
-    ] as unknown as SpeechSynthesisVoice[];
-
-    const chosen = pickRoboKidVoice(fakeVoices);
-    expect(chosen?.name).toBe('Google US English');
+    speakBuddyLine('Should stay silent');
+    expect(start).toHaveBeenCalledTimes(2);
   });
 });
-
