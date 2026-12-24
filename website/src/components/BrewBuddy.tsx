@@ -45,9 +45,9 @@ import { BrewBuddyHuddle } from '@/components/buddy/BrewBuddyHuddle';
 
 type BuddyTab = 'foryou' | 'trending' | 'combos';
 
-const POPOVER_WIDTH = 336;
-const POPOVER_MAX_HEIGHT = 490;
-const BUBBLE_WIDTH = 248;
+const POPOVER_WIDTH = 368;
+const POPOVER_MAX_HEIGHT = 510;
+const BUBBLE_WIDTH = 276;
 
 const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
   { text: 'got a suggestion 👀', tab: 'trending' },
@@ -479,22 +479,22 @@ export function BrewBuddy() {
             speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
           }}
           style={{
-            left: `${Math.min(Math.max(12 - pos.x, size / 2 - 76), viewport.w - 168 - pos.x)}px`,
-            ...(openAbove ? { bottom: `${size + 6}px` } : { top: `${size + 6}px` }),
+            left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
+            ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
           }}
-          className="absolute w-[154px] rounded-2xl border-2 border-darkBrown bg-warmWhite px-3 py-1.5 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
+          className="absolute min-w-[172px] max-w-[220px] whitespace-nowrap rounded-2xl border-2 border-darkBrown bg-white px-3.5 py-2 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
           aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
         >
           <span
             key={ambientIndex}
-            className="block font-label text-[11px] font-bold tracking-wide text-darkBrown leading-tight"
+            className="block font-body text-[13px] font-semibold text-darkBrown leading-tight"
           >
             {AMBIENT_BUBBLES[ambientIndex].text}
           </span>
           {/* Speech bubble tail */}
           <span
             aria-hidden="true"
-            className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-warmWhite border-darkBrown ${
+            className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-white border-darkBrown ${
               openAbove
                 ? '-bottom-[6px] border-r-2 border-b-2'
                 : '-top-[6px] border-l-2 border-t-2'
@@ -511,11 +511,11 @@ export function BrewBuddy() {
             left: `${bubbleLeft}px`,
             ...(openAbove ? { bottom: `${size + 10}px` } : { top: `${size + 10}px` }),
           }}
-          className="absolute rounded-card border border-hairline bg-warmWhite p-3 shadow-[0_14px_32px_-8px_rgba(42,23,11,0.35)] text-darkBrown"
+          className="absolute rounded-card border border-hairline bg-white p-3.5 shadow-[0_14px_32px_-8px_rgba(42,23,11,0.35)] text-darkBrown"
         >
           <div className="flex items-start justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-pill bg-primary/30 px-2 py-0.5 font-label text-[10px] uppercase tracking-wider text-darkBrown">
-              <Sparkles className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-pill bg-primary/30 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
+              <Sparkles className="h-3.5 w-3.5" />
               {proactiveBubble.title}
             </span>
             <button
@@ -524,23 +524,23 @@ export function BrewBuddy() {
               aria-label="Dismiss suggestion"
               className="text-darkBrown/60 hover:text-darkBrown"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-1.5 font-body text-xs font-medium text-darkBrown leading-snug">
+          <p className="mt-2 font-body text-[13px] font-normal text-darkBrown leading-snug">
             {proactiveBubble.message}
           </p>
           {proactiveBubble.rec && (
-            <div className="mt-2 flex items-center gap-1.5">
+            <div className="mt-2.5 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   if (proactiveBubble.rec) handleAddRecommendation(proactiveBubble.rec);
                   setProactiveBubble(null);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-pill bg-primary px-2.5 py-1.5 font-label text-[11px] uppercase tracking-wider text-darkBrown hover:bg-textOnDark transition-colors"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-pill bg-primary px-3 py-2 font-body text-xs font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3.5 w-3.5" />
                 <span>Add · Rs. {proactiveBubble.rec.variant.price}</span>
               </button>
               <button
@@ -549,7 +549,7 @@ export function BrewBuddy() {
                   setProactiveBubble(null);
                   setIsOpen(true);
                 }}
-                className="rounded-pill border border-hairline bg-white px-2.5 py-1.5 font-label text-[11px] uppercase tracking-wider text-darkBrown hover:border-darkBrown"
+                className="rounded-pill border border-hairline bg-warmWhite px-3 py-2 font-body text-xs font-semibold text-darkBrown hover:border-darkBrown"
               >
                 More
               </button>
@@ -577,10 +577,10 @@ export function BrewBuddy() {
                 />
               </span>
               <div>
-                <p className="font-label text-sm uppercase tracking-wider text-darkBrown leading-none">
+                <p className="font-label text-base uppercase tracking-wider text-darkBrown leading-none">
                   Brew Buddy
                 </p>
-                <p className="font-body text-[11px] text-darkBrown/70 leading-tight mt-0.5">
+                <p className="font-body text-xs text-darkBrown/75 leading-tight mt-0.5">
                   Your Cafe Concierge
                 </p>
               </div>
@@ -611,13 +611,13 @@ export function BrewBuddy() {
             <button
               type="button"
               onClick={() => setActiveTab('foryou')}
-              className={`inline-flex items-center justify-center gap-1 rounded-pill py-1.5 font-label text-[11px] uppercase tracking-wider transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-pill py-1.5 font-body text-xs font-semibold transition-colors ${
                 activeTab === 'foryou'
                   ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/75 hover:text-darkBrown'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
               }`}
             >
-              <Users className="h-3 w-3" />
+              <Users className="h-3.5 w-3.5" />
               <span>For You</span>
             </button>
             <button
@@ -627,13 +627,13 @@ export function BrewBuddy() {
                 setEmote('whisper');
                 playBuddySfx('pop');
               }}
-              className={`inline-flex items-center justify-center gap-1 rounded-pill py-1.5 font-label text-[11px] uppercase tracking-wider transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-pill py-1.5 font-body text-xs font-semibold transition-colors ${
                 activeTab === 'trending'
                   ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/75 hover:text-darkBrown'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
               }`}
             >
-              <Flame className="h-3 w-3" />
+              <Flame className="h-3.5 w-3.5" />
               <span>Trending</span>
             </button>
             <button
@@ -643,13 +643,13 @@ export function BrewBuddy() {
                 setEmote('barista');
                 playBuddySfx('pop');
               }}
-              className={`inline-flex items-center justify-center gap-1 rounded-pill py-1.5 font-label text-[11px] uppercase tracking-wider transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-pill py-1.5 font-body text-xs font-semibold transition-colors ${
                 activeTab === 'combos'
                   ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/75 hover:text-darkBrown'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
               }`}
             >
-              <Package className="h-3 w-3" />
+              <Package className="h-3.5 w-3.5" />
               <span>Combos</span>
             </button>
           </div>
@@ -676,19 +676,19 @@ export function BrewBuddy() {
             {activeTab === 'foryou' && (
               <>
                 {/* How many people? */}
-                <div className="rounded-faq border border-hairline bg-white p-2.5">
-                  <p className="font-label text-[11px] uppercase tracking-wider text-darkBrown/80">
+                <div className="rounded-faq border border-hairline bg-white p-3">
+                  <p className="font-body text-[13px] font-semibold text-darkBrown">
                     How many people today?
                   </p>
-                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                  <div className="mt-2 grid grid-cols-4 gap-1.5">
                     {[1, 2, 3, 4].map((num) => (
                       <button
                         key={num}
                         type="button"
                         onClick={() => handleSelectPeople(num)}
-                        className={`rounded-pill border py-1 font-label text-xs transition-colors ${
+                        className={`rounded-pill border py-1.5 font-body text-[13px] font-semibold transition-colors ${
                           selectedPeople === num
-                            ? 'border-darkBrown bg-primary text-darkBrown font-semibold'
+                            ? 'border-darkBrown bg-primary text-darkBrown'
                             : 'border-hairline bg-warmWhite/60 text-darkBrown hover:border-darkBrown'
                         }`}
                       >
@@ -703,26 +703,26 @@ export function BrewBuddy() {
 
                 {/* Group Plan Result */}
                 {!isHuddling && groupPlan && (
-                  <div className="rounded-faq border border-hairline bg-white p-2.5 space-y-2">
+                  <div className="rounded-faq border border-hairline bg-white p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-label text-xs uppercase tracking-wider text-darkBrown">
+                      <p className="font-body text-sm font-semibold text-darkBrown">
                         {groupPlan.title}
                       </p>
-                      <span className="rounded-pill bg-primary/35 px-2 py-0.5 font-label text-[10px] font-semibold text-darkBrown">
+                      <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
                         Rs. {groupPlan.perPersonPrice}/person
                       </span>
                     </div>
-                    <p className="font-body text-xs text-darkBrown/80 leading-snug">
+                    <p className="font-body text-[13px] text-darkBrown/85 leading-snug">
                       {groupPlan.pitch}
                     </p>
-                    <ul className="space-y-1">
+                    <ul className="space-y-1.5">
                       {groupPlan.items.map((item) => (
                         <li
                           key={item.id}
-                          className="flex items-center justify-between text-xs border-t border-hairline/60 pt-1"
+                          className="flex items-center justify-between text-[13px] font-body border-t border-hairline/60 pt-1.5"
                         >
                           <span className="truncate font-medium">{item.product.name}</span>
-                          <span className="ml-2 shrink-0 text-darkBrown/75">
+                          <span className="ml-2 shrink-0 text-darkBrown/80">
                             Rs. {item.variant.price}
                           </span>
                         </li>
@@ -731,36 +731,36 @@ export function BrewBuddy() {
                     <button
                       type="button"
                       onClick={() => handleAddGroupPlan(groupPlan)}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-2 font-label text-xs uppercase tracking-wider text-darkBrown hover:bg-textOnDark transition-colors"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-2 font-body text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" />
                       <span>Add Combo · Rs. {groupPlan.totalPrice}</span>
                     </button>
                   </div>
                 )}
 
                 {/* Mood Chips + Surprise Me */}
-                <div className="rounded-faq border border-hairline bg-white p-2.5">
+                <div className="rounded-faq border border-hairline bg-white p-3">
                   <div className="flex items-center justify-between">
-                    <p className="font-label text-[11px] uppercase tracking-wider text-darkBrown/80">
+                    <p className="font-body text-[13px] font-semibold text-darkBrown">
                       Or pick your mood
                     </p>
                     <button
                       type="button"
                       onClick={handleSurpriseMe}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-darkBrown underline hover:opacity-80"
+                      className="inline-flex items-center gap-1 font-body text-xs font-semibold text-darkBrown underline hover:opacity-80"
                     >
-                      <Sparkles className="h-3 w-3" />
+                      <Sparkles className="h-3.5 w-3.5" />
                       Surprise Me
                     </button>
                   </div>
-                  <div className="mt-1.5 grid grid-cols-4 gap-1">
+                  <div className="mt-2 grid grid-cols-4 gap-1.5">
                     {MOOD_OPTIONS.map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => handleSelectMood(m.id)}
-                        className={`rounded-pill border py-1 font-label text-[11px] transition-colors ${
+                        className={`rounded-pill border py-1.5 font-body text-xs font-semibold transition-colors ${
                           selectedMood === m.id
                             ? 'border-darkBrown bg-darkBrown text-warmWhite'
                             : 'border-hairline bg-warmWhite/60 text-darkBrown hover:border-darkBrown'
@@ -812,25 +812,25 @@ export function BrewBuddy() {
                 {comboPlans.map((plan) => (
                   <div
                     key={plan.title}
-                    className="rounded-faq border border-hairline bg-white p-2.5 space-y-1.5"
+                    className="rounded-faq border border-hairline bg-white p-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-label text-xs uppercase tracking-wider text-darkBrown">
+                      <p className="font-body text-sm font-semibold text-darkBrown">
                         {plan.title}
                       </p>
-                      <span className="rounded-pill bg-primary/35 px-2 py-0.5 font-label text-[10px] font-semibold text-darkBrown">
+                      <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
                         {plan.savingsLabel}
                       </span>
                     </div>
-                    <p className="font-body text-[11px] text-darkBrown/75">
+                    <p className="font-body text-[13px] text-darkBrown/80 leading-snug">
                       {plan.items.map((i) => i.product.name).join(' + ')}
                     </p>
                     <button
                       type="button"
                       onClick={() => handleAddGroupPlan(plan)}
-                      className="inline-flex w-full items-center justify-center gap-1 rounded-pill bg-primary py-1.5 font-label text-[11px] uppercase tracking-wider text-darkBrown hover:bg-textOnDark transition-colors"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-2 font-body text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
                     >
-                      <Plus className="h-3 w-3" />
+                      <Plus className="h-4 w-4" />
                       <span>Add · Rs. {plan.totalPrice} (Rs. {plan.perPersonPrice}/person)</span>
                     </button>
                   </div>
@@ -844,9 +844,9 @@ export function BrewBuddy() {
             <Link
               href="/#menu"
               onClick={() => setIsOpen(false)}
-              className="inline-flex w-full min-h-[36px] items-center justify-center gap-1.5 rounded-pill bg-darkBrown px-3 font-label text-xs uppercase tracking-wider text-warmWhite hover:opacity-90 transition-opacity"
+              className="inline-flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-pill bg-darkBrown px-3 font-body text-[13px] font-semibold text-warmWhite hover:opacity-90 transition-opacity"
             >
-              <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+              <ShoppingBag className="h-4 w-4 shrink-0" />
               <span>Browse Full Menu</span>
             </Link>
             <div className="grid grid-cols-2 gap-1.5">
@@ -854,15 +854,15 @@ export function BrewBuddy() {
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-pill bg-[#1E7E45] px-2.5 font-label text-[11px] uppercase tracking-wider text-white hover:bg-[#166534] transition-colors"
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-pill bg-[#1E7E45] px-2.5 font-body text-xs font-semibold text-white hover:bg-[#166534] transition-colors"
               >
                 <span>WhatsApp</span>
               </a>
               <a
                 href={phoneHref}
-                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-pill border border-hairline bg-white px-2.5 font-label text-[11px] uppercase tracking-wider text-darkBrown hover:border-darkBrown transition-colors"
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-pill border border-hairline bg-white px-2.5 font-body text-xs font-semibold text-darkBrown hover:border-darkBrown transition-colors"
               >
-                <Phone className="h-3 w-3 shrink-0" />
+                <Phone className="h-3.5 w-3.5 shrink-0" />
                 <span>Call</span>
               </a>
             </div>
@@ -898,28 +898,28 @@ function RecommendationCard({
   onAdd: (rec: BuddyRecommendation) => void;
 }) {
   return (
-    <div className="rounded-faq border border-hairline bg-white p-2.5 space-y-1.5">
+    <div className="rounded-faq border border-hairline bg-white p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-pill bg-primary/35 px-2 py-0.5 font-label text-[10px] uppercase tracking-wider text-darkBrown font-semibold">
+        <span className="rounded-pill bg-primary/35 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
           {rec.badge}
         </span>
-        <span className="font-label text-xs font-semibold text-darkBrown">
+        <span className="font-body text-[13px] font-semibold text-darkBrown">
           Rs. {rec.variant.price}
         </span>
       </div>
-      <p className="font-label text-xs uppercase tracking-wide text-darkBrown">
+      <p className="font-body text-sm font-semibold text-darkBrown leading-snug">
         {rec.product.name}
-        <span className="ml-1 font-body normal-case text-[11px] text-darkBrown/70">
+        <span className="ml-1.5 font-normal text-xs text-darkBrown/75">
           ({rec.variant.name})
         </span>
       </p>
-      <p className="font-body text-xs text-darkBrown/80 leading-snug">{rec.pitch}</p>
+      <p className="font-body text-[13px] text-darkBrown/85 leading-snug">{rec.pitch}</p>
       <button
         type="button"
         onClick={() => onAdd(rec)}
-        className="inline-flex w-full items-center justify-center gap-1 rounded-pill bg-primary py-1.5 font-label text-xs uppercase tracking-wider text-darkBrown hover:bg-textOnDark transition-colors"
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-2 font-body text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-4 w-4" />
         <span>Add to Cart</span>
       </button>
     </div>
