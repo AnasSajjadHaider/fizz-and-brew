@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Coffee,
   Phone,
   ShoppingBag,
   Sparkles,
@@ -17,6 +18,7 @@ import {
 import type { OnlineFulfillmentType } from '@fizz-and-brew/shared';
 import {
   ApiError,
+  resolveAssetUrl,
   submitPublicOrder,
 } from '@/lib/api';
 import { DEFAULT_BUDDY_SALES_CONFIG } from '@/lib/buddySalesConfig';
@@ -360,11 +362,10 @@ export default function CheckoutPage() {
                   <button
                     type="button"
                     onClick={() => setFulfillmentType('PICKUP')}
-                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${
-                      fulfillmentType === 'PICKUP'
+                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${fulfillmentType === 'PICKUP'
                         ? 'border-darkBrown bg-darkBrown text-textOnDark'
                         : 'border-hairline bg-white text-darkBrown hover:border-darkBrown/40'
-                    }`}
+                      }`}
                   >
                     <Store className="h-4 w-4" />
                     <span>Counter Pickup</span>
@@ -372,11 +373,10 @@ export default function CheckoutPage() {
                   <button
                     type="button"
                     onClick={() => setFulfillmentType('DELIVERY')}
-                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${
-                      fulfillmentType === 'DELIVERY'
+                    className={`flex min-h-[52px] items-center justify-center gap-2 rounded-card border px-4 font-label text-base uppercase tracking-wider transition-colors ${fulfillmentType === 'DELIVERY'
                         ? 'border-darkBrown bg-darkBrown text-textOnDark'
                         : 'border-hairline bg-white text-darkBrown hover:border-darkBrown/40'
-                    }`}
+                      }`}
                   >
                     <Truck className="h-4 w-4" />
                     <span>Delivery</span>
@@ -514,17 +514,33 @@ export default function CheckoutPage() {
                 {items.map((item) => {
                   const modExtra = item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
                   const lineTotal = (item.unitPrice + modExtra) * item.quantity;
+                  const fallbackImg = menuCategories
+                    .flatMap((c) => c.products)
+                    .find((p) => p.id === item.productId)?.imageUrl;
+                  const itemThumb = resolveAssetUrl(item.imageUrl ?? fallbackImg);
                   return (
                     <div
                       key={item.cartKey}
-                      className={`rounded-faq border p-3 ${
-                        item.unavailable
+                      className={`rounded-faq border p-3 ${item.unavailable
                           ? 'border-red-300 bg-red-50'
                           : 'border-hairline bg-white'
-                      }`}
+                        }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {itemThumb ? (
+                            <img
+                              src={itemThumb}
+                              alt={item.productName}
+                              loading="lazy"
+                              className="h-10 w-10 rounded-lg object-cover border border-hairline shrink-0"
+                            />
+                          ) : (
+                            <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#2B180D] text-primary/70 border border-hairline shrink-0">
+                              <Coffee className="h-4 w-4" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
                           <p className="font-label text-base uppercase text-darkBrown">
                             {item.quantity}x {item.productName}
                           </p>
@@ -544,6 +560,7 @@ export default function CheckoutPage() {
                               Sold Out — Remove to continue
                             </p>
                           )}
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-label text-base text-darkBrown">
@@ -573,28 +590,45 @@ export default function CheckoutPage() {
                     <span>BrewBuddy · Forgot a bite?</span>
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    {checkoutAddOns.map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="flex flex-col justify-between gap-2 rounded-faq border border-pink-200 bg-white p-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-label text-xs uppercase text-darkBrown line-clamp-1">
-                            {rec.product.name}
-                          </p>
-                          <p className="font-body text-xs text-pink-800/80">
-                            {formatPrice(rec.variant.price)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAddOn(rec)}
-                          className="min-h-[32px] w-full rounded-pill bg-pink-600 px-2.5 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                    {checkoutAddOns.map((rec) => {
+                      const thumbUrl = resolveAssetUrl(rec.product.imageUrl);
+                      return (
+                        <div
+                          key={rec.id}
+                          className="flex flex-col justify-between gap-2 rounded-faq border border-pink-200 bg-white p-2.5"
                         >
-                          + Add
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-2 min-w-0">
+                            {thumbUrl ? (
+                              <img
+                                src={thumbUrl}
+                                alt={rec.product.name}
+                                loading="lazy"
+                                className="h-9 w-9 rounded-lg object-cover border border-pink-200 shrink-0"
+                              />
+                            ) : (
+                              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#2B180D] text-primary/70 border border-pink-200 shrink-0">
+                                <Coffee className="h-4 w-4" />
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-label text-xs uppercase text-darkBrown line-clamp-1">
+                                {rec.product.name}
+                              </p>
+                              <p className="font-body text-xs text-pink-800/80">
+                                {formatPrice(rec.variant.price)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAddOn(rec)}
+                            className="min-h-[32px] w-full rounded-pill bg-pink-600 px-2.5 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Coffee, Minus, Plus, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Coffee, Minus, Plus, Sparkles, X } from 'lucide-react';
 import type { WebsiteModifierGroupDTO, WebsiteProductDTO } from '@/lib/api';
 import { useCart, type CartItemModifier } from '@/context/CartContext';
+import { useCartUI } from '@/context/CartUIContext';
+import { getVariantUpgradePitch } from '@/lib/buddySalesEngine';
 import { formatPrice } from '@/lib/format';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
@@ -15,6 +17,7 @@ interface ProductModalProps {
 
 export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
   const { addItem } = useCart();
+  const { openCart } = useCartUI();
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [selectedModifiers, setSelectedModifiers] = useState<Record<string, string[]>>({});
@@ -22,10 +25,18 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
   const [notes, setNotes] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const prevProductIdRef = useRef<string | null>(null);
+
   useBodyScrollLock(Boolean(product));
 
   useEffect(() => {
-    if (!product) return;
+    if (!product) {
+      prevProductIdRef.current = null;
+      return;
+    }
+    if (prevProductIdRef.current === product.id) return;
+    prevProductIdRef.current = product.id;
+
     const defaultVariant =
       product.variants.find((v) => v.isDefault && v.isAvailable) ??
       product.variants.find((v) => v.isAvailable) ??
@@ -59,6 +70,11 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
   const selectedVariant = useMemo(
     () => product?.variants.find((v) => v.id === selectedVariantId) ?? null,
     [product, selectedVariantId]
+  );
+
+  const upgradePitch = useMemo(
+    () => (product && selectedVariant ? getVariantUpgradePitch(product, selectedVariant) : null),
+    [product, selectedVariant]
   );
 
   const chosenModifierObjects = useMemo<CartItemModifier[]>(() => {
@@ -122,6 +138,7 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
 
     for (const mgWrapper of product.modifierGroups) {
       const mg = mgWrapper.modifierGroup;
+      if (mg.modifiers.length === 0) continue;
       const count = (selectedModifiers[mg.id] ?? []).length;
       const requiredMin = mg.isRequired ? Math.max(1, mg.minSelection) : mg.minSelection;
       if (count < requiredMin) {
@@ -148,6 +165,7 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
 
     onAdded?.();
     onClose();
+    openCart();
   };
 
   return (
@@ -257,6 +275,21 @@ export function ProductModal({ product, onClose, onAdded }: ProductModalProps) {
                   );
                 })}
               </div>
+              {!isProductSoldOut && upgradePitch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedVariantId(upgradePitch.nextVariant.id);
+                    setValidationError(null);
+                  }}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-pill border border-primary/50 bg-primary/15 px-3.5 py-1 font-label text-xs uppercase tracking-wider text-darkBrown hover:bg-primary/30 transition-colors"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-darkBrown shrink-0" />
+                  <span>
+                    Upgrade to {upgradePitch.nextVariant.name} (+{formatPrice(upgradePitch.delta)})
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Modifier Groups */}

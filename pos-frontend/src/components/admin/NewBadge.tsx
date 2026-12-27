@@ -14,9 +14,11 @@ export const NewBadge: React.FC<{ expiresAtMs?: number; className?: string }> = 
   if (!isNewBadgeActive(expiresAtMs)) return null;
   return (
     <span
-      className={`rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white leading-none shrink-0 ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-wider text-white leading-none shrink-0 whitespace-nowrap ${className}`.trim()}
     >
-      NEW
+      <span>NEW</span>
+      <span className="opacity-75">·</span>
+      <span>Pay To Unlock</span>
     </span>
   );
 };

@@ -480,8 +480,8 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
         EXTRACT(HOUR FROM (${localTsExpr}))::int AS "hour",
         COUNT(*)::int AS "ordersCount",
         COALESCE(SUM("grandTotal"), 0)::numeric(12,2) AS "revenue"
-      FROM "Order"
-      WHERE status = 'PAID'
+      FROM "Order" o
+      WHERE o.status = 'PAID'
         ${topItemsDateClause}
       GROUP BY 1
       ORDER BY 1 ASC

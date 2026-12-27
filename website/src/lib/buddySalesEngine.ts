@@ -2,9 +2,14 @@ import type { WebsiteCategoryDTO, WebsiteProductDTO, WebsiteVariantDTO } from '.
 import type { CartItem } from '../context/CartContext';
 import {
   DEFAULT_BUDDY_SALES_CONFIG,
+  OBJECTION_FILTERS,
+  PAIRING_MATRIX,
   getTimeSlot,
   type BuddyMood,
+  type BuddyObjectionFilter,
   type BuddySalesConfig,
+  type BuddyTonePreset,
+  type PairingCategoryKey,
   type TimeSlot,
 } from './buddySalesConfig';
 
@@ -16,6 +21,22 @@ export interface BuddyRecommendation {
   badge: string;
   pitch: string;
   reasonTag: 'spotlight' | 'demanding' | 'upsell' | 'mood' | 'time' | 'surprise';
+}
+
+export interface VariantUpgradePitch {
+  nextVariant: WebsiteVariantDTO;
+  delta: number;
+  pitch: string;
+}
+
+export interface BuddyPrioritySignals {
+  highMarginIds?: string[];
+  clearanceIds?: string[];
+  clearanceBadgeText?: string;
+  bestsellerIds?: string[];
+  spotlightIds?: string[];
+  excludeProductIds?: Iterable<string>;
+  tonePreset?: BuddyTonePreset;
 }
 
 export interface BuddyGroupPlan {
@@ -79,12 +100,21 @@ export function pickDefaultVariant(product: WebsiteProductDTO): WebsiteVariantDT
   return available.find((v) => v.isDefault) ?? available[0];
 }
 
-function getAvailableCatalog(categories: WebsiteCategoryDTO[]): CatalogEntry[] {
+function toExcludeSet(excludeProductIds?: Iterable<string>): Set<string> {
+  return excludeProductIds ? new Set(excludeProductIds) : new Set<string>();
+}
+
+function getAvailableCatalog(
+  categories: WebsiteCategoryDTO[],
+  excludeProductIds?: Iterable<string>
+): CatalogEntry[] {
   if (!Array.isArray(categories) || categories.length === 0) return [];
+  const excluded = toExcludeSet(excludeProductIds);
   const entries: CatalogEntry[] = [];
   for (const cat of categories) {
     if (!Array.isArray(cat.products)) continue;
     for (const prod of cat.products) {
+      if (excluded.has(prod.id)) continue;
       const variant = pickDefaultVariant(prod);
       if (!variant) continue;
       entries.push({
@@ -96,6 +126,31 @@ function getAvailableCatalog(categories: WebsiteCategoryDTO[]): CatalogEntry[] {
     }
   }
   return entries;
+}
+
+/**
+ * Returns a size-upgrade pitch when a higher-priced available variant exists for the product.
+ */
+export function getVariantUpgradePitch(
+  product: WebsiteProductDTO,
+  currentVariant: WebsiteVariantDTO
+): VariantUpgradePitch | null {
+  if (!product.isAvailable || !Array.isArray(product.variants)) return null;
+  const higherVariants = product.variants
+    .filter((v) => v.isAvailable && v.id !== currentVariant.id && v.price > currentVariant.price)
+    .sort((a, b) => a.price - b.price);
+
+  const nextVariant = higherVariants[0];
+  if (!nextVariant) return null;
+
+  const delta = Math.round(nextVariant.price - currentVariant.price);
+  if (delta <= 0) return null;
+
+  return {
+    nextVariant,
+    delta,
+    pitch: `Upgrade to ${nextVariant.name} for just +Rs. ${delta}!`,
+  };
 }
 
 function toRecommendation(
@@ -141,9 +196,10 @@ export function getSpotlightSuggestion(
   categories: WebsiteCategoryDTO[],
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   seed = 0,
-  priorityProductIds: string[] = []
+  priorityProductIds: string[] = [],
+  excludeProductIds?: Iterable<string>
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return null;
 
   const idSet = new Set(priorityProductIds);
@@ -161,12 +217,62 @@ export function getSpotlightSuggestion(
   );
 }
 
+/**
+ * Picks a spotlight recommendation following admin/DB priority:
+ * highMargin -> clearance (with badge) -> bestseller -> spotlight -> keyword fallback.
+ */
+export function getPrioritizedSpotlight(
+  categories: WebsiteCategoryDTO[],
+  config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
+  seed = 0,
+  signals: BuddyPrioritySignals = {}
+): BuddyRecommendation | null {
+  const catalog = getAvailableCatalog(categories, signals.excludeProductIds);
+  if (catalog.length === 0) return null;
+
+  const tiers: Array<{ ids: string[]; badge: string; pitch: (name: string) => string }> = [
+    {
+      ids: signals.highMarginIds ?? [],
+      badge: "Barista's Top Pick",
+      pitch: (name) => `Handcrafted favorite! Our ${name} is an absolute must-try today.`,
+    },
+    {
+      ids: signals.clearanceIds ?? [],
+      badge: signals.clearanceBadgeText?.trim() || 'Fresh Batch Special',
+      pitch: (name) => `Freshly made & limited today — grab ${name} while it's hot!`,
+    },
+    {
+      ids: signals.bestsellerIds ?? [],
+      badge: 'Guest Bestseller',
+      pitch: (name) => `One of our #1 bestsellers this month — try ${name}!`,
+    },
+    {
+      ids: signals.spotlightIds ?? [],
+      badge: "Barista's Pick",
+      pitch: (name) => `I have a suggestion! Our ${name} is freshly crafted and a total crowd-pleaser.`,
+    },
+  ];
+
+  for (const tier of tiers) {
+    if (tier.ids.length === 0) continue;
+    const idSet = new Set(tier.ids);
+    const matches = catalog.filter((c) => idSet.has(c.product.id));
+    if (matches.length > 0) {
+      const chosen = matches[Math.abs(Math.floor(seed)) % matches.length];
+      return toRecommendation(chosen, tier.badge, tier.pitch(chosen.product.name), 'spotlight');
+    }
+  }
+
+  return getSpotlightSuggestion(categories, config, seed, [], signals.excludeProductIds);
+}
+
 export function getTimeAwareSuggestion(
   categories: WebsiteCategoryDTO[],
   hour = new Date().getHours(),
-  _config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG
+  _config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
+  excludeProductIds?: Iterable<string>
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return null;
 
   const slot = getTimeSlot(hour);
@@ -182,9 +288,10 @@ export function getMostDemandingSuggestions(
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   limit = 3,
   seed = 0,
-  priorityProductIds: string[] = []
+  priorityProductIds: string[] = [],
+  excludeProductIds?: Iterable<string>
 ): BuddyRecommendation[] {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return [];
 
   const idSet = new Set(priorityProductIds);
@@ -208,9 +315,10 @@ export function getMostDemandingSuggestions(
 export function getMoodRecommendations(
   categories: WebsiteCategoryDTO[],
   mood: BuddyMood,
-  limit = 2
+  limit = 2,
+  excludeProductIds?: Iterable<string>
 ): BuddyRecommendation[] {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return [];
 
   const matches = matchByKeywords(catalog, MOOD_KEYWORDS[mood]);
@@ -228,9 +336,10 @@ export function getMoodRecommendations(
 
 export function getSurpriseSuggestion(
   categories: WebsiteCategoryDTO[],
-  seed = Math.floor(Math.random() * 1000)
+  seed = Math.floor(Math.random() * 1000),
+  excludeProductIds?: Iterable<string>
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return null;
 
   const chosen = catalog[Math.abs(seed) % catalog.length];
@@ -242,23 +351,174 @@ export function getSurpriseSuggestion(
   );
 }
 
+export function getObjectionFilteredRecommendations(
+  categories: WebsiteCategoryDTO[],
+  filter: BuddyObjectionFilter,
+  limit = 3,
+  excludeProductIds?: Iterable<string>
+): BuddyRecommendation[] {
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  if (catalog.length === 0) return [];
+
+  const rule = OBJECTION_FILTERS.find((f) => f.id === filter);
+  if (!rule) return [];
+
+  const filtered = catalog.filter((entry) => {
+    if (rule.maxPrice !== undefined && entry.variant.price > rule.maxPrice) {
+      return false;
+    }
+    if (
+      rule.excludeKeywords &&
+      rule.excludeKeywords.some((kw) => entry.searchText.includes(kw))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const sorted =
+    rule.maxPrice !== undefined
+      ? [...filtered].sort((a, b) => a.variant.price - b.variant.price)
+      : filtered;
+
+  return sorted.slice(0, limit).map((entry) =>
+    toRecommendation(
+      entry,
+      rule.label,
+      `${entry.product.name} (${entry.variant.name}) — ${rule.label.toLowerCase()} pick!`,
+      'mood'
+    )
+  );
+}
+
+function rankByPriority(entries: CatalogEntry[], signals?: BuddyPrioritySignals): CatalogEntry[] {
+  if (!signals) return entries;
+  const highMargin = new Set(signals.highMarginIds ?? []);
+  const clearance = new Set(signals.clearanceIds ?? []);
+  const bestseller = new Set(signals.bestsellerIds ?? []);
+
+  const score = (e: CatalogEntry) => {
+    if (highMargin.has(e.product.id)) return 3;
+    if (clearance.has(e.product.id)) return 2;
+    if (bestseller.has(e.product.id)) return 1;
+    return 0;
+  };
+
+  return [...entries].sort((a, b) => score(b) - score(a));
+}
+
+export function getPairingsForCart(
+  categories: WebsiteCategoryDTO[],
+  cartItems: CartItem[],
+  opts?: BuddyPrioritySignals & { limit?: number }
+): BuddyRecommendation[] {
+  const limit = opts?.limit ?? 2;
+  const inCartIds = new Set(cartItems.map((i) => i.productId));
+  if (opts?.excludeProductIds) {
+    for (const id of opts.excludeProductIds) inCartIds.add(id);
+  }
+
+  const catalog = getAvailableCatalog(categories, inCartIds);
+  if (catalog.length === 0 || cartItems.length === 0) return [];
+
+  const cartText = cartItems.map((i) => i.productName.toLowerCase()).join(' ');
+  const results: BuddyRecommendation[] = [];
+  const usedIds = new Set<string>();
+
+  const keys = Object.keys(PAIRING_MATRIX) as PairingCategoryKey[];
+  for (const key of keys) {
+    if (results.length >= limit) break;
+    const rule = PAIRING_MATRIX[key];
+    const triggered = rule.triggerKeywords.some((kw) => cartText.includes(kw));
+    if (!triggered) continue;
+
+    const candidates = rankByPriority(
+      matchByKeywords(catalog, rule.pairKeywords, usedIds),
+      opts
+    );
+    for (const entry of candidates) {
+      if (results.length >= limit) break;
+      if (usedIds.has(entry.product.id)) continue;
+      usedIds.add(entry.product.id);
+      const isClearance = opts?.clearanceIds?.includes(entry.product.id);
+      const badge = isClearance
+        ? opts?.clearanceBadgeText?.trim() || rule.badge
+        : rule.badge;
+      results.push(
+        toRecommendation(
+          entry,
+          badge,
+          rule.pitch(entry.product.name, entry.variant.price),
+          'upsell'
+        )
+      );
+    }
+  }
+
+  if (results.length < limit) {
+    const remaining = rankByPriority(
+      catalog.filter((c) => !usedIds.has(c.product.id)),
+      opts
+    );
+    for (const entry of remaining) {
+      if (results.length >= limit) break;
+      usedIds.add(entry.product.id);
+      results.push(
+        toRecommendation(
+          entry,
+          'Pair It With',
+          `Guests who ordered this also loved ${entry.product.name} (+Rs. ${entry.variant.price}).`,
+          'upsell'
+        )
+      );
+    }
+  }
+
+  return results;
+}
+
 export function getCartUpsellSuggestion(
   categories: WebsiteCategoryDTO[],
   cartItems: CartItem[],
   subtotal: number,
-  config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG
+  config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
+  opts?: BuddyPrioritySignals & { freeDeliveryThresholdRs?: number }
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories);
+  const inCartIds = new Set(cartItems.map((item) => item.productId));
+  const catalog = getAvailableCatalog(categories, inCartIds);
   if (catalog.length === 0 || cartItems.length === 0) return null;
 
-  const inCartIds = new Set(cartItems.map((item) => item.productId));
-  const cartText = cartItems.map((i) => i.productName.toLowerCase()).join(' ');
+  const freeDeliveryTarget =
+    opts?.freeDeliveryThresholdRs && opts.freeDeliveryThresholdRs > 0
+      ? opts.freeDeliveryThresholdRs
+      : config.freeDeliveryThresholdRs && config.freeDeliveryThresholdRs > 0
+        ? config.freeDeliveryThresholdRs
+        : 0;
+  const targetThreshold = freeDeliveryTarget > 0 ? freeDeliveryTarget : config.upsellThresholdRs;
+  const thresholdDiff = Math.max(0, targetThreshold - subtotal);
 
+  // Smart gap-fill when user is close to unlocking Free Delivery
+  if (freeDeliveryTarget > 0 && thresholdDiff > 0) {
+    const gapFillers = catalog
+      .filter((c) => c.variant.price >= thresholdDiff)
+      .sort((a, b) => a.variant.price - b.variant.price);
+    if (gapFillers[0]) {
+      const target = gapFillers[0];
+      return toRecommendation(
+        target,
+        'Unlock Free Delivery',
+        `Add ${target.product.name} (+Rs. ${target.variant.price}) to unlock FREE delivery!`,
+        'upsell'
+      );
+    }
+  }
+
+  const cartText = cartItems.map((i) => i.productName.toLowerCase()).join(' ');
   const hasDrink = config.drinkKeywords.some((kw) => cartText.includes(kw));
   const hasDessert = config.dessertKeywords.some((kw) => cartText.includes(kw));
 
   if (hasDrink && !hasDessert) {
-    const desserts = matchByKeywords(catalog, config.dessertKeywords, inCartIds);
+    const desserts = rankByPriority(matchByKeywords(catalog, config.dessertKeywords), opts);
     if (desserts[0]) {
       return toRecommendation(
         desserts[0],
@@ -270,7 +530,7 @@ export function getCartUpsellSuggestion(
   }
 
   if (!hasDrink) {
-    const drinks = matchByKeywords(catalog, config.drinkKeywords, inCartIds);
+    const drinks = rankByPriority(matchByKeywords(catalog, config.drinkKeywords), opts);
     if (drinks[0]) {
       return toRecommendation(
         drinks[0],
@@ -281,11 +541,15 @@ export function getCartUpsellSuggestion(
     }
   }
 
-  const remaining = catalog.filter((c) => !inCartIds.has(c.product.id));
+  const matrixPairings = getPairingsForCart(categories, cartItems, { ...opts, limit: 1 });
+  if (matrixPairings[0]) {
+    return matrixPairings[0];
+  }
+
+  const remaining = rankByPriority(catalog, opts);
   if (remaining.length === 0) return null;
 
   const target = remaining[0];
-  const thresholdDiff = Math.max(0, config.upsellThresholdRs - subtotal);
   const pitch =
     thresholdDiff > 0 && thresholdDiff <= target.variant.price + 300
       ? `Just Rs. ${thresholdDiff} away from a feast! Add ${target.product.name} now.`
@@ -298,9 +562,10 @@ export function buildGroupPlan(
   categories: WebsiteCategoryDTO[],
   peopleCount: number,
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
-  variantSeed = 0
+  variantSeed = 0,
+  excludeProductIds?: Iterable<string>
 ): BuddyGroupPlan | null {
-  const catalog = getAvailableCatalog(categories);
+  const catalog = getAvailableCatalog(categories, excludeProductIds);
   if (catalog.length === 0) return null;
 
   const safePeople = Math.max(1, Math.min(8, Math.floor(peopleCount)));

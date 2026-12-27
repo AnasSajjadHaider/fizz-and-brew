@@ -60,6 +60,7 @@ export interface AddToCartInput {
   productVariantId: string;
   variantName: string;
   unitPrice: number;
+  isTaxable?: boolean;
   quantity?: number;
   modifiers?: CartItemModifier[];
   notes?: string;
@@ -173,6 +174,7 @@ function normalizeStoredCartItems(raw: unknown): CartItem[] {
       productVariantId: item.productVariantId,
       variantName: item.variantName,
       unitPrice,
+      isTaxable: typeof item.isTaxable === 'boolean' ? item.isTaxable : undefined,
       quantity,
       modifiers,
       notes: typeof item.notes === 'string' ? item.notes : undefined,
@@ -242,6 +244,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...item,
                 quantity: item.quantity + qty,
+                isTaxable: input.isTaxable ?? item.isTaxable,
                 unavailable: false,
                 addedViaBuddy: item.addedViaBuddy || Boolean(input.addedViaBuddy),
               }
@@ -258,6 +261,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           productVariantId: input.productVariantId,
           variantName: input.variantName,
           unitPrice: Number(input.unitPrice),
+          isTaxable: input.isTaxable,
           quantity: qty,
           modifiers: modifiers.map((m) => ({
             ...m,
@@ -272,12 +276,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateQuantity = useCallback((cartKey: string, quantity: number) => {
-    if (quantity <= 0) {
+    const num = Number(quantity);
+    if (!Number.isFinite(num)) return;
+    const floored = Math.floor(num);
+    if (floored < 1) {
       setItems((prev) => prev.filter((i) => i.cartKey !== cartKey));
       return;
     }
     setItems((prev) =>
-      prev.map((i) => (i.cartKey === cartKey ? { ...i, quantity: Math.floor(quantity) } : i))
+      prev.map((i) => (i.cartKey === cartKey ? { ...i, quantity: floored } : i))
     );
   }, []);
 

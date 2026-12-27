@@ -2,9 +2,10 @@
 
 import React, { useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Sparkles, Trash2, Truck, X, AlertCircle } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Sparkles, Trash2, Truck, X, AlertCircle, Coffee } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
+import { resolveAssetUrl } from '@/lib/api';
 import { DEFAULT_BUDDY_SALES_CONFIG } from '@/lib/buddySalesConfig';
 import {
   getMostDemandingSuggestions,
@@ -166,28 +167,45 @@ export function CartDrawer() {
                       <span>BrewBuddy · Popular Starters</span>
                     </p>
                     <div className="space-y-2">
-                      {starterPicks.map((rec) => (
-                        <div
-                          key={rec.id}
-                          className="flex items-center justify-between gap-2 rounded-faq border border-pink-200 bg-white px-3 py-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-label text-sm uppercase text-darkBrown truncate">
-                              {rec.product.name}
-                            </p>
-                            <p className="font-body text-xs text-pink-800/80">
-                              {rec.variant.name} · {formatPrice(rec.variant.price)}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleQuickAdd(rec)}
-                            className="min-h-[34px] shrink-0 rounded-pill bg-pink-600 px-3 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                      {starterPicks.map((rec) => {
+                        const thumbUrl = resolveAssetUrl(rec.product.imageUrl);
+                        return (
+                          <div
+                            key={rec.id}
+                            className="flex items-center justify-between gap-2.5 rounded-faq border border-pink-200 bg-white px-2.5 py-2"
                           >
-                            + Add
-                          </button>
-                        </div>
-                      ))}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {thumbUrl ? (
+                                <img
+                                  src={thumbUrl}
+                                  alt={rec.product.name}
+                                  loading="lazy"
+                                  className="h-10 w-10 rounded-lg object-cover border border-pink-200 shrink-0"
+                                />
+                              ) : (
+                                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#2B180D] text-primary/70 border border-pink-200 shrink-0">
+                                  <Coffee className="h-4 w-4" />
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-label text-sm uppercase text-darkBrown truncate">
+                                  {rec.product.name}
+                                </p>
+                                <p className="font-body text-xs text-pink-800/80">
+                                  {rec.variant.name} · {formatPrice(rec.variant.price)}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAdd(rec)}
+                              className="min-h-[34px] shrink-0 rounded-pill bg-pink-600 px-3 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                            >
+                              + Add
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -196,86 +214,101 @@ export function CartDrawer() {
           ) : (
             <>
               {items.map((item) => {
-              const modExtra = item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
-              const lineTotal = (item.unitPrice + modExtra) * item.quantity;
+                const modExtra = item.modifiers.reduce((s, m) => s + m.extraPrice, 0);
+                const lineTotal = (item.unitPrice + modExtra) * item.quantity;
+                const fallbackImg = menuCategories
+                  .flatMap((c) => c.products)
+                  .find((p) => p.id === item.productId)?.imageUrl;
+                const itemThumb = resolveAssetUrl(item.imageUrl ?? fallbackImg);
 
-              return (
-                <div
-                  key={item.cartKey}
-                  className={`rounded-card border p-4 transition-colors ${
-                    item.unavailable
-                      ? 'border-red-300 bg-red-50/70'
-                      : 'border-hairline bg-warmWhite'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-label text-lg uppercase text-darkBrown leading-tight">
-                          {item.productName}
-                        </h3>
-                        {item.unavailable && (
-                          <span className="inline-flex items-center gap-1 rounded-pill bg-red-100 px-2.5 py-0.5 font-label text-xs uppercase text-red-800">
-                            <AlertCircle className="h-3.5 w-3.5" />
-                            Sold Out
-                          </span>
+                return (
+                  <div
+                    key={item.cartKey}
+                    className={`rounded-card border p-4 transition-colors ${item.unavailable
+                        ? 'border-red-300 bg-red-50/70'
+                        : 'border-hairline bg-warmWhite'
+                      }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      {itemThumb ? (
+                        <img
+                          src={itemThumb}
+                          alt={item.productName}
+                          loading="lazy"
+                          className="h-12 w-12 rounded-xl object-cover border border-hairline shrink-0"
+                        />
+                      ) : (
+                        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#2B180D] text-primary/70 border border-hairline shrink-0">
+                          <Coffee className="h-5 w-5" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-label text-lg uppercase text-darkBrown leading-tight">
+                            {item.productName}
+                          </h3>
+                          {item.unavailable && (
+                            <span className="inline-flex items-center gap-1 rounded-pill bg-red-100 px-2.5 py-0.5 font-label text-xs uppercase text-red-800">
+                              <AlertCircle className="h-3.5 w-3.5" />
+                              Sold Out
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-body text-sm text-darkBrown/75">
+                          {item.variantName}
+                        </p>
+                        {item.modifiers.length > 0 && (
+                          <p className="font-body text-sm text-darkBrown/75">
+                            + {item.modifiers.map((m) => m.name).join(', ')}
+                          </p>
+                        )}
+                        {item.notes && (
+                          <p className="font-body text-xs italic text-darkBrown/65">
+                            Note: {item.notes}
+                          </p>
                         )}
                       </div>
-                      <p className="font-body text-sm text-darkBrown/75">
-                        {item.variantName}
+                      <p className="font-label text-lg text-darkBrown shrink-0">
+                        {formatPrice(lineTotal)}
                       </p>
-                      {item.modifiers.length > 0 && (
-                        <p className="font-body text-sm text-darkBrown/75">
-                          + {item.modifiers.map((m) => m.name).join(', ')}
-                        </p>
-                      )}
-                      {item.notes && (
-                        <p className="font-body text-xs italic text-darkBrown/65">
-                          Note: {item.notes}
-                        </p>
-                      )}
-                    </div>
-                    <p className="font-label text-lg text-darkBrown shrink-0">
-                      {formatPrice(lineTotal)}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between pt-2 border-t border-hairline/80">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.cartKey, item.quantity - 1)}
-                        aria-label={`Decrease quantity of ${item.productName}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-hairline bg-white text-darkBrown hover:bg-warmWhite transition-colors"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="min-w-[32px] text-center font-label text-base text-darkBrown">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.cartKey, item.quantity + 1)}
-                        disabled={item.unavailable}
-                        aria-label={`Increase quantity of ${item.productName}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-hairline bg-white text-darkBrown hover:bg-warmWhite disabled:opacity-40 transition-colors"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeItem(item.cartKey)}
-                      aria-label={`Remove ${item.productName}`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill text-darkBrown/60 hover:text-red-700 hover:bg-white transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-hairline/80">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.cartKey, item.quantity - 1)}
+                          aria-label={`Decrease quantity of ${item.productName}`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-hairline bg-white text-darkBrown hover:bg-warmWhite transition-colors"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="min-w-[32px] text-center font-label text-base text-darkBrown">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.cartKey, item.quantity + 1)}
+                          disabled={item.unavailable}
+                          aria-label={`Increase quantity of ${item.productName}`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-hairline bg-white text-darkBrown hover:bg-warmWhite disabled:opacity-40 transition-colors"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item.cartKey)}
+                        aria-label={`Remove ${item.productName}`}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill text-darkBrown/60 hover:text-red-700 hover:bg-white transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
 
               {pairingPicks.length > 0 && (
                 <div className="rounded-faq border-2 border-pink-400 bg-gradient-to-br from-pink-50 via-rose-50 to-pink-100/70 p-3 space-y-2.5 ring-2 ring-pink-300/60 shadow-[0_0_20px_rgba(236,72,153,0.24)]">
@@ -284,28 +317,45 @@ export function CartDrawer() {
                     <span>BrewBuddy · Pair it with</span>
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    {pairingPicks.map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="flex flex-col justify-between gap-2 rounded-faq border border-pink-200 bg-white p-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-label text-xs uppercase text-darkBrown line-clamp-1">
-                            {rec.product.name}
-                          </p>
-                          <p className="font-body text-xs text-pink-800/80">
-                            {formatPrice(rec.variant.price)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(rec)}
-                          className="min-h-[32px] w-full rounded-pill bg-pink-600 px-2.5 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                    {pairingPicks.map((rec) => {
+                      const thumbUrl = resolveAssetUrl(rec.product.imageUrl);
+                      return (
+                        <div
+                          key={rec.id}
+                          className="flex flex-col justify-between gap-2 rounded-faq border border-pink-200 bg-white p-2.5"
                         >
-                          + Add
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-2 min-w-0">
+                            {thumbUrl ? (
+                              <img
+                                src={thumbUrl}
+                                alt={rec.product.name}
+                                loading="lazy"
+                                className="h-9 w-9 rounded-lg object-cover border border-pink-200 shrink-0"
+                              />
+                            ) : (
+                              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#2B180D] text-primary/70 border border-pink-200 shrink-0">
+                                <Coffee className="h-4 w-4" />
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <p className="font-label text-xs uppercase text-darkBrown line-clamp-1">
+                                {rec.product.name}
+                              </p>
+                              <p className="font-body text-xs text-pink-800/80">
+                                {formatPrice(rec.variant.price)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(rec)}
+                            className="min-h-[32px] w-full rounded-pill bg-pink-600 px-2.5 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
