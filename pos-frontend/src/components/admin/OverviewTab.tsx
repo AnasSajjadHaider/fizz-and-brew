@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { adminApi, AnalyticsPeriod, AnalyticsSummary, SalesTrendPoint } from '../../services/adminApi';
-import { DollarSign, ShoppingBag, AlertTriangle, Users, RefreshCw, Clock, Truck, Award, BarChart3 } from 'lucide-react';
+import { DollarSign, ShoppingBag, AlertTriangle, Users, RefreshCw, Clock, Truck, Award, BarChart3, Globe, Layers, Flame, PackageX, ArrowUpDown } from 'lucide-react';
 import { useShiftTimer } from '../../hooks/useShiftTimer';
+import { NewBadge } from './NewBadge';
 
 interface OverviewTabProps {
   onSelectTab: (tab: 'staff' | 'inventory' | 'menu' | 'shifts' | 'vendors') => void;
@@ -336,6 +337,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
   const [cardRate, setCardRate] = useState('8');
   const [taxSaving, setTaxSaving] = useState(false);
   const [taxSaved, setTaxSaved] = useState(false);
+  const [itemFilter, setItemFilter] = useState<'all' | 'zero' | 'sold'>('all');
+  const [itemSort, setItemSort] = useState<'asc' | 'desc'>('asc');
 
   const fetchSummary = useCallback(async (targetPeriod: AnalyticsPeriod, isManual = false) => {
     if (isManual) setLoading(true);
@@ -371,7 +374,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
     } catch {
       // ignore storage errors
     }
-    fetchSummary(nextPeriod, true);
   };
 
   const handleSaveTax = async (e: React.FormEvent) => {
@@ -404,6 +406,32 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
   const avgOrderValue = ordersCount > 0 && data ? Math.round(data.totalRevenue / ordersCount) : 0;
   const topItems = data?.topItems ?? [];
   const maxItemQty = topItems.length > 0 ? Math.max(...topItems.map((i) => i.quantitySold), 1) : 1;
+
+  const channelSummary = data?.channelSummary ?? [];
+  const totalChannelRevenue = channelSummary.reduce((sum, c) => sum + c.revenue, 0);
+  const peakHours = data?.peakHours ?? [];
+  const topPeakHour = peakHours.reduce<(typeof peakHours)[number] | null>(
+    (best, cur) => (!best || cur.ordersCount > best.ordersCount || (cur.ordersCount === best.ordersCount && cur.revenue > best.revenue) ? cur : best),
+    null
+  );
+  const maxPeakHourOrders = peakHours.length > 0 ? Math.max(...peakHours.map((h) => h.ordersCount), 1) : 1;
+  const allItemSales = data?.itemSales ?? [];
+  const deadItemsCount = data?.deadItemsCount ?? allItemSales.filter((i) => i.quantitySold === 0).length;
+  const soldItemsCount = allItemSales.filter((i) => i.quantitySold > 0).length;
+  const filteredItemSales = allItemSales
+    .filter((item) => {
+      if (itemFilter === 'zero') return item.quantitySold === 0;
+      if (itemFilter === 'sold') return item.quantitySold > 0;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const qtyDiff = itemSort === 'asc' ? a.quantitySold - b.quantitySold : b.quantitySold - a.quantitySold;
+      if (qtyDiff !== 0) return qtyDiff;
+      const revDiff = itemSort === 'asc' ? a.revenue - b.revenue : b.revenue - a.revenue;
+      if (revDiff !== 0) return revDiff;
+      return a.productName.localeCompare(b.productName);
+    });
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -571,6 +599,46 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
           </p>
         </div>
 
+        {/* Website Online & Brew Buddy Revenue Split */}
+        <div className="p-4 rounded-2xl border border-cafe-border bg-cafe-surface space-y-2 shadow-xs col-span-2 lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-cafe-grey">
+              <Globe size={15} className="text-cafe-black/70" />
+              <span className="text-[10px] font-bold uppercase tracking-widest">
+                Website Online Breakdown ({activePeriodLabel})
+              </span>
+            </div>
+            <span className="text-[11px] font-bold text-cafe-grey tabular-nums">
+              {data ? (data.onlineOrdersCount ?? 0).toLocaleString() : '---'} Online Paid Orders
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <div className="px-3 py-2 rounded-xl bg-cafe-bg/60 border border-cafe-border/70 flex items-center justify-between">
+              <span className="text-xs font-bold text-cafe-grey">Total Online</span>
+              <span className="text-sm font-black tabular-nums text-cafe-black">
+                Rs. {data ? Math.round((data.buddyRevenue ?? 0) + (data.onlineDirectRevenue ?? 0)).toLocaleString() : '---'}
+              </span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cafe-black">
+                Brew Buddy
+                <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white leading-none">
+                  BUDDY
+                </span>
+              </span>
+              <span className="text-sm font-black tabular-nums text-emerald-700">
+                Rs. {data ? (data.buddyRevenue ?? 0).toLocaleString() : '---'}
+              </span>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-cafe-bg/60 border border-cafe-border/70 flex items-center justify-between">
+              <span className="text-xs font-bold text-cafe-grey">Website Direct</span>
+              <span className="text-sm font-black tabular-nums text-cafe-black">
+                Rs. {data ? (data.onlineDirectRevenue ?? 0).toLocaleString() : '---'}
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* Card 3: Vendor Snapshot (Payable + Period Paid) */}
         <div
           onClick={() => onSelectTab('vendors')}
@@ -645,59 +713,280 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ onSelectTab }) => {
         onPeriodChange={handlePeriodChange}
       />
 
-      {/* Top 5 Best-Selling Items */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Award size={16} className="text-cafe-black" />
-            <h3 className="text-xs font-black uppercase tracking-widest text-cafe-black">
-              Top 5 Best-Selling Items
-            </h3>
+      {/* Channel Summary & Peak Hours */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Channel Summary */}
+        <div className="p-4 sm:p-5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Layers size={16} className="text-cafe-black" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-cafe-black">
+                Channel Summary
+              </h3>
+              <NewBadge />
+            </div>
+            <span className="text-[11px] font-bold text-cafe-grey">{activePeriodLabel}</span>
           </div>
-          <span className="text-[11px] font-bold text-cafe-grey">{activePeriodLabel}</span>
-        </div>
 
-        {topItems.length === 0 ? (
-          <div className="py-5 text-center text-xs text-cafe-grey">
-            No paid item sales recorded for {activePeriodLabel.toLowerCase()}.
-          </div>
-        ) : (
-          <div className="divide-y divide-cafe-border/60">
-            {topItems.map((item, idx) => {
-              const barPct = Math.max(6, Math.round((item.quantitySold / maxItemQty) * 100));
-              return (
-                <div
-                  key={`${item.productName}-${item.variantName}`}
-                  className="py-2.5 first:pt-1 last:pb-1 flex items-center gap-3 text-xs"
-                >
-                  <span className="w-5 h-5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-black text-[11px] text-cafe-black flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </span>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-2">
-                      <span className="font-bold text-cafe-black truncate">
-                        {item.productName}{' '}
-                        <span className="font-medium text-cafe-grey">— {item.variantName}</span>
-                      </span>
-                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 font-mono tabular-nums">
-                        <span className="font-bold text-cafe-black">{item.quantitySold} sold</span>
-                        <span className="text-cafe-grey sm:w-24 text-right">
-                          Rs. {item.revenue.toLocaleString()}
+          {channelSummary.every((c) => c.ordersCount === 0) ? (
+            <div className="py-5 text-center text-xs text-cafe-grey">
+              No paid orders recorded for {activePeriodLabel.toLowerCase()}.
+            </div>
+          ) : (
+            <div className="space-y-3 pt-1">
+              {channelSummary.map((ch) => {
+                const label =
+                  ch.orderType === 'DINE_IN'
+                    ? 'Dine-In'
+                    : ch.orderType === 'TAKEAWAY'
+                    ? 'Takeaway'
+                    : 'Online / Delivery';
+                const pct =
+                  totalChannelRevenue > 0 ? Math.round((ch.revenue / totalChannelRevenue) * 100) : 0;
+                const barWidth = ch.revenue > 0 ? Math.max(4, pct) : 0;
+                return (
+                  <div key={ch.orderType} className="space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-cafe-black">{label}</span>
+                        <span className="text-[11px] font-mono tabular-nums text-cafe-grey">
+                          {ch.ordersCount} {ch.ordersCount === 1 ? 'order' : 'orders'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 font-mono tabular-nums">
+                        <span className="text-[11px] font-bold text-cafe-grey">{pct}%</span>
+                        <span className="font-black text-cafe-black min-w-[82px] text-right">
+                          Rs. {ch.revenue.toLocaleString()}
                         </span>
                       </div>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-cafe-bg overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-cafe-bg overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-cafe-black/80 transition-all duration-300"
-                        style={{ width: `${barPct}%` }}
+                        className="h-full rounded-full bg-cafe-black/85 transition-all duration-300"
+                        style={{ width: `${barWidth}%` }}
                       />
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Peak Hours */}
+        <div className="p-4 sm:p-5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Flame size={16} className="text-amber-600" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-cafe-black">
+                Peak Rush Hours
+              </h3>
+              <NewBadge />
+            </div>
+            {topPeakHour ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-amber-900 tabular-nums">
+                Busiest: {topPeakHour.label} ({topPeakHour.ordersCount} orders)
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold text-cafe-grey">{activePeriodLabel}</span>
+            )}
           </div>
-        )}
+
+          {peakHours.length === 0 ? (
+            <div className="py-5 text-center text-xs text-cafe-grey">
+              No hourly order activity recorded for {activePeriodLabel.toLowerCase()}.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {peakHours.map((h) => {
+                const isPeak = topPeakHour?.hour === h.hour;
+                const barPct = Math.max(6, Math.round((h.ordersCount / maxPeakHourOrders) * 100));
+                return (
+                  <div key={h.hour} className="flex items-center gap-2.5 text-xs">
+                    <span
+                      className={`w-12 shrink-0 font-mono tabular-nums text-[11px] ${
+                        isPeak ? 'font-black text-amber-700' : 'font-bold text-cafe-grey'
+                      }`}
+                    >
+                      {h.label}
+                    </span>
+                    <div className="flex-1 h-2 rounded-full bg-cafe-bg overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isPeak ? 'bg-amber-500' : 'bg-cafe-black/75'
+                        }`}
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                    <span className="w-16 text-right font-mono tabular-nums font-bold text-cafe-black shrink-0">
+                      {h.ordersCount} ord
+                    </span>
+                    <span className="w-20 text-right font-mono tabular-nums text-cafe-grey shrink-0 hidden sm:inline">
+                      Rs. {h.revenue.toLocaleString()}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Top 5 Best-Selling Items & Dead / Zero-Sales Items */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award size={16} className="text-cafe-black" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-cafe-black">
+                Top 5 Best-Selling Items
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold text-cafe-grey">{activePeriodLabel}</span>
+          </div>
+
+          {topItems.length === 0 ? (
+            <div className="py-5 text-center text-xs text-cafe-grey">
+              No paid item sales recorded for {activePeriodLabel.toLowerCase()}.
+            </div>
+          ) : (
+            <div className="divide-y divide-cafe-border/60">
+              {topItems.map((item, idx) => {
+                const barPct = Math.max(6, Math.round((item.quantitySold / maxItemQty) * 100));
+                return (
+                  <div
+                    key={`${item.productName}-${item.variantName}`}
+                    className="py-2.5 first:pt-1 last:pb-1 flex items-center gap-3 text-xs"
+                  >
+                    <span className="w-5 h-5 rounded-md bg-cafe-bg border border-cafe-border font-mono tabular-nums font-black text-[11px] text-cafe-black flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-2">
+                        <span className="font-bold text-cafe-black truncate">
+                          {item.productName}{' '}
+                          <span className="font-medium text-cafe-grey">— {item.variantName}</span>
+                        </span>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 font-mono tabular-nums">
+                          <span className="font-bold text-cafe-black">{item.quantitySold} sold</span>
+                          <span className="text-cafe-grey sm:w-24 text-right">
+                            Rs. {item.revenue.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-cafe-bg overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-cafe-black/80 transition-all duration-300"
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Item Sales & Dead Stock (Filterable + ASC/DESC Sortable) */}
+        <div className="p-4 sm:p-5 rounded-2xl border border-cafe-border bg-cafe-surface shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PackageX size={16} className="text-red-600" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-cafe-black">
+                Item Sales &amp; Dead Stock
+              </h3>
+              <NewBadge />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setItemSort((s) => (s === 'asc' ? 'desc' : 'asc'))}
+                className="h-7 px-2.5 rounded-lg border border-cafe-border bg-cafe-bg/70 hover:bg-cafe-hover text-[11px] font-bold text-cafe-black flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Toggle sort order"
+              >
+                <ArrowUpDown size={12} />
+                <span>{itemSort === 'asc' ? 'Low → High' : 'High → Low'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('menu')}
+                className="text-[11px] font-bold text-cafe-grey hover:text-cafe-black underline cursor-pointer"
+              >
+                Menu
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All (${allItemSales.length})` },
+                { id: 'zero', label: `0 Sales (${deadItemsCount})` },
+                { id: 'sold', label: `Sold (${soldItemsCount})` },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setItemFilter(opt.id)}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                  itemFilter === opt.id
+                    ? 'bg-cafe-black text-cafe-bg'
+                    : 'bg-cafe-bg/70 border border-cafe-border text-cafe-grey hover:text-cafe-black'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredItemSales.length === 0 ? (
+            <div className="py-5 text-center text-xs text-cafe-grey">
+              {itemFilter === 'zero'
+                ? `Every active menu item sold at least once (${activePeriodLabel.toLowerCase()}).`
+                : `No matching items for ${activePeriodLabel.toLowerCase()}.`}
+            </div>
+          ) : (
+            <div className="divide-y divide-cafe-border/60 max-h-72 overflow-y-auto pr-1">
+              {filteredItemSales.map((item) => {
+                const qtyBadgeClass =
+                  item.quantitySold === 0
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : item.quantitySold <= 2
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-cafe-bg border-cafe-border text-cafe-black';
+                return (
+                  <div
+                    key={item.variantId}
+                    className="py-2 first:pt-1 last:pb-1 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-cafe-black truncate block">
+                        {item.productName}{' '}
+                        <span className="font-medium text-cafe-grey">— {item.variantName}</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-cafe-grey">
+                        {item.categoryName} · Rs. {item.price.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 font-mono tabular-nums">
+                      <span
+                        className={`px-2 py-0.5 rounded-full border text-[11px] font-extrabold ${qtyBadgeClass}`}
+                      >
+                        {item.quantitySold} sold
+                      </span>
+                      <span className="text-cafe-grey w-20 text-right hidden sm:inline">
+                        Rs. {item.revenue.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

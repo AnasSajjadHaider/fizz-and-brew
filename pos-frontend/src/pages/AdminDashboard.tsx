@@ -10,6 +10,8 @@ import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { BackupSettingsPanel } from '../components/admin/BackupSettingsPanel';
 import { WebsiteSettingsPanel } from '../components/admin/WebsiteSettingsPanel';
+import { BrewBuddyAdminPanel } from '../components/admin/BrewBuddyAdminPanel';
+import { NewBadge } from '../components/admin/NewBadge';
 import { VendorsTab } from '../components/admin/VendorsTab';
 import { VendorPaymentsTab } from '../components/admin/VendorPaymentsTab';
 import { api } from '../services/api';
@@ -39,6 +41,7 @@ type TabType =
   | 'coupons'
   | 'customers'
   | 'website'
+  | 'brew-buddy'
   | 'backup';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -62,6 +65,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       'coupons',
       'customers',
       'website',
+      'brew-buddy',
       'backup',
     ];
     if (match && validTabs.includes(match[1] as TabType)) {
@@ -197,6 +201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'coupons', label: 'Coupons' },
     { id: 'customers', label: 'Customers' },
     { id: 'website', label: 'Website' },
+    { id: 'brew-buddy', label: 'Brew Buddy' },
     { id: 'backup', label: 'Backup' },
   ];
 
@@ -205,7 +210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Background Watermark Logo */}
       <div className="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
         <img
-          src="/logo.png"
+          src="./logo.png"
           alt="Fizz & Brew Watermark"
           className="w-[450px] sm:w-[600px] md:w-[750px] lg:w-[850px] max-w-[85vw] max-h-[85vh] object-contain opacity-45 select-none mix-blend-multiply transition-opacity"
         />
@@ -243,13 +248,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => selectTab(tab.id)}
-                  className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center transition-all duration-150 cursor-pointer text-left ${
+                  className={`w-full h-9 px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer text-left ${
                     isActive
                       ? 'bg-cafe-black text-cafe-bg shadow-sm'
                       : 'text-cafe-grey hover:bg-cafe-bg/70 hover:text-cafe-black'
                   }`}
                 >
                   <span className="truncate tracking-tight">{tab.label}</span>
+                  {tab.id === 'brew-buddy' && <NewBadge />}
                 </button>
               );
             })}
@@ -308,6 +314,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }`}
                     >
                       <span className="truncate tracking-tight">{tab.label}</span>
+                      {tab.id === 'brew-buddy' && (
+                        <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white leading-none shrink-0">
+                          NEW
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -442,6 +453,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {activeTab === 'coupons' && <CouponsTab />}
             {activeTab === 'customers' && <CustomersTab />}
             {activeTab === 'website' && <WebsiteSettingsPanel />}
+            {activeTab === 'brew-buddy' && <BrewBuddyAdminPanel />}
             {activeTab === 'backup' && <BackupSettingsPanel />}
           </div>
         </main>

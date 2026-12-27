@@ -1,6 +1,6 @@
 import { getAuthToken, removeAuthToken } from './api';
 
-const API_BASE = '/api';
+const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:5000/api' : '/api';
 
 async function adminRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
@@ -88,6 +88,29 @@ export interface SalesTrendPoint {
   ordersCount: number;
 }
 
+export interface ChannelSummaryItem {
+  orderType: 'DINE_IN' | 'TAKEAWAY' | 'ONLINE';
+  ordersCount: number;
+  revenue: number;
+}
+
+export interface PeakHourItem {
+  hour: number;
+  label: string;
+  ordersCount: number;
+  revenue: number;
+}
+
+export interface ItemSalesRow {
+  variantId: string;
+  productName: string;
+  variantName: string;
+  categoryName: string;
+  price: number;
+  quantitySold: number;
+  revenue: number;
+}
+
 export interface AnalyticsSummary {
   period?: AnalyticsPeriod;
   totalRevenue: number;
@@ -110,6 +133,13 @@ export interface AnalyticsSummary {
   vendorPaymentsCount?: number;
   topItems?: TopSellingItem[];
   salesTrend?: SalesTrendPoint[];
+  onlineOrdersCount?: number;
+  buddyRevenue?: number;
+  onlineDirectRevenue?: number;
+  channelSummary?: ChannelSummaryItem[];
+  peakHours?: PeakHourItem[];
+  deadItemsCount?: number;
+  itemSales?: ItemSalesRow[];
   activeShift?: {
     id: string;
     cashierName: string;
@@ -288,11 +318,19 @@ export interface PromotionItem {
   createdAt: string;
 }
 
+export type BuddyTonePreset = 'FRIENDLY' | 'CONCISE' | 'PLAYFUL' | 'PREMIUM';
+
 export interface BuddyRemoteConfigDTO {
   enabled: boolean;
   spotlightProductIds: string[];
   mostDemandingProductIds: string[];
   upsellThresholdRs: number;
+  freeDeliveryThresholdRs?: number;
+  highMarginProductIds?: string[];
+  clearanceProductIds?: string[];
+  clearanceBadgeText?: string;
+  tonePreset?: BuddyTonePreset;
+  maxNudgesPerSession?: number;
 }
 
 export interface BuddyRoiReportDTO {
@@ -303,6 +341,7 @@ export interface BuddyRoiReportDTO {
   directItemsSold: number;
   buddyOrdersCount: number;
   directOrdersCount: number;
+  draftOrdersCount?: number;
   buddyOrderSharePct: number;
   buddyOrderAov: number;
   directOrderAov: number;
