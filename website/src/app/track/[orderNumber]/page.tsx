@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -38,6 +38,9 @@ export default function TrackOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isNotFound, setIsNotFound] = useState(false);
+  const pollCountRef = useRef(0);
+  const MAX_BACKGROUND_POLLS = 24;
 
   const loadStatus = useCallback(async (isManual = false) => {
     if (!orderNumber) return;
@@ -45,9 +48,11 @@ export default function TrackOrderDetailPage() {
     try {
       const data = await fetchPublicOrderStatus(orderNumber);
       setOrder(data);
+      setIsNotFound(false);
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
+        setIsNotFound(true);
         setError(`Order #${orderNumber} was not found. Please check the number.`);
       } else {
         setError('Unable to refresh order status right now.');
@@ -62,18 +67,25 @@ export default function TrackOrderDetailPage() {
     order?.status === 'PAID' || order?.status === 'CANCELLED';
 
   useEffect(() => {
+    pollCountRef.current = 0;
+    setIsNotFound(false);
     void loadStatus();
   }, [loadStatus]);
 
-  // Conservative 5-min live status poll while order is active & tab is visible
+  // Conservative 5-min live status poll while order is active, found, & tab is visible
   useEffect(() => {
-    if (isTerminal || !orderNumber) return;
+    if (isTerminal || isNotFound || !orderNumber) return;
     const interval = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
+      if (pollCountRef.current >= MAX_BACKGROUND_POLLS) {
+        clearInterval(interval);
+        return;
+      }
+      pollCountRef.current += 1;
       void loadStatus(false);
     }, 300000);
     return () => clearInterval(interval);
-  }, [isTerminal, orderNumber, loadStatus]);
+  }, [isTerminal, isNotFound, orderNumber, loadStatus]);
 
   const getStatusBanner = (data: PublicOrderTrackingDTO) => {
     if (data.status === 'CANCELLED') {

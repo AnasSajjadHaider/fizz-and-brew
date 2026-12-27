@@ -3,11 +3,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowDown,
+  Bot,
+  Coffee,
+  ConciergeBell,
+  CupSoda,
   Flame,
+  Hand,
+  Heart,
+  Moon,
+  Music,
   Package,
   Phone,
   Plus,
   RefreshCw,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Users,
@@ -17,21 +27,26 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
+import { resolveAssetUrl } from '@/lib/api';
 import { formatPhoneHref, formatWhatsAppHref } from '@/lib/format';
 import {
   DEFAULT_BUDDY_SALES_CONFIG,
+  OBJECTION_FILTERS,
   type BuddyMood,
+  type BuddyObjectionFilter,
 } from '@/lib/buddySalesConfig';
 import {
   buildGroupPlan,
   getCartUpsellSuggestion,
   getMoodRecommendations,
   getMostDemandingSuggestions,
-  getSpotlightSuggestion,
+  getObjectionFilteredRecommendations,
+  getPrioritizedSpotlight,
   getSurpriseSuggestion,
   getTimeAwareSuggestion,
   recordBuddyConversion,
   type BuddyGroupPlan,
+  type BuddyPrioritySignals,
   type BuddyRecommendation,
 } from '@/lib/buddySalesEngine';
 import {
@@ -41,7 +56,11 @@ import {
   speakBuddyLine,
   stopBuddySpeech,
 } from '@/lib/buddyVoice';
-import { BrewBuddySvg, type BuddyEmote } from '@/components/buddy/BrewBuddySvg';
+import {
+  BrewBuddySvg,
+  type BuddyCharacter,
+  type BuddyEmote,
+} from '@/components/buddy/BrewBuddySvg';
 import { BrewBuddyHuddle } from '@/components/buddy/BrewBuddyHuddle';
 import { BrewBuddyScreenTour } from '@/components/buddy/BrewBuddyScreenTour';
 
@@ -52,9 +71,8 @@ const POPOVER_MAX_HEIGHT = 510;
 const BUBBLE_WIDTH = 276;
 
 const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
-  { text: 'HEY SUPP...??', tab: 'foryou' },
-  { text: "i'm your waiter!", tab: 'foryou' },
-  { text: 'Oyeeeee.....!!!!', tab: 'foryou' },
+  { text: 'Order Buddy — combos & deals!', tab: 'foryou' },
+  { text: "Tap me! I'll pick your order", tab: 'foryou' },
   { text: 'i can save you money', tab: 'combos' },
   { text: 'find cheaper options?', tab: 'combos' },
   { text: 'just tell me your order', tab: 'foryou' },
@@ -65,6 +83,31 @@ const AMBIENT_BUBBLES: Array<{ text: string; tab: BuddyTab }> = [
   { text: 'wanna split the bill?', tab: 'foryou' },
   { text: 'best value picks here', tab: 'combos' },
 ];
+
+const BUDDY_CHARACTER_STORAGE_KEY = 'fb_buddy_character_v1';
+
+const CHARACTER_OPTIONS: Array<{
+  id: BuddyCharacter;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+    { id: 'classic', label: 'Classic Buddy', Icon: Bot },
+    { id: 'waiter', label: 'Waiter Buddy', Icon: ConciergeBell },
+    { id: 'girl', label: 'Girl Buddy', Icon: Heart },
+  ];
+
+const EMOTE_OPTIONS: Array<{
+  id: BuddyEmote;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+    { id: 'wave', label: 'Wave', Icon: Hand },
+    { id: 'serve', label: 'Serve', Icon: Coffee },
+    { id: 'dance', label: 'Dance', Icon: Music },
+    { id: 'sip', label: 'Sip', Icon: CupSoda },
+    { id: 'salute', label: 'Salute', Icon: ShieldCheck },
+    { id: 'sleep', label: 'Sleep', Icon: Moon },
+  ];
 
 const MOOD_OPTIONS: Array<{ id: BuddyMood; label: string }> = [
   { id: 'coffee', label: 'Coffee' },
@@ -88,13 +131,42 @@ export function BrewBuddy() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<BuddyTab>('foryou');
   const [emote, setEmote] = useState<BuddyEmote>('idle');
+  const [character, setCharacter] = useState<BuddyCharacter>(() => {
+    if (typeof window === 'undefined') return 'classic';
+    try {
+      const saved = window.localStorage.getItem(BUDDY_CHARACTER_STORAGE_KEY);
+      if (saved === 'classic' || saved === 'waiter' || saved === 'girl') return saved;
+    } catch {
+      // Ignore storage read errors
+    }
+    return 'classic';
+  });
   const [isMuted, setIsMuted] = useState(false);
+
+  const handleSelectCharacter = (next: BuddyCharacter) => {
+    setCharacter(next);
+    setEmote(next === 'waiter' ? 'serve' : next === 'girl' ? 'wave' : 'excited');
+    playBuddySfx('pop');
+    try {
+      window.localStorage.setItem(BUDDY_CHARACTER_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  const handleTriggerEmote = (next: BuddyEmote) => {
+    setEmote(next);
+    playBuddySfx(next === 'dance' ? 'celebrate' : 'pop');
+  };
 
   const [selectedPeople, setSelectedPeople] = useState<number | null>(null);
   const [isHuddling, setIsHuddling] = useState(false);
   const [isTouring, setIsTouring] = useState(false);
   const [groupPlan, setGroupPlan] = useState<BuddyGroupPlan | null>(null);
+  const [showPeopleBanner, setShowPeopleBanner] = useState(false);
+  const [jumpIndex, setJumpIndex] = useState(0);
   const [selectedMood, setSelectedMood] = useState<BuddyMood | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<BuddyObjectionFilter | null>(null);
   const [surpriseRec, setSurpriseRec] = useState<BuddyRecommendation | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
   const [spotlightSeed, setSpotlightSeed] = useState(0);
@@ -112,6 +184,7 @@ export function BrewBuddy() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
   const [isDragging, setIsDragging] = useState(false);
+  const [showOrbitControls, setShowOrbitControls] = useState(false);
   const [isDashing, setIsDashing] = useState(false);
   const [smokeOrigin, setSmokeOrigin] = useState<{ x: number; y: number; key: number } | null>(null);
 
@@ -119,6 +192,8 @@ export function BrewBuddy() {
   const huddleTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const dashTimerRef = useRef<number | null>(null);
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastDashAtRef = useRef<number>(0);
   const prevItemCountRef = useRef<number>(itemCount);
   const dragStateRef = useRef<{
     pointerId: number;
@@ -151,7 +226,14 @@ export function BrewBuddy() {
     };
   }, []);
 
+  const remoteBuddy = publicConfig?.buddyConfig ?? null;
+  const isBuddyEnabled = remoteBuddy?.enabled !== false;
+
   useEffect(() => {
+    if (!isBuddyEnabled) {
+      stopBuddySpeech();
+      return;
+    }
     const updateViewport = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -170,11 +252,11 @@ export function BrewBuddy() {
     updateViewport();
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
-  }, [clampPos]);
+  }, [clampPos, isBuddyEnabled]);
 
   useEffect(() => {
-    if (!isOpen) {
-      if (!isTouring) stopBuddySpeech();
+    if (!isBuddyEnabled || !isOpen) {
+      if (!isTouring || !isBuddyEnabled) stopBuddySpeech();
       return;
     }
     const handleKey = (e: KeyboardEvent) => {
@@ -191,40 +273,71 @@ export function BrewBuddy() {
       window.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isOpen, isTouring]);
+  }, [isBuddyEnabled, isOpen, isTouring]);
+  const freeDeliveryThresholdRs = remoteBuddy?.freeDeliveryThresholdRs ?? 0;
 
-  const remoteBuddy = publicConfig?.buddyConfig ?? null;
   const effectiveSalesConfig = useMemo(
     () => ({
       ...DEFAULT_BUDDY_SALES_CONFIG,
       upsellThresholdRs:
         remoteBuddy?.upsellThresholdRs ?? DEFAULT_BUDDY_SALES_CONFIG.upsellThresholdRs,
+      freeDeliveryThresholdRs,
     }),
-    [remoteBuddy?.upsellThresholdRs]
+    [remoteBuddy?.upsellThresholdRs, freeDeliveryThresholdRs]
+  );
+  const highMarginIds = useMemo(
+    () => remoteBuddy?.highMarginProductIds ?? [],
+    [remoteBuddy?.highMarginProductIds]
+  );
+  const clearanceIds = useMemo(
+    () => remoteBuddy?.clearanceProductIds ?? [],
+    [remoteBuddy?.clearanceProductIds]
+  );
+  const clearanceBadgeText = remoteBuddy?.clearanceBadgeText;
+  const bestsellerIds = useMemo(
+    () => publicConfig?.bestsellerProductIds ?? remoteBuddy?.bestsellerProductIds ?? [],
+    [publicConfig?.bestsellerProductIds, remoteBuddy?.bestsellerProductIds]
   );
   const spotlightIds = useMemo(
     () => remoteBuddy?.spotlightProductIds ?? [],
     [remoteBuddy?.spotlightProductIds]
   );
-  const demandingIds = useMemo(
-    () => remoteBuddy?.mostDemandingProductIds ?? [],
-    [remoteBuddy?.mostDemandingProductIds]
+  const demandingIds = useMemo(() => {
+    const merged = [...bestsellerIds, ...(remoteBuddy?.mostDemandingProductIds ?? [])];
+    return Array.from(new Set(merged));
+  }, [bestsellerIds, remoteBuddy?.mostDemandingProductIds]);
+
+  const inCartProductIds = useMemo(() => cartItems.map((i) => i.productId), [cartItems]);
+
+  const prioritySignals: BuddyPrioritySignals = useMemo(
+    () => ({
+      highMarginIds,
+      clearanceIds,
+      clearanceBadgeText,
+      bestsellerIds,
+      spotlightIds,
+      excludeProductIds: inCartProductIds,
+      tonePreset: remoteBuddy?.tonePreset,
+    }),
+    [
+      highMarginIds,
+      clearanceIds,
+      clearanceBadgeText,
+      bestsellerIds,
+      spotlightIds,
+      inCartProductIds,
+      remoteBuddy?.tonePreset,
+    ]
   );
 
   const timeSuggestion = useMemo(
-    () => getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig),
-    [menuCategories, effectiveSalesConfig]
+    () => getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig, inCartProductIds),
+    [menuCategories, effectiveSalesConfig, inCartProductIds]
   );
 
   const spotlightRec = useMemo(
-    () =>
-      getSpotlightSuggestion(
-        menuCategories,
-        effectiveSalesConfig,
-        spotlightSeed,
-        spotlightIds
-      ),
-    [menuCategories, effectiveSalesConfig, spotlightSeed, spotlightIds]
+    () => getPrioritizedSpotlight(menuCategories, effectiveSalesConfig, spotlightSeed, prioritySignals),
+    [menuCategories, effectiveSalesConfig, spotlightSeed, prioritySignals]
   );
 
   const demandingRecs = useMemo(
@@ -234,29 +347,62 @@ export function BrewBuddy() {
         effectiveSalesConfig,
         3,
         demandingSeed,
-        demandingIds
+        demandingIds,
+        inCartProductIds
       ),
-    [menuCategories, effectiveSalesConfig, demandingSeed, demandingIds]
+    [menuCategories, effectiveSalesConfig, demandingSeed, demandingIds, inCartProductIds]
   );
 
   const moodRecs = useMemo(
-    () => (selectedMood ? getMoodRecommendations(menuCategories, selectedMood, 2) : []),
-    [menuCategories, selectedMood]
+    () =>
+      selectedMood
+        ? getMoodRecommendations(menuCategories, selectedMood, 2, inCartProductIds)
+        : [],
+    [menuCategories, selectedMood, inCartProductIds]
+  );
+
+  const objectionRecs = useMemo(
+    () =>
+      selectedFilter
+        ? getObjectionFilteredRecommendations(menuCategories, selectedFilter, 3, inCartProductIds)
+        : [],
+    [menuCategories, selectedFilter, inCartProductIds]
   );
 
   const comboPlans = useMemo(
     () =>
       [1, 2, 4]
-        .map((n) => buildGroupPlan(menuCategories, n, DEFAULT_BUDDY_SALES_CONFIG, comboSeeds[n] ?? 0))
+        .map((n) =>
+          buildGroupPlan(
+            menuCategories,
+            n,
+            effectiveSalesConfig,
+            comboSeeds[n] ?? 0,
+            inCartProductIds
+          )
+        )
         .filter((plan): plan is BuddyGroupPlan => plan !== null),
-    [menuCategories, comboSeeds]
+    [menuCategories, effectiveSalesConfig, comboSeeds, inCartProductIds]
   );
 
   // React to new cart additions with an upsell suggestion
   useEffect(() => {
+    if (!isBuddyEnabled) {
+      prevItemCountRef.current = itemCount;
+      return;
+    }
     if (itemCount > prevItemCountRef.current && menuCategories.length > 0) {
-      const upsell = getCartUpsellSuggestion(menuCategories, cartItems, subtotal);
-      setEmote('excited');
+      const upsell = getCartUpsellSuggestion(
+        menuCategories,
+        cartItems,
+        subtotal,
+        effectiveSalesConfig,
+        {
+          ...prioritySignals,
+          freeDeliveryThresholdRs,
+        }
+      );
+      setEmote('dance');
       playBuddySfx('celebrate');
       if (upsell && !isOpen) {
         setProactiveBubble({
@@ -267,13 +413,58 @@ export function BrewBuddy() {
       }
     }
     prevItemCountRef.current = itemCount;
-  }, [itemCount, cartItems, subtotal, menuCategories, isOpen]);
+  }, [
+    isBuddyEnabled,
+    itemCount,
+    cartItems,
+    subtotal,
+    menuCategories,
+    isOpen,
+    effectiveSalesConfig,
+    prioritySignals,
+    freeDeliveryThresholdRs,
+  ]);
 
-  // Auto-dash to a new spot every 10s with whoosh SFX + smoke puffs when closed
+  // Track real user interaction so Buddy only auto-dashes when genuinely idle (>= 5s)
   useEffect(() => {
-    if (isOpen || isDragging || isTouring || !pos) return;
+    if (!isBuddyEnabled) return;
+    const markActive = () => {
+      lastActivityRef.current = Date.now();
+    };
+    window.addEventListener('pointermove', markActive, { passive: true });
+    window.addEventListener('pointerdown', markActive, { passive: true });
+    window.addEventListener('wheel', markActive, { passive: true });
+    window.addEventListener('scroll', markActive, { passive: true, capture: true });
+    window.addEventListener('keydown', markActive, { passive: true });
+    window.addEventListener('touchstart', markActive, { passive: true });
+    window.addEventListener('touchmove', markActive, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', markActive);
+      window.removeEventListener('pointerdown', markActive);
+      window.removeEventListener('wheel', markActive);
+      window.removeEventListener('scroll', markActive, { capture: true });
+      window.removeEventListener('keydown', markActive);
+      window.removeEventListener('touchstart', markActive);
+      window.removeEventListener('touchmove', markActive);
+    };
+  }, [isBuddyEnabled]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      lastActivityRef.current = Date.now();
+    }
+  }, [isOpen]);
+
+  // Auto-dash to a new spot only when closed & genuinely idle (>= 5s with no user interaction)
+  useEffect(() => {
+    if (!isBuddyEnabled || isOpen || isDragging || isTouring || isHuddling || !pos) return;
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastActivityRef.current < 5000) return;
+      if (now - lastDashAtRef.current < 9500) return;
+      lastDashAtRef.current = now;
+
       const size = getMascotSize(viewport.w);
       const minX = 16;
       const maxX = Math.max(minX + 1, viewport.w - size - 16);
@@ -300,24 +491,24 @@ export function BrewBuddy() {
         }, 560);
         return clamped;
       });
-    }, 10000);
+    }, 5000);
 
     return () => window.clearInterval(interval);
-  }, [isOpen, isDragging, isTouring, pos !== null, viewport.w, viewport.h, clampPos]);
+  }, [isBuddyEnabled, isOpen, isDragging, isTouring, isHuddling, pos !== null, viewport.w, viewport.h, clampPos]);
 
   // Rotate 2-3 word Gen-Z comic speech bubble above Buddy when closed
   useEffect(() => {
-    if (isOpen || proactiveBubble) return;
+    if (!isBuddyEnabled || isOpen || proactiveBubble) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       setAmbientIndex((prev) => (prev + 1) % AMBIENT_BUBBLES.length);
     }, 4200);
     return () => window.clearInterval(timer);
-  }, [isOpen, proactiveBubble]);
+  }, [isBuddyEnabled, isOpen, proactiveBubble]);
 
   // 18s idle nudge when cart is empty and popover is closed
   useEffect(() => {
-    if (isOpen || itemCount > 0 || menuCategories.length === 0) return;
+    if (!isBuddyEnabled || isOpen || itemCount > 0 || menuCategories.length === 0) return;
     const timer = window.setTimeout(() => {
       const rec = spotlightRec ?? timeSuggestion;
       setEmote('pleading');
@@ -331,7 +522,7 @@ export function BrewBuddy() {
       });
     }, 18000);
     return () => window.clearTimeout(timer);
-  }, [isOpen, itemCount, menuCategories.length, spotlightRec, timeSuggestion]);
+  }, [isBuddyEnabled, isOpen, itemCount, menuCategories.length, spotlightRec, timeSuggestion]);
 
   const handleToggleMute = () => {
     const next = !isMuted;
@@ -361,13 +552,15 @@ export function BrewBuddy() {
       playBuddySfx('celebrate');
       speakBuddyLine(`Added ${rec.product.name}! Great choice!`);
       setAddedFeedback(`Added ${rec.product.name} to cart!`);
+      setIsOpen(false);
+      openCart();
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = window.setTimeout(() => {
         setAddedFeedback(null);
         setEmote('idle');
       }, 2400);
     },
-    [addItem]
+    [addItem, openCart]
   );
 
   const handleAddGroupPlan = useCallback(
@@ -390,53 +583,83 @@ export function BrewBuddy() {
       playBuddySfx('celebrate');
       speakBuddyLine(`${plan.title} added to your cart!`);
       setAddedFeedback(`${plan.title} added (${plan.items.length} items)!`);
+      setIsOpen(false);
+      openCart();
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = window.setTimeout(() => {
         setAddedFeedback(null);
         setEmote('idle');
       }, 2600);
     },
-    [addItem]
+    [addItem, openCart]
   );
+
+  const scrollToPlanItem = useCallback((plan: BuddyGroupPlan, index = 0): boolean => {
+    if (!plan || plan.items.length === 0) return false;
+    const len = plan.items.length;
+    for (let offset = 0; offset < len; offset++) {
+      const targetIdx = (index + offset) % len;
+      const el = document.querySelector<HTMLElement>(
+        `[data-buddy-product-id="${plan.items[targetIdx].product.id}"]`
+      );
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('brew-buddy-card-highlight');
+        window.setTimeout(() => {
+          el.classList.remove('brew-buddy-card-highlight');
+        }, 2600);
+        setJumpIndex((targetIdx + 1) % len);
+        return true;
+      }
+    }
+    return false;
+  }, []);
 
   const handleSelectPeople = (count: number) => {
     setSelectedPeople(count);
     setSelectedMood(null);
+    setSelectedFilter(null);
     setSurpriseRec(null);
+    setJumpIndex(0);
 
     if (huddleTimerRef.current) window.clearTimeout(huddleTimerRef.current);
+
+    const finalizePlan = (plan: BuddyGroupPlan | null) => {
+      setIsHuddling(false);
+      setGroupPlan(plan);
+      if (plan && plan.items.length > 0) {
+        setShowPeopleBanner(true);
+        const foundOnPage = scrollToPlanItem(plan, 0);
+        if (foundOnPage) {
+          setIsOpen(false);
+          setIsTouring(true);
+        } else {
+          // Keep popover open so user sees the picks even if not on menu page
+          setEmote('barista');
+          playBuddySfx('chime');
+          speakBuddyLine(plan.pitch);
+        }
+      } else {
+        setEmote('barista');
+        playBuddySfx('chime');
+      }
+    };
 
     if (count >= 2) {
       setIsHuddling(true);
       setIsTouring(false);
       setGroupPlan(null);
+      setShowPeopleBanner(false);
       setEmote('thinking');
       playBuddySfx('huddle');
       speakBuddyLine(`Hold on! Calling ${count} buddies to show you our picks!`);
       huddleTimerRef.current = window.setTimeout(() => {
-        const plan = buildGroupPlan(menuCategories, count, DEFAULT_BUDDY_SALES_CONFIG);
-        setIsHuddling(false);
-        setGroupPlan(plan);
-        if (plan && plan.items.length > 0) {
-          setIsOpen(false);
-          setIsTouring(true);
-        } else {
-          setEmote('barista');
-          playBuddySfx('chime');
-        }
+        const plan = buildGroupPlan(menuCategories, count, effectiveSalesConfig, 0, inCartProductIds);
+        finalizePlan(plan);
       }, 1100);
     } else {
-      const plan = buildGroupPlan(menuCategories, 1, DEFAULT_BUDDY_SALES_CONFIG);
-      setIsHuddling(false);
-      setGroupPlan(plan);
-      if (plan && plan.items.length > 0) {
-        setIsOpen(false);
-        setIsTouring(true);
-      } else {
-        setEmote('barista');
-        playBuddySfx('chime');
-        if (plan) speakBuddyLine(plan.pitch);
-      }
+      const plan = buildGroupPlan(menuCategories, 1, effectiveSalesConfig, 0, inCartProductIds);
+      finalizePlan(plan);
     }
   };
 
@@ -452,6 +675,7 @@ export function BrewBuddy() {
 
   const handleSelectMood = (mood: BuddyMood) => {
     setSelectedMood(mood);
+    setSelectedFilter(null);
     setSelectedPeople(null);
     setGroupPlan(null);
     setSurpriseRec(null);
@@ -460,13 +684,24 @@ export function BrewBuddy() {
     speakBuddyLine(`Ooh, ${mood} mood! Check these out.`);
   };
 
+  const handleSelectFilter = (filter: BuddyObjectionFilter) => {
+    setSelectedFilter((prev) => (prev === filter ? null : filter));
+    setSelectedMood(null);
+    setSelectedPeople(null);
+    setGroupPlan(null);
+    setSurpriseRec(null);
+    setEmote('barista');
+    playBuddySfx('pop');
+  };
+
   const handleSurpriseMe = () => {
     setSelectedPeople(null);
     setGroupPlan(null);
     setSelectedMood(null);
+    setSelectedFilter(null);
     setEmote('thinking');
     playBuddySfx('pop');
-    const rec = getSurpriseSuggestion(menuCategories, Date.now());
+    const rec = getSurpriseSuggestion(menuCategories, Date.now(), inCartProductIds);
     setSurpriseRec(rec);
     if (rec) {
       setEmote('whisper');
@@ -518,7 +753,7 @@ export function BrewBuddy() {
         const next = !prev;
         if (next) {
           setProactiveBubble(null);
-          setEmote('barista');
+          setEmote(character === 'waiter' ? 'serve' : 'wave');
           playBuddySfx('pop');
           const greeting = timeSuggestion?.pitch ?? 'Welcome to Fizz and Brew! How many people today?';
           speakBuddyLine(greeting);
@@ -550,11 +785,11 @@ export function BrewBuddy() {
   const popoverStyle: React.CSSProperties = isMobile
     ? {}
     : {
-        width: `${effectivePopoverWidth}px`,
-        maxHeight: `${effectivePopoverMaxHeight}px`,
-        left: `${popoverLeft}px`,
-        ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
-      };
+      width: `${effectivePopoverWidth}px`,
+      maxHeight: `${effectivePopoverMaxHeight}px`,
+      left: `${popoverLeft}px`,
+      ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
+    };
 
   const effectiveBubbleWidth = Math.min(isMobile ? 236 : BUBBLE_WIDTH, viewport.w - 24);
   const bubbleLeft = Math.min(
@@ -568,8 +803,67 @@ export function BrewBuddy() {
         items={groupPlan?.items ?? []}
         buddyCount={selectedPeople ?? 1}
         active={isTouring}
+        character={character}
         onComplete={handleTourComplete}
       />
+
+      {/* Sticky Floating Pink Banner for People-Count Picks (never leaves user wondering) */}
+      {showPeopleBanner && groupPlan && groupPlan.items.length > 0 && (
+        <div
+          role="region"
+          aria-label="Brew Buddy group picks"
+          className="fixed top-[74px] left-1/2 -translate-x-1/2 z-[46] w-[calc(100%-20px)] max-w-lg rounded-2xl border-2 border-pink-500 bg-pink-50/95 backdrop-blur-sm px-3 py-2 shadow-[0_0_26px_-2px_rgba(236,72,153,0.55)] text-darkBrown"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="font-body text-xs sm:text-[13px] font-bold text-pink-950 truncate">
+                <Sparkles className="inline h-3.5 w-3.5 text-pink-600 mr-1 -mt-0.5" />
+                Buddy picked {groupPlan.items.length} {groupPlan.items.length === 1 ? 'item' : 'items'} for {groupPlan.peopleCount}{' '}
+                {groupPlan.peopleCount === 1 ? 'person' : 'people'} · Rs. {groupPlan.totalPrice.toLocaleString('en-PK')} (Rs.{' '}
+                {groupPlan.perPersonPrice.toLocaleString('en-PK')}/person)
+              </p>
+              <p className="font-body text-[11px] text-pink-800/90 truncate">
+                {groupPlan.items.map((i) => i.product.name).join(' + ')}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const scrolled = scrollToPlanItem(groupPlan, jumpIndex);
+                  if (!scrolled) {
+                    setIsOpen(true);
+                    setActiveTab('foryou');
+                  }
+                  playBuddySfx('pop');
+                }}
+                className="inline-flex items-center gap-1 rounded-pill border border-pink-400 bg-white px-2.5 py-1 font-body text-xs font-semibold text-pink-900 hover:bg-pink-100 transition-colors"
+              >
+                <ArrowDown className="h-3 w-3" />
+                <span>View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddGroupPlan(groupPlan);
+                  setShowPeopleBanner(false);
+                }}
+                className="rounded-pill bg-pink-600 px-2.5 py-1 font-body text-xs font-semibold text-white hover:bg-pink-700 transition-colors whitespace-nowrap"
+              >
+                Add to Cart
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPeopleBanner(false)}
+                aria-label="Dismiss Buddy picks banner"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-pink-700 hover:bg-pink-200/70 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Smoke Puffs left behind when Buddy dashes */}
       {smokeOrigin && (
         <div
@@ -604,11 +898,11 @@ export function BrewBuddy() {
           isMobile && isOpen
             ? undefined
             : {
-                transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
-                transition: isDashing
-                  ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
-                  : undefined,
-              }
+              transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+              transition: isDashing
+                ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : undefined,
+            }
         }
         className={
           isMobile && isOpen
@@ -616,530 +910,731 @@ export function BrewBuddy() {
             : 'fixed left-0 top-0 z-[35] select-none'
         }
       >
-      {/* Mobile Backdrop Scrim when Open */}
-      {isMobile && isOpen && (
-        <div
-          onClick={() => setIsOpen(false)}
-          className="fixed inset-0 bg-darkBrown/35 backdrop-blur-[1px]"
-          aria-hidden="true"
-        />
-      )}
-      {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
-      {!isOpen && !proactiveBubble && !isDragging && (
-        <button
-          type="button"
-          onClick={() => {
-            const current = AMBIENT_BUBBLES[ambientIndex];
-            setActiveTab(current.tab);
-            setIsOpen(true);
-            setEmote(current.tab === 'trending' ? 'whisper' : 'barista');
-            playBuddySfx('pop');
-            speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
-          }}
-          style={{
-            left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
-            ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
-          }}
-          className="absolute min-w-[148px] sm:min-w-[176px] max-w-[205px] sm:max-w-[240px] whitespace-nowrap rounded-2xl border-2 border-darkBrown bg-white px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-center shadow-[0_8px_20px_-6px_rgba(42,23,11,0.35)] text-darkBrown hover:scale-105 transition-transform cursor-pointer"
-          aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
-        >
-          <span
-            key={ambientIndex}
-            className="block font-body text-xs sm:text-[13px] font-semibold text-darkBrown leading-tight"
-          >
-            {AMBIENT_BUBBLES[ambientIndex].text}
-          </span>
-          {/* Speech bubble tail */}
-          <span
+        {/* Mobile Backdrop Scrim when Open */}
+        {isMobile && isOpen && (
+          <div
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 bg-darkBrown/35 backdrop-blur-[1px]"
             aria-hidden="true"
-            className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-white border-darkBrown ${
-              openAbove
+          />
+        )}
+        {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
+        {!isOpen && !proactiveBubble && !isDragging && (
+          <button
+            type="button"
+            onClick={() => {
+              const current = AMBIENT_BUBBLES[ambientIndex];
+              setActiveTab(current.tab);
+              setIsOpen(true);
+              setEmote(current.tab === 'trending' ? 'whisper' : 'barista');
+              playBuddySfx('pop');
+              speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
+            }}
+            style={{
+              left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
+              ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
+            }}
+            className="absolute min-w-[164px] sm:min-w-[192px] max-w-[230px] sm:max-w-[260px] whitespace-nowrap rounded-2xl border-2 border-pink-500 bg-pink-50 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-center shadow-[0_0_22px_-4px_rgba(236,72,153,0.52)] text-pink-950 hover:scale-105 transition-transform cursor-pointer"
+            aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
+          >
+            <span
+              key={ambientIndex}
+              className="block font-body text-xs sm:text-[13px] font-semibold text-pink-950 leading-tight"
+            >
+              {AMBIENT_BUBBLES[ambientIndex].text}
+            </span>
+            {/* Speech bubble tail */}
+            <span
+              aria-hidden="true"
+              className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-pink-50 border-pink-500 ${openAbove
                 ? '-bottom-[6px] border-r-2 border-b-2'
                 : '-top-[6px] border-l-2 border-t-2'
-            }`}
-          />
-        </button>
-      )}
+                }`}
+            />
+          </button>
+        )}
 
-      {/* Proactive Floating Speech Bubble when Closed */}
-      {!isOpen && proactiveBubble && (
-        <div
-          style={{
-            width: `${effectiveBubbleWidth}px`,
-            left: `${bubbleLeft}px`,
-            ...(openAbove ? { bottom: `${size + 10}px` } : { top: `${size + 10}px` }),
-          }}
-          className="absolute rounded-card border border-hairline bg-white p-3.5 shadow-[0_14px_32px_-8px_rgba(42,23,11,0.35)] text-darkBrown"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-pill bg-primary/30 px-2.5 py-0.5 font-body text-xs font-semibold text-darkBrown">
-              <Sparkles className="h-3.5 w-3.5" />
-              {proactiveBubble.title}
-            </span>
-            <button
-              type="button"
-              onClick={() => setProactiveBubble(null)}
-              aria-label="Dismiss suggestion"
-              className="text-darkBrown/60 hover:text-darkBrown"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="mt-2 font-body text-[13px] font-normal text-darkBrown leading-snug">
-            {proactiveBubble.message}
-          </p>
-          {proactiveBubble.rec && (
-            <div className="mt-2.5 flex items-center gap-2">
+        {/* Proactive Floating Speech Bubble when Closed */}
+        {!isOpen && proactiveBubble && (
+          <div
+            style={{
+              width: `${effectiveBubbleWidth}px`,
+              left: `${bubbleLeft}px`,
+              ...(openAbove ? { bottom: `${size + 10}px` } : { top: `${size + 10}px` }),
+            }}
+            className="absolute rounded-card border-2 border-pink-500 bg-pink-50 p-3.5 shadow-[0_0_24px_-4px_rgba(236,72,153,0.52)] text-darkBrown"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-1 rounded-pill bg-pink-500/15 border border-pink-400/50 px-2.5 py-0.5 font-body text-xs font-semibold text-pink-800">
+                <Sparkles className="h-3.5 w-3.5 text-pink-600" />
+                {proactiveBubble.title}
+              </span>
               <button
                 type="button"
-                onClick={() => {
-                  if (proactiveBubble.rec) handleAddRecommendation(proactiveBubble.rec);
-                  setProactiveBubble(null);
-                }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-pill bg-primary px-3 py-2 font-body text-xs font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
+                onClick={() => setProactiveBubble(null)}
+                aria-label="Dismiss suggestion"
+                className="text-pink-700/70 hover:text-pink-900"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add · Rs. {proactiveBubble.rec.variant.price}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProactiveBubble(null);
-                  setIsOpen(true);
-                }}
-                className="rounded-pill border border-hairline bg-warmWhite px-3 py-2 font-body text-xs font-semibold text-darkBrown hover:border-darkBrown"
-              >
-                More
+                <X className="h-4 w-4" />
               </button>
             </div>
-          )}
-        </div>
-      )}
+            <p className="mt-2 font-body text-[13px] font-normal text-pink-950 leading-snug">
+              {proactiveBubble.message}
+            </p>
+            {proactiveBubble.rec && (
+              <div className="mt-2.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (proactiveBubble.rec) handleAddRecommendation(proactiveBubble.rec);
+                    setProactiveBubble(null);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-pill bg-pink-600 px-3 py-2 font-body text-xs font-semibold text-white hover:bg-pink-700 transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add · Rs. {proactiveBubble.rec.variant.price}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProactiveBubble(null);
+                    setIsOpen(true);
+                  }}
+                  className="rounded-pill border border-pink-400 bg-white px-3 py-2 font-body text-xs font-semibold text-pink-900 hover:bg-pink-100"
+                >
+                  More
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
-      {/* Interactive Sales Popover (Compact Bottom Sheet on Mobile, Floating Popover on Desktop) */}
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Brew Buddy Sales Assistant"
-          style={popoverStyle}
-          className={
-            isMobile
-              ? 'fixed inset-x-2.5 bottom-2.5 mx-auto flex max-w-[390px] max-h-[62dvh] flex-col overflow-hidden rounded-2xl border border-hairline bg-warmWhite p-2.5 shadow-[0_18px_40px_-10px_rgba(42,23,11,0.45)] text-darkBrown'
-              : 'absolute flex flex-col overflow-hidden rounded-card border border-hairline bg-warmWhite p-3.5 shadow-[0_18px_40px_-10px_rgba(42,23,11,0.42)] text-darkBrown'
-          }
-        >
-          {/* Mobile Sheet Handle */}
-          {isMobile && (
-            <div className="mx-auto mb-1.5 h-1 w-9 rounded-full bg-hairline shrink-0" aria-hidden="true" />
-          )}
+        {/* Interactive Sales Popover (Compact Bottom Sheet on Mobile, Floating Popover on Desktop) */}
+        {isOpen && (
+          <div
+            role="dialog"
+            aria-label="Brew Buddy Sales Assistant"
+            style={popoverStyle}
+            className={
+              isMobile
+                ? 'fixed inset-x-2.5 bottom-2.5 mx-auto flex max-w-[390px] max-h-[62dvh] flex-col overflow-hidden rounded-2xl border border-hairline bg-warmWhite p-2.5 shadow-[0_18px_40px_-10px_rgba(42,23,11,0.45)] text-darkBrown'
+                : 'absolute flex flex-col overflow-hidden rounded-card border border-hairline bg-warmWhite p-3.5 shadow-[0_18px_40px_-10px_rgba(42,23,11,0.42)] text-darkBrown'
+            }
+          >
+            {/* Mobile Sheet Handle */}
+            {isMobile && (
+              <div className="mx-auto mb-1.5 h-1 w-9 rounded-full bg-hairline shrink-0" aria-hidden="true" />
+            )}
 
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 pb-2 sm:pb-2.5 border-b border-hairline shrink-0">
-            <div className="flex items-center gap-2">
-              {isMobile ? (
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white border border-hairline p-0.5 shrink-0">
-                  <BrewBuddySvg emote={emote} isActive className="h-full w-full" />
-                </span>
-              ) : (
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-darkBrown p-1 shrink-0">
-                  <img
-                    src="/images/logo-mark-cream.png"
-                    alt="Fizz & Brew"
-                    className="h-full w-full object-contain"
-                  />
-                </span>
-              )}
-              <div>
-                <p className="font-label text-sm sm:text-base uppercase tracking-wider text-darkBrown leading-none">
-                  Brew Buddy
-                </p>
-                <p className="font-body text-[11px] sm:text-xs text-darkBrown/75 leading-tight mt-0.5">
-                  Your Waiter · Order Here
-                </p>
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {isMobile ? (
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white border border-hairline p-0.5 shrink-0">
+                    <BrewBuddySvg emote={emote} character={character} isActive className="h-full w-full" />
+                  </span>
+                ) : (
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-darkBrown p-1 shrink-0">
+                    <img
+                      src="/images/logo-mark-cream.png"
+                      alt="Fizz & Brew"
+                      className="h-full w-full object-contain"
+                    />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="font-label text-xs sm:text-sm uppercase tracking-wider text-darkBrown leading-none truncate">
+                    Brew Buddy
+                  </p>
+                  <p className="font-body text-[10px] text-pink-700 font-medium leading-tight mt-0.5 truncate">
+                    Cafe Order Buddy · Combos &amp; Deals
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  aria-label={isMuted ? 'Unmute Brew Buddy voice' : 'Mute Brew Buddy voice'}
+                  title={isMuted ? 'Unmute voice' : 'Mute voice'}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-white text-darkBrown hover:border-darkBrown transition-colors"
+                >
+                  {isMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close assistant"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-white text-darkBrown hover:border-darkBrown transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+
+            {/* Sales Mode Tabs */}
+            <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-pill bg-white p-0.5 border border-hairline shrink-0">
               <button
                 type="button"
-                onClick={handleToggleMute}
-                aria-label={isMuted ? 'Unmute Brew Buddy voice' : 'Mute Brew Buddy voice'}
-                title={isMuted ? 'Unmute voice' : 'Mute voice'}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline bg-white text-darkBrown hover:border-darkBrown transition-colors"
+                onClick={() => setActiveTab('foryou')}
+                className={`inline-flex items-center justify-center gap-1 rounded-pill py-1 font-body text-[11px] font-semibold transition-colors ${activeTab === 'foryou'
+                  ? 'bg-darkBrown text-warmWhite'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
+                  }`}
               >
-                {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                <Users className="h-3 w-3" />
+                <span>For You</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close assistant"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline bg-white text-darkBrown hover:border-darkBrown transition-colors"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Sales Mode Tabs */}
-          <div className="mt-2 sm:mt-2.5 grid grid-cols-3 gap-1 rounded-pill bg-white p-0.5 sm:p-1 border border-hairline shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('foryou')}
-              className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-pill py-1 sm:py-1.5 font-body text-[11px] sm:text-xs font-semibold transition-colors ${
-                activeTab === 'foryou'
-                  ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/80 hover:text-darkBrown'
-              }`}
-            >
-              <Users className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              <span>For You</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('trending');
-                setEmote('whisper');
-                playBuddySfx('pop');
-              }}
-              className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-pill py-1 sm:py-1.5 font-body text-[11px] sm:text-xs font-semibold transition-colors ${
-                activeTab === 'trending'
-                  ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/80 hover:text-darkBrown'
-              }`}
-            >
-              <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              <span>Trending</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('combos');
-                setEmote('barista');
-                playBuddySfx('pop');
-              }}
-              className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-pill py-1 sm:py-1.5 font-body text-[11px] sm:text-xs font-semibold transition-colors ${
-                activeTab === 'combos'
-                  ? 'bg-darkBrown text-warmWhite'
-                  : 'text-darkBrown/80 hover:text-darkBrown'
-              }`}
-            >
-              <Package className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-              <span>Combos</span>
-            </button>
-          </div>
-
-          {/* Added Feedback Banner */}
-          {addedFeedback && (
-            <div className="mt-2 flex items-center justify-between rounded-faq bg-[#E6F4EA] border border-[#1E7E45]/30 px-2.5 py-1.5 text-xs font-medium text-[#14532D] shrink-0">
-              <span className="truncate">{addedFeedback}</span>
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
-                  openCart();
+                  setActiveTab('trending');
+                  setEmote('whisper');
+                  playBuddySfx('pop');
                 }}
-                className="ml-2 shrink-0 underline font-semibold"
+                className={`inline-flex items-center justify-center gap-1 rounded-pill py-1 font-body text-[11px] font-semibold transition-colors ${activeTab === 'trending'
+                  ? 'bg-darkBrown text-warmWhite'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
+                  }`}
               >
-                Cart ({itemCount})
+                <Flame className="h-3 w-3" />
+                <span>Trending</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('combos');
+                  setEmote('barista');
+                  playBuddySfx('pop');
+                }}
+                className={`inline-flex items-center justify-center gap-1 rounded-pill py-1 font-body text-[11px] font-semibold transition-colors ${activeTab === 'combos'
+                  ? 'bg-darkBrown text-warmWhite'
+                  : 'text-darkBrown/80 hover:text-darkBrown'
+                  }`}
+              >
+                <Package className="h-3 w-3" />
+                <span>Combos</span>
               </button>
             </div>
-          )}
 
-          {/* Scrollable Body */}
-          <div className="mt-2 sm:mt-2.5 flex-1 overflow-y-auto pr-0.5 space-y-2 sm:space-y-2.5">
-            {activeTab === 'foryou' && (
-              <>
-                {/* How many people? */}
-                <div className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3">
-                  <p className="font-body text-xs sm:text-[13px] font-semibold text-darkBrown">
-                    How many people today?
-                  </p>
-                  <div className="mt-1.5 sm:mt-2 grid grid-cols-4 gap-1.5">
-                    {[1, 2, 3, 4].map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => handleSelectPeople(num)}
-                        className={`rounded-pill border py-1 sm:py-1.5 font-body text-xs sm:text-[13px] font-semibold transition-colors ${
-                          selectedPeople === num
-                            ? 'border-darkBrown bg-primary text-darkBrown'
-                            : 'border-hairline bg-warmWhite/60 text-darkBrown hover:border-darkBrown'
-                        }`}
-                      >
-                        {num === 4 ? '4+' : num}
-                      </button>
-                    ))}
+            {/* Added Feedback Banner */}
+            {addedFeedback && (
+              <div className="mt-2 flex items-center justify-between rounded-faq bg-[#E6F4EA] border border-[#1E7E45]/30 px-2.5 py-1.5 text-xs font-medium text-[#14532D] shrink-0">
+                <span className="truncate">{addedFeedback}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    openCart();
+                  }}
+                  className="ml-2 shrink-0 underline font-semibold"
+                >
+                  Cart ({itemCount})
+                </button>
+              </div>
+            )}
+
+            {/* Scrollable Body */}
+            <div className="mt-2 sm:mt-2.5 flex-1 overflow-y-auto pr-0.5 space-y-2 sm:space-y-2.5">
+              {activeTab === 'foryou' && (
+                <>
+                  {/* Friendly Onboarding Intro (Compact) */}
+                  <div className="rounded-lg border border-pink-400/70 bg-pink-50 px-2 py-1">
+                    <p className="font-body text-[10.5px] text-pink-950 leading-tight">
+                      <Sparkles className="inline h-3 w-3 text-pink-600 mr-1 -mt-0.5" />
+                      <span className="font-semibold">Order Buddy:</span> Pick people or mood for instant combos!
+                    </p>
                   </div>
-                  {!isHuddling && groupPlan && (
-                    <div className="mt-2 sm:mt-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-primary bg-primary/25 px-2.5 py-1.5 sm:px-3 sm:py-2">
-                      <div>
-                        <p className="font-body text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-darkBrown/75">
-                          Split for {groupPlan.peopleCount} {groupPlan.peopleCount === 1 ? 'person' : 'people'}
-                        </p>
-                        <p className="font-body text-sm sm:text-base font-bold text-darkBrown leading-tight">
-                          Rs. {groupPlan.perPersonPrice.toLocaleString('en-PK')} / person
-                        </p>
+
+                  {/* Free Delivery Progress Bar */}
+                  {freeDeliveryThresholdRs > 0 && (
+                    <div className="rounded-faq border border-hairline bg-white p-2.5">
+                      <div className="flex items-center justify-between text-[11px] sm:text-xs font-body font-semibold text-darkBrown">
+                        <span>
+                          {subtotal >= freeDeliveryThresholdRs
+                            ? 'FREE delivery unlocked!'
+                            : `Add Rs. ${Math.max(0, Math.round(freeDeliveryThresholdRs - subtotal)).toLocaleString('en-PK')} more for FREE delivery`}
+                        </span>
+                        <span className="text-darkBrown/75">
+                          {Math.min(100, Math.round((subtotal / freeDeliveryThresholdRs) * 100))}%
+                        </span>
                       </div>
-                      <span className="rounded-pill bg-darkBrown px-2 py-0.5 sm:px-2.5 sm:py-1 font-body text-[11px] sm:text-xs font-semibold text-warmWhite shrink-0">
-                        Total Rs. {groupPlan.totalPrice.toLocaleString('en-PK')}
-                      </span>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-warmWhite border border-hairline/60">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all duration-300"
+                          style={{
+                            width: `${Math.min(100, Math.round((subtotal / freeDeliveryThresholdRs) * 100))}%`,
+                          }}
+                        />
+                      </div>
                     </div>
                   )}
-                </div>
 
-                {/* Multi-Buddy Huddle Animation */}
-                <BrewBuddyHuddle count={selectedPeople ?? 2} active={isHuddling} />
-
-                {/* Group Plan Result */}
-                {!isHuddling && groupPlan && (
-                  <div className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3 space-y-1.5 sm:space-y-2">
+                  {/* How many people? (Compact inline selector) */}
+                  <div className="rounded-xl border border-hairline bg-white px-2.5 py-1.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-body text-[13px] sm:text-sm font-semibold text-darkBrown">
-                        {groupPlan.title}
+                      <p className="font-body text-[11px] font-semibold text-darkBrown shrink-0">
+                        People:
                       </p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-pill bg-primary/35 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-semibold text-darkBrown">
-                          {groupPlan.savingsLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextSeed = groupSeed + 1;
-                            setGroupSeed(nextSeed);
-                            const refreshed = buildGroupPlan(
-                              menuCategories,
-                              groupPlan.peopleCount,
-                              DEFAULT_BUDDY_SALES_CONFIG,
-                              nextSeed
-                            );
-                            if (refreshed) setGroupPlan(refreshed);
-                            playBuddySfx('pop');
-                          }}
-                          aria-label="New group combo"
-                          title="Try another combo"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
-                        >
-                          <RefreshCw className="h-3 w-3" />
-                        </button>
+                      <div className="grid grid-cols-4 gap-1 flex-1 max-w-[180px]">
+                        {[1, 2, 3, 4].map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => handleSelectPeople(num)}
+                            className={`rounded-pill border py-0.5 font-body text-[11px] font-semibold transition-colors ${selectedPeople === num
+                              ? 'border-darkBrown bg-primary text-darkBrown'
+                              : 'border-hairline bg-warmWhite/60 text-darkBrown hover:border-darkBrown'
+                              }`}
+                          >
+                            {num === 4 ? '4+' : num}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                    <p className="font-body text-xs sm:text-[13px] text-darkBrown/85 leading-snug">
-                      {groupPlan.pitch}
-                    </p>
-                    <ul className="space-y-1 sm:space-y-1.5">
-                      {groupPlan.items.map((item) => (
-                        <li
-                          key={item.id}
-                          className="flex items-center justify-between text-xs sm:text-[13px] font-body border-t border-hairline/60 pt-1 sm:pt-1.5"
-                        >
-                          <span className="truncate font-medium">{item.product.name}</span>
-                          <span className="ml-2 shrink-0 text-darkBrown/80">
-                            Rs. {item.variant.price}
+                    {!isHuddling && groupPlan && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-pink-500/80 bg-pink-100/80 px-2 py-1 shadow-[0_0_12px_-4px_rgba(236,72,153,0.35)]">
+                        <p className="font-body text-[11px] font-bold text-pink-950 truncate">
+                          Rs. {groupPlan.perPersonPrice.toLocaleString('en-PK')}/person
+                          <span className="ml-1 font-medium text-pink-800">
+                            ({groupPlan.peopleCount}p)
                           </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <button
-                      type="button"
-                      onClick={() => handleAddGroupPlan(groupPlan)}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
-                    >
-                      <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      <span>Add Combo · Rs. {groupPlan.totalPrice}</span>
-                    </button>
+                        </p>
+                        <span className="rounded-pill bg-pink-600 px-2 py-0.5 font-body text-[10px] font-semibold text-white shrink-0">
+                          Total Rs. {groupPlan.totalPrice.toLocaleString('en-PK')}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                )}
 
-                {/* Mood Chips + Surprise Me */}
-                <div className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3">
-                  <div className="flex items-center justify-between">
-                    <p className="font-body text-xs sm:text-[13px] font-semibold text-darkBrown">
-                      Or pick your mood
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleSurpriseMe}
-                      className="inline-flex items-center gap-1 font-body text-[11px] sm:text-xs font-semibold text-darkBrown underline hover:opacity-80"
-                    >
-                      <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                      Surprise Me
-                    </button>
-                  </div>
-                  <div className="mt-1.5 sm:mt-2 grid grid-cols-4 gap-1.5">
-                    {MOOD_OPTIONS.map((m) => (
+                  {/* Multi-Buddy Huddle Animation */}
+                  <BrewBuddyHuddle count={selectedPeople ?? 2} active={isHuddling} character={character} />
+
+                  {/* Group Plan Result */}
+                  {!isHuddling && groupPlan && (
+                    <div className="rounded-faq border-2 border-pink-500 bg-pink-50 p-2.5 sm:p-3 space-y-1.5 sm:space-y-2 shadow-[0_0_22px_-4px_rgba(236,72,153,0.45)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-body text-[13px] sm:text-sm font-semibold text-pink-950">
+                          {groupPlan.title}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-pill bg-pink-500/15 border border-pink-400/50 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-semibold text-pink-800">
+                            {groupPlan.savingsLabel}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextSeed = groupSeed + 1;
+                              setGroupSeed(nextSeed);
+                              const refreshed = buildGroupPlan(
+                                menuCategories,
+                                groupPlan.peopleCount,
+                                effectiveSalesConfig,
+                                nextSeed,
+                                inCartProductIds
+                              );
+                              if (refreshed) setGroupPlan(refreshed);
+                              playBuddySfx('pop');
+                            }}
+                            aria-label="New group combo"
+                            title="Try another combo"
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-400 bg-white text-pink-800 hover:border-pink-600 transition-colors"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="font-body text-xs sm:text-[13px] text-pink-950/90 leading-snug">
+                        {groupPlan.pitch}
+                      </p>
+                      <ul className="space-y-1 sm:space-y-1.5">
+                        {groupPlan.items.map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-body border-t border-pink-200 pt-1 sm:pt-1.5"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <BuddyItemThumb
+                                imageUrl={item.product.imageUrl}
+                                name={item.product.name}
+                                className="h-7 w-7 rounded-lg"
+                              />
+                              <span className="truncate font-medium text-pink-950">{item.product.name}</span>
+                            </div>
+                            <span className="shrink-0 text-pink-900/80">
+                              Rs. {item.variant.price}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                       <button
-                        key={m.id}
                         type="button"
-                        onClick={() => handleSelectMood(m.id)}
-                        className={`rounded-pill border py-1 sm:py-1.5 font-body text-[11px] sm:text-xs font-semibold transition-colors ${
-                          selectedMood === m.id
+                        onClick={() => handleAddGroupPlan(groupPlan)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-pink-600 py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-white hover:bg-pink-700 transition-colors"
+                      >
+                        <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        <span>Add Combo · Rs. {groupPlan.totalPrice}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Mood Chips + Surprise Me */}
+                  <div className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3">
+                    <div className="flex items-center justify-between">
+                      <p className="font-body text-xs sm:text-[13px] font-semibold text-darkBrown">
+                        Or pick your mood
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleSurpriseMe}
+                        className="inline-flex items-center gap-1 font-body text-[11px] sm:text-xs font-semibold text-darkBrown underline hover:opacity-80"
+                      >
+                        <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        Surprise Me
+                      </button>
+                    </div>
+                    <div className="mt-1.5 sm:mt-2 grid grid-cols-4 gap-1.5">
+                      {MOOD_OPTIONS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectMood(m.id)}
+                          className={`rounded-pill border py-1 sm:py-1.5 font-body text-[11px] sm:text-xs font-semibold transition-colors ${selectedMood === m.id
                             ? 'border-darkBrown bg-darkBrown text-warmWhite'
                             : 'border-hairline bg-warmWhite/60 text-darkBrown hover:border-darkBrown'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Mood or Surprise or Time-of-Day Recommendation Cards */}
-                {moodRecs.map((rec) => (
-                  <RecommendationCard
-                    key={rec.id}
-                    rec={rec}
-                    onAdd={handleAddRecommendation}
-                  />
-                ))}
-
-                {surpriseRec && (
-                  <RecommendationCard
-                    rec={surpriseRec}
-                    onAdd={handleAddRecommendation}
-                    onRefresh={handleSurpriseMe}
-                  />
-                )}
-
-                {!groupPlan && !isHuddling && moodRecs.length === 0 && !surpriseRec && timeSuggestion && (
-                  <RecommendationCard
-                    rec={timeSuggestion}
-                    onAdd={handleAddRecommendation}
-                    onRefresh={handleSurpriseMe}
-                  />
-                )}
-              </>
-            )}
-
-            {activeTab === 'trending' && (
-              <>
-                {spotlightRec && (
-                  <RecommendationCard
-                    rec={spotlightRec}
-                    onAdd={handleAddRecommendation}
-                    onRefresh={() => {
-                      setSpotlightSeed((s) => s + 1);
-                      playBuddySfx('pop');
-                    }}
-                  />
-                )}
-                {demandingRecs.map((rec) => (
-                  <RecommendationCard
-                    key={rec.id}
-                    rec={rec}
-                    onAdd={handleAddRecommendation}
-                    onRefresh={() => {
-                      setDemandingSeed((s) => s + 1);
-                      playBuddySfx('pop');
-                    }}
-                  />
-                ))}
-                {!spotlightRec && demandingRecs.length === 0 && (
-                  <p className="text-xs text-darkBrown/70 text-center py-4">
-                    Menu is loading — tap View Menu below!
-                  </p>
-                )}
-              </>
-            )}
-
-            {activeTab === 'combos' && (
-              <>
-                {comboPlans.map((plan) => (
-                  <div
-                    key={plan.title}
-                    className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3 space-y-1.5 sm:space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-body text-[13px] sm:text-sm font-semibold text-darkBrown">
-                        {plan.title}
-                      </p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-pill bg-primary/35 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-semibold text-darkBrown">
-                          {plan.savingsLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setComboSeeds((prev) => ({
-                              ...prev,
-                              [plan.peopleCount]: (prev[plan.peopleCount] ?? 0) + 1,
-                            }));
-                            playBuddySfx('pop');
-                          }}
-                          aria-label={`Refresh ${plan.title}`}
-                          title="New combo suggestion"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+                            }`}
                         >
-                          <RefreshCw className="h-3 w-3" />
+                          {m.label}
                         </button>
-                      </div>
+                      ))}
                     </div>
-                    <p className="font-body text-xs sm:text-[13px] text-darkBrown/80 leading-snug">
-                      {plan.items.map((i) => i.product.name).join(' + ')}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => handleAddGroupPlan(plan)}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
-                    >
-                      <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      <span>Add · Rs. {plan.totalPrice} (Rs. {plan.perPersonPrice}/person)</span>
-                    </button>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {OBJECTION_FILTERS.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => handleSelectFilter(f.id)}
+                          className={`rounded-pill border px-2.5 py-0.5 font-body text-[10px] sm:text-[11px] font-semibold transition-colors ${selectedFilter === f.id
+                            ? 'border-darkBrown bg-primary text-darkBrown'
+                            : 'border-hairline bg-warmWhite/60 text-darkBrown/80 hover:border-darkBrown'
+                            }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </>
-            )}
-          </div>
 
-          {/* Footer Quick Links */}
-          <div className="mt-2 sm:mt-2.5 pt-2 border-t border-hairline shrink-0">
-            <div className="grid grid-cols-[1.3fr_1fr_0.9fr] sm:grid-cols-2 gap-1.5">
-              <Link
-                href="/#menu"
-                onClick={() => setIsOpen(false)}
-                className="sm:col-span-2 inline-flex min-h-[34px] sm:min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-pill bg-darkBrown px-2.5 sm:px-3 font-body text-xs sm:text-[13px] font-semibold text-warmWhite hover:opacity-90 transition-opacity"
-              >
-                <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                <span className="truncate">{isMobile ? 'Menu' : 'Browse Full Menu'}</span>
-              </Link>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[34px] sm:min-h-[36px] items-center justify-center gap-1 rounded-pill bg-[#1E7E45] px-2 sm:px-2.5 font-body text-xs font-semibold text-white hover:bg-[#166534] transition-colors"
-              >
-                <span>WhatsApp</span>
-              </a>
-              <a
-                href={phoneHref}
-                className="inline-flex min-h-[34px] sm:min-h-[36px] items-center justify-center gap-1 rounded-pill border border-hairline bg-white px-2 sm:px-2.5 font-body text-xs font-semibold text-darkBrown hover:border-darkBrown transition-colors"
-              >
-                <Phone className="h-3.5 w-3.5 shrink-0" />
-                <span>Call</span>
-              </a>
+                  {/* Mood, Filter, Surprise or Time-of-Day Recommendation Cards */}
+                  {objectionRecs.map((rec) => (
+                    <RecommendationCard
+                      key={rec.id}
+                      rec={rec}
+                      onAdd={handleAddRecommendation}
+                    />
+                  ))}
+
+                  {moodRecs.map((rec) => (
+                    <RecommendationCard
+                      key={rec.id}
+                      rec={rec}
+                      onAdd={handleAddRecommendation}
+                    />
+                  ))}
+
+                  {surpriseRec && (
+                    <RecommendationCard
+                      rec={surpriseRec}
+                      onAdd={handleAddRecommendation}
+                      onRefresh={handleSurpriseMe}
+                    />
+                  )}
+
+                  {!groupPlan &&
+                    !isHuddling &&
+                    moodRecs.length === 0 &&
+                    objectionRecs.length === 0 &&
+                    !surpriseRec &&
+                    timeSuggestion && (
+                      <RecommendationCard
+                        rec={timeSuggestion}
+                        onAdd={handleAddRecommendation}
+                        onRefresh={handleSurpriseMe}
+                      />
+                    )}
+                </>
+              )}
+
+              {activeTab === 'trending' && (
+                <>
+                  {spotlightRec && (
+                    <RecommendationCard
+                      rec={spotlightRec}
+                      onAdd={handleAddRecommendation}
+                      onRefresh={() => {
+                        setSpotlightSeed((s) => s + 1);
+                        playBuddySfx('pop');
+                      }}
+                    />
+                  )}
+                  {demandingRecs.map((rec) => (
+                    <RecommendationCard
+                      key={rec.id}
+                      rec={rec}
+                      onAdd={handleAddRecommendation}
+                      onRefresh={() => {
+                        setDemandingSeed((s) => s + 1);
+                        playBuddySfx('pop');
+                      }}
+                    />
+                  ))}
+                  {!spotlightRec && demandingRecs.length === 0 && (
+                    <p className="text-xs text-darkBrown/70 text-center py-4">
+                      Menu is loading — tap View Menu below!
+                    </p>
+                  )}
+                </>
+              )}
+
+              {activeTab === 'combos' && (
+                <>
+                  {comboPlans.map((plan) => (
+                    <div
+                      key={plan.title}
+                      className="rounded-faq border-2 border-pink-400/80 bg-pink-50/90 p-2.5 sm:p-3 space-y-1.5 sm:space-y-2 shadow-[0_0_18px_-4px_rgba(236,72,153,0.38)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-body text-[13px] sm:text-sm font-semibold text-pink-950">
+                          {plan.title}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-pill bg-pink-500/15 border border-pink-400/50 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-semibold text-pink-800">
+                            {plan.savingsLabel}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setComboSeeds((prev) => ({
+                                ...prev,
+                                [plan.peopleCount]: (prev[plan.peopleCount] ?? 0) + 1,
+                              }));
+                              playBuddySfx('pop');
+                            }}
+                            aria-label={`Refresh ${plan.title}`}
+                            title="New combo suggestion"
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-400 bg-white text-pink-800 hover:border-pink-600 transition-colors"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {plan.items.map((item) => (
+                          <span
+                            key={item.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white/85 border border-pink-200 px-1.5 py-0.5 text-[11px] font-medium text-pink-950"
+                          >
+                            <BuddyItemThumb
+                              imageUrl={item.product.imageUrl}
+                              name={item.product.name}
+                              className="h-5 w-5 rounded"
+                            />
+                            <span className="truncate max-w-[130px]">{item.product.name}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAddGroupPlan(plan)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-pink-600 py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-white hover:bg-pink-700 transition-colors"
+                      >
+                        <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        <span>Add · Rs. {plan.totalPrice} (Rs. {plan.perPersonPrice}/person)</span>
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            {/* Footer Quick Links (Single compact row) */}
+            <div className="mt-1.5 pt-1.5 border-t border-hairline shrink-0">
+              <div className="grid grid-cols-[1.2fr_1fr_0.9fr] gap-1.5">
+                <Link
+                  href="/#menu"
+                  onClick={() => setIsOpen(false)}
+                  className="inline-flex min-h-[30px] items-center justify-center gap-1 rounded-pill bg-darkBrown px-2 font-body text-[11px] font-semibold text-warmWhite hover:opacity-90 transition-opacity"
+                >
+                  <ShoppingBag className="h-3 w-3 shrink-0" />
+                  <span className="truncate">Menu</span>
+                </Link>
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[30px] items-center justify-center gap-1 rounded-pill bg-[#1E7E45] px-2 font-body text-[11px] font-semibold text-white hover:bg-[#166534] transition-colors"
+                >
+                  <span>WhatsApp</span>
+                </a>
+                <a
+                  href={phoneHref}
+                  className="inline-flex min-h-[30px] items-center justify-center gap-1 rounded-pill border border-hairline bg-white px-2 font-body text-[11px] font-semibold text-darkBrown hover:border-darkBrown transition-colors"
+                >
+                  <Phone className="h-3 w-3 shrink-0" />
+                  <span>Call</span>
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Draggable Animated Mascot Button (hidden on mobile while sheet is open) */}
-      {!(isMobile && isOpen) && (
-        <button
-          type="button"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          aria-label={isOpen ? 'Close Brew Buddy' : 'Open Brew Buddy sales assistant (drag to move)'}
-          aria-expanded={isOpen}
-          style={{ width: `${size}px`, height: `${size}px` }}
-          className={`group relative flex items-center justify-center touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full ${
-            isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab hover:scale-105'
-          } transition-transform duration-150`}
-        >
-          <BrewBuddySvg emote={emote} isActive={isDragging || isOpen} />
-        </button>
-      )}
-    </div>
+        {/* Draggable Animated Mascot Button with Click-Toggled Attire (Left) & Emotes (Orbit) */}
+        {!(isMobile && isOpen) && (
+          <div
+            style={{ width: `${size}px`, height: `${size}px` }}
+            className="relative flex items-center justify-center"
+          >
+            {/* Toggle button to open/close Faces & Emotes dock */}
+            {!isDragging && !isOpen && !showOrbitControls && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setShowOrbitControls(true)}
+                aria-label="Customize Buddy style & emotes"
+                aria-expanded={false}
+                title="Customize Buddy style & emotes"
+                className="absolute -top-1 -right-1 z-30 inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-400 bg-white text-pink-700 shadow-sm transition-all duration-150 hover:bg-pink-50 hover:scale-110"
+              >
+                <Sparkles className="h-3 w-3" />
+              </button>
+            )}
+
+            {/* 2-Line Click-Toggled Dock: Row 1 = 3 Faces (+ X), Row 2 = 6 Emotes — placed opposite speech bubble */}
+            {!isDragging && !isOpen && showOrbitControls && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                style={{
+                  left: `${Math.min(Math.max(12 - pos.x, size / 2 - 115), viewport.w - 242 - pos.x)}px`,
+                  ...(openAbove ? { top: `${size + 8}px` } : { bottom: `${size + 8}px` }),
+                }}
+                className="absolute z-30 flex flex-col gap-1.5 rounded-2xl border border-pink-300 bg-warmWhite/95 backdrop-blur-sm p-1.5 shadow-[0_10px_24px_-6px_rgba(42,23,11,0.3)]"
+              >
+                {/* Line 1: 3 Faces together + Close (X) */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1" role="group" aria-label="Buddy faces">
+                    {CHARACTER_OPTIONS.map((charItem) => {
+                      const active = character === charItem.id;
+                      const Icon = charItem.Icon;
+                      return (
+                        <button
+                          key={`char-${charItem.id}`}
+                          type="button"
+                          onClick={() => handleSelectCharacter(charItem.id)}
+                          aria-label={charItem.label}
+                          aria-pressed={active}
+                          title={`Face: ${charItem.label}`}
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-all ${active
+                              ? 'border-darkBrown bg-darkBrown text-primary scale-105'
+                              : 'border-hairline bg-white text-darkBrown/80 hover:border-darkBrown hover:text-darkBrown'
+                            }`}
+                        >
+                          <Icon className="h-3 w-3" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOrbitControls(false)}
+                    aria-label="Close Buddy styles & emotes"
+                    title="Close"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-400 bg-pink-600 text-white hover:bg-pink-700 transition-colors shrink-0"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+
+                {/* Line 2: 6 Emotes / Physical Gestures */}
+                <div className="flex items-center gap-1 pt-1 border-t border-hairline/70" role="group" aria-label="Buddy gestures">
+                  {EMOTE_OPTIONS.map((emoteItem) => {
+                    const active = emote === emoteItem.id;
+                    const Icon = emoteItem.Icon;
+                    return (
+                      <button
+                        key={`emote-${emoteItem.id}`}
+                        type="button"
+                        onClick={() => handleTriggerEmote(emoteItem.id)}
+                        aria-label={emoteItem.label}
+                        aria-pressed={active}
+                        title={`Gesture: ${emoteItem.label}`}
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition-all ${active
+                            ? 'border-darkBrown bg-primary text-darkBrown scale-105'
+                            : 'border-hairline bg-white text-darkBrown/80 hover:border-darkBrown hover:text-darkBrown'
+                          }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              aria-label={
+                isOpen
+                  ? 'Close Brew Buddy'
+                  : 'Open Brew Buddy — Your Cafe Order Buddy (picks combos & deals for you, drag to move)'
+              }
+              title="Brew Buddy — Your Cafe Order Buddy (picks combos & deals)"
+              aria-expanded={isOpen}
+              style={{ width: `${size}px`, height: `${size}px` }}
+              className={`group relative flex items-center justify-center touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full ${isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab hover:scale-105'
+                } transition-transform duration-150`}
+            >
+              <BrewBuddySvg emote={emote} character={character} isActive={isDragging || isOpen} />
+            </button>
+          </div>
+        )}
+      </div>
     </>
+  );
+}
+
+function BuddyItemThumb({
+  imageUrl,
+  name,
+  className = 'h-9 w-9 rounded-lg',
+}: {
+  imageUrl?: string | null;
+  name: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = resolveAssetUrl(imageUrl);
+  if (!src || failed) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`inline-flex items-center justify-center bg-pink-100 border border-pink-300/70 text-pink-700 shrink-0 ${className}`}
+      >
+        <Coffee className="h-3.5 w-3.5" />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={name}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`object-cover border border-pink-300/70 bg-white shrink-0 ${className}`}
+    />
   );
 }
 
@@ -1153,13 +1648,13 @@ function RecommendationCard({
   onRefresh?: () => void;
 }) {
   return (
-    <div className="rounded-faq border border-hairline bg-white p-2.5 sm:p-3 space-y-1.5 sm:space-y-2">
+    <div className="rounded-faq border-2 border-pink-500/80 bg-pink-50/90 p-2.5 sm:p-3 space-y-1.5 sm:space-y-2 shadow-[0_0_20px_-4px_rgba(236,72,153,0.42)]">
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-pill bg-primary/35 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-semibold text-darkBrown">
+        <span className="rounded-pill bg-red-100 border border-red-400/80 px-2 py-0.5 sm:px-2.5 font-body text-[11px] sm:text-xs font-bold text-red-700">
           {rec.badge}
         </span>
         <div className="flex items-center gap-1.5">
-          <span className="font-body text-xs sm:text-[13px] font-semibold text-darkBrown">
+          <span className="font-body text-xs sm:text-[13px] font-semibold text-pink-950">
             Rs. {rec.variant.price}
           </span>
           {onRefresh && (
@@ -1168,24 +1663,31 @@ function RecommendationCard({
               onClick={onRefresh}
               aria-label="New suggestion"
               title="Try another suggestion"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-400 bg-white text-pink-800 hover:border-pink-600 transition-colors"
             >
               <RefreshCw className="h-3 w-3" />
             </button>
           )}
         </div>
       </div>
-      <p className="font-body text-[13px] sm:text-sm font-semibold text-darkBrown leading-snug">
-        {rec.product.name}
-        <span className="ml-1.5 font-normal text-[11px] sm:text-xs text-darkBrown/75">
-          ({rec.variant.name})
-        </span>
-      </p>
-      <p className="font-body text-xs sm:text-[13px] text-darkBrown/85 leading-snug">{rec.pitch}</p>
+      <div className="flex items-center gap-2.5">
+        <BuddyItemThumb
+          imageUrl={rec.product.imageUrl}
+          name={rec.product.name}
+          className="h-10 w-10 rounded-xl"
+        />
+        <p className="font-body text-[13px] sm:text-sm font-semibold text-pink-950 leading-snug min-w-0">
+          {rec.product.name}
+          <span className="ml-1.5 font-normal text-[11px] sm:text-xs text-pink-900/75">
+            ({rec.variant.name})
+          </span>
+        </p>
+      </div>
+      <p className="font-body text-xs sm:text-[13px] text-pink-950/85 leading-snug">{rec.pitch}</p>
       <button
         type="button"
         onClick={() => onAdd(rec)}
-        className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-primary py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-darkBrown hover:bg-textOnDark transition-colors"
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-pink-600 py-1.5 sm:py-2 font-body text-xs sm:text-[13px] font-semibold text-white hover:bg-pink-700 transition-colors"
       >
         <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         <span>Add to Cart</span>

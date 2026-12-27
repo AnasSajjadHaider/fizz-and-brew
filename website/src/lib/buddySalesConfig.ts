@@ -2,6 +2,12 @@ export type BuddyMood = 'coffee' | 'fizz' | 'sweet' | 'savory';
 
 export type TimeSlot = 'morning' | 'afternoon' | 'evening' | 'latenight';
 
+export type BuddyTonePreset = 'FRIENDLY' | 'CONCISE' | 'PLAYFUL' | 'PREMIUM';
+
+export type BuddyObjectionFilter = 'under500' | 'notTooSweet' | 'caffeineFree';
+
+export type PairingCategoryKey = 'savory' | 'coffee' | 'iced' | 'fizz' | 'sweet';
+
 export interface BuddyComboBox {
   id: string;
   title: string;
@@ -18,8 +24,95 @@ export interface BuddySalesConfig {
   dessertKeywords: string[];
   drinkKeywords: string[];
   upsellThresholdRs: number;
+  freeDeliveryThresholdRs?: number;
   comboBoxes: BuddyComboBox[];
 }
+
+export const PAIRING_MATRIX: Record<
+  PairingCategoryKey,
+  {
+    triggerKeywords: string[];
+    pairKeywords: string[];
+    badge: string;
+    pitch: (name: string, price: number) => string;
+  }
+> = {
+  savory: {
+    triggerKeywords: ['sandwich', 'burger', 'wrap', 'panini', 'fries', 'pasta', 'chicken', 'croissant', 'toast'],
+    pairKeywords: ['fizz', 'mojito', 'soda', 'iced', 'lemonade', 'cooler', 'frappe'],
+    badge: 'Drink Pairing',
+    pitch: (name, price) => `Wash it down with a chilled ${name} (+Rs. ${price})!`,
+  },
+  coffee: {
+    triggerKeywords: ['espresso', 'latte', 'cappuccino', 'americano', 'mocha', 'coffee', 'macchiato'],
+    pairKeywords: ['brownie', 'cake', 'cookie', 'cheesecake', 'croissant'],
+    badge: 'Perfect Pairing',
+    pitch: (name, price) => `Your drink deserves company! Pair it with ${name} for +Rs. ${price}.`,
+  },
+  iced: {
+    triggerKeywords: ['iced', 'frappe', 'cold', 'shake'],
+    pairKeywords: ['gelato', 'ice cream', 'waffle', 'brownie', 'cookie'],
+    badge: 'Chill Pairing',
+    pitch: (name, price) => `Double the treat — pair it with ${name} (+Rs. ${price})!`,
+  },
+  fizz: {
+    triggerKeywords: ['fizz', 'mojito', 'soda', 'cooler', 'lemonade'],
+    pairKeywords: ['sandwich', 'fries', 'brownie', 'cookie', 'wrap'],
+    badge: 'Perfect Pairing',
+    pitch: (name, price) => `Pair your fizz with ${name} (+Rs. ${price})!`,
+  },
+  sweet: {
+    triggerKeywords: ['brownie', 'cake', 'cheesecake', 'cookie', 'waffle', 'donut', 'muffin', 'pastry', 'ice cream', 'gelato'],
+    pairKeywords: ['espresso', 'americano', 'latte', 'cappuccino', 'mojito', 'fizz'],
+    badge: 'Complete Your Order',
+    pitch: (name, price) => `Balance the sweetness with ${name} (+Rs. ${price})!`,
+  },
+};
+
+export const OBJECTION_FILTERS: Array<{
+  id: BuddyObjectionFilter;
+  label: string;
+  maxPrice?: number;
+  excludeKeywords?: string[];
+}> = [
+  {
+    id: 'under500',
+    label: 'Under Rs. 500',
+    maxPrice: 500,
+  },
+  {
+    id: 'notTooSweet',
+    label: 'Not too sweet',
+    excludeKeywords: [
+      'brownie',
+      'cake',
+      'cheesecake',
+      'lotus',
+      'caramel',
+      'chocolate',
+      'sundae',
+      'waffle',
+      'donut',
+      'cookie',
+      'sweet',
+      'fudge',
+    ],
+  },
+  {
+    id: 'caffeineFree',
+    label: 'Caffeine-free',
+    excludeKeywords: [
+      'espresso',
+      'coffee',
+      'latte',
+      'cappuccino',
+      'americano',
+      'mocha',
+      'macchiato',
+      'frappe',
+    ],
+  },
+];
 
 export const DEFAULT_BUDDY_SALES_CONFIG: BuddySalesConfig = {
   spotlightKeywords: ['spanish', 'caramel', 'brownie', 'frappe', 'lotus', 'espresso'],

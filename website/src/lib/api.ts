@@ -89,6 +89,10 @@ export interface WebsiteMenuResponse {
   categories: WebsiteCategoryDTO[];
 }
 
+export interface PublicBuddyConfigDTO extends BuddyRemoteConfig {
+  bestsellerProductIds?: string[];
+}
+
 export interface PublicConfigDTO {
   isOpen: boolean;
   isPaused: boolean;
@@ -97,7 +101,8 @@ export interface PublicConfigDTO {
   taxRate: number;
   taxEnabled: boolean;
   cafePhone: string | null;
-  buddyConfig?: BuddyRemoteConfig | null;
+  buddyConfig?: PublicBuddyConfigDTO | null;
+  bestsellerProductIds?: string[];
   carouselSlides?: WebsiteCarouselSlideDTO[];
 }
 
