@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Coffee, Phone, RefreshCw, AlertTriangle } from 'lucide-react';
+import Link from 'next/link';
+import { Coffee, Phone, RefreshCw, AlertTriangle, X, Sparkles } from 'lucide-react';
 import {
   fetchWebsiteMenu,
   resolveAssetUrl,
@@ -25,7 +26,7 @@ export function MenuClient({
   initialFetchFailed,
   embedded = false,
 }: MenuClientProps) {
-  const { reconcileWithMenu, isHydrated } = useCart();
+  const { reconcileWithMenu, isHydrated, recentOrders, items } = useCart();
   const { publicConfig, openCart } = useCartUI();
 
   const [categories, setCategories] = useState<WebsiteCategoryDTO[]>(initialCategories);
@@ -34,6 +35,10 @@ export function MenuClient({
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadError, setLoadError] = useState(initialFetchFailed);
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
+  const [dismissedWelcomeBack, setDismissedWelcomeBack] = useState(false);
+  const [domHighlightedIds, setDomHighlightedIds] = useState<Set<string>>(() => new Set());
+  const [domSuggestedIds, setDomSuggestedIds] = useState<Set<string>>(() => new Set());
+  const [eventHighlightedIds, setEventHighlightedIds] = useState<Set<string>>(() => new Set());
 
   const menuTopRef = useRef<HTMLDivElement | null>(null);
   const tabListRef = useRef<HTMLDivElement | null>(null);
@@ -145,6 +150,90 @@ export function MenuClient({
     };
   }, []);
 
+  // Track BrewBuddy tour/suggestion highlights from DOM classes/attributes and custom events
+  useEffect(() => {
+    const container = menuTopRef.current;
+    if (!container) return;
+
+    const setsEqual = (a: Set<string>, b: Set<string>) => {
+      if (a.size !== b.size) return false;
+      for (const item of a) {
+        if (!b.has(item)) return false;
+      }
+      return true;
+    };
+
+    const syncFromDom = () => {
+      const nextHighlighted = new Set<string>();
+      const nextSuggested = new Set<string>();
+      const cards = container.querySelectorAll<HTMLElement>('[data-buddy-product-id]');
+      cards.forEach((el) => {
+        const id = el.dataset.buddyProductId;
+        if (!id) return;
+        if (el.classList.contains('brew-buddy-card-highlight')) {
+          nextHighlighted.add(id);
+        }
+        if (el.dataset.buddySuggested === 'true') {
+          nextSuggested.add(id);
+        }
+      });
+      setDomHighlightedIds((prev) => (setsEqual(prev, nextHighlighted) ? prev : nextHighlighted));
+      setDomSuggestedIds((prev) => (setsEqual(prev, nextSuggested) ? prev : nextSuggested));
+    };
+
+    syncFromDom();
+
+    const observer = new MutationObserver(() => {
+      syncFromDom();
+    });
+    observer.observe(container, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'data-buddy-suggested'],
+    });
+
+    const handleBuddyEvent = (event: Event) => {
+      const detail = (event as CustomEvent<Record<string, unknown> | undefined>).detail;
+      if (!detail) {
+        setEventHighlightedIds(new Set());
+        return;
+      }
+
+      const ids = new Set<string>();
+      if (typeof detail.productId === 'string' && detail.productId) {
+        ids.add(detail.productId);
+      }
+      if (Array.isArray(detail.productIds)) {
+        for (const id of detail.productIds) {
+          if (typeof id === 'string' && id) ids.add(id);
+        }
+      }
+      if (Array.isArray(detail.items)) {
+        for (const item of detail.items) {
+          if (item && typeof item === 'object') {
+            const rec = item as { productId?: unknown; product?: { id?: unknown } };
+            if (typeof rec.productId === 'string' && rec.productId) {
+              ids.add(rec.productId);
+            } else if (rec.product && typeof rec.product.id === 'string' && rec.product.id) {
+              ids.add(rec.product.id);
+            }
+          }
+        }
+      }
+
+      setEventHighlightedIds((prev) => (setsEqual(prev, ids) ? prev : ids));
+    };
+
+    window.addEventListener('brewbuddy:highlight', handleBuddyEvent);
+    window.addEventListener('brewbuddy:suggestions', handleBuddyEvent);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('brewbuddy:highlight', handleBuddyEvent);
+      window.removeEventListener('brewbuddy:suggestions', handleBuddyEvent);
+    };
+  }, []);
+
   const handleSelectCategory = (categoryId: string) => {
     setActiveCategoryId(categoryId);
     isProgrammaticScrollRef.current = true;
@@ -171,6 +260,13 @@ export function MenuClient({
 
   const isStoreClosed = publicConfig !== null && (!publicConfig.isOpen || publicConfig.isPaused);
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
+  const latestOrder = recentOrders[0] ?? null;
+  const showWelcomeBack =
+    isHydrated &&
+    !dismissedWelcomeBack &&
+    latestOrder !== null &&
+    items.length === 0 &&
+    !isStoreClosed;
 
   return (
     <div className={embedded ? 'w-full pb-4' : 'w-full bg-logo-pattern-toasted pb-24 tablet:pb-16'}>
@@ -218,6 +314,33 @@ export function MenuClient({
                 <span>Call {publicConfig.cafePhone}</span>
               </a>
             )}
+          </div>
+        )}
+
+        {/* Welcome Back Repeat-Order Nudge */}
+        {showWelcomeBack && latestOrder && (
+          <div className="rounded-faq border border-[#DCC6A8] bg-[#FCF6EA] px-4 py-2.5 flex items-center justify-between gap-3">
+            <p className="font-body text-sm text-darkBrown">
+              Welcome back — Last order{' '}
+              <span className="font-label uppercase">#{latestOrder.orderNumber}</span>{' '}
+              ({formatPrice(latestOrder.grandTotal)})
+            </p>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Link
+                href={`/track/${encodeURIComponent(latestOrder.orderNumber)}`}
+                className="inline-flex min-h-[36px] items-center rounded-pill bg-primary px-3.5 font-label text-xs uppercase tracking-wider text-darkBrown hover:bg-darkBrown hover:text-textOnDark transition-colors"
+              >
+                View Order
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDismissedWelcomeBack(true)}
+                aria-label="Dismiss welcome back notice"
+                className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-pill text-darkBrown/60 hover:bg-warmWhite hover:text-darkBrown transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -385,6 +508,11 @@ export function MenuClient({
                       );
                       const soldOut =
                         !prod.isAvailable || prod.variants.every((v) => !v.isAvailable);
+                      const isTourHighlighted = domHighlightedIds.has(prod.id);
+                      const isBuddyHighlighted =
+                        isTourHighlighted ||
+                        domSuggestedIds.has(prod.id) ||
+                        eventHighlightedIds.has(prod.id);
 
                       return (
                         <button
@@ -392,12 +520,23 @@ export function MenuClient({
                           type="button"
                           data-buddy-product-id={prod.id}
                           onClick={() => setSelectedProduct(prod)}
-                          className={`group flex w-full overflow-hidden rounded-card border text-left transition-all duration-200 ${soldOut
-                            ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
-                            : 'border-[#DCC6A8] bg-gradient-to-br from-[#FCF6EA] via-[#FBF2E1] to-[#F4E6CE] shadow-[0_6px_18px_-6px_rgba(42,23,11,0.14),0_1px_3px_rgba(42,23,11,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] hover:-translate-y-0.5 hover:border-[#C29E6E] hover:shadow-[0_14px_28px_-10px_rgba(42,23,11,0.22),0_4px_10px_-4px_rgba(42,23,11,0.10)]'
-                            }`}
+                          className={`group relative flex w-full overflow-hidden rounded-card border text-left transition-all duration-200 ${
+                            isTourHighlighted ? 'brew-buddy-card-highlight ' : ''
+                          }${
+                            isBuddyHighlighted
+                              ? 'z-10 border-pink-500 ring-2 ring-pink-500 bg-gradient-to-br from-pink-50 via-[#FFF5F9] to-pink-100/75 shadow-[0_0_28px_4px_rgba(236,72,153,0.45),0_10px_24px_-6px_rgba(236,72,153,0.3)] -translate-y-0.5'
+                              : soldOut
+                                ? 'border-[#DFCBB0] bg-[#F6EBD7]/70 opacity-75 shadow-[0_2px_8px_-3px_rgba(42,23,11,0.06)]'
+                                : 'border-[#DCC6A8] bg-gradient-to-br from-[#FCF6EA] via-[#FBF2E1] to-[#F4E6CE] shadow-[0_6px_18px_-6px_rgba(42,23,11,0.14),0_1px_3px_rgba(42,23,11,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] hover:-translate-y-0.5 hover:border-[#C29E6E] hover:shadow-[0_14px_28px_-10px_rgba(42,23,11,0.22),0_4px_10px_-4px_rgba(42,23,11,0.10)]'
+                          }`}
                         >
-                          <div className="relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-gradient-to-br from-[#351E11] to-[#231208] p-2 flex items-center justify-center overflow-hidden border-r border-[#D6BE9E]/60">
+                          {isBuddyHighlighted && (
+                            <span className="pointer-events-none absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-pink-500 px-2.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wider text-white shadow-[0_2px_10px_rgba(236,72,153,0.5)]">
+                              <Sparkles className="h-3 w-3" />
+                              Buddy Pick
+                            </span>
+                          )}
+                          <div className={`relative h-32 w-32 tablet:h-36 tablet:w-36 shrink-0 bg-gradient-to-br from-[#351E11] to-[#231208] p-2 flex items-center justify-center overflow-hidden border-r ${isBuddyHighlighted ? 'border-pink-300/80' : 'border-[#D6BE9E]/60'}`}>
                             <div className="relative h-full w-full overflow-hidden rounded-[10px] bg-[#2B180D] ring-1 ring-[#F5E8CE]/15 shadow-[inset_0_2px_8px_rgba(0,0,0,0.4)] flex items-center justify-center">
                               {prod.imageUrl ? (
                                 <img
@@ -418,7 +557,7 @@ export function MenuClient({
 
                           <div className="flex flex-1 flex-col justify-between p-4 min-w-0">
                             <div className="space-y-1">
-                              <h3 className="font-heading text-base tablet:text-lg uppercase text-darkBrown leading-snug line-clamp-2">
+                              <h3 className={`font-heading text-base tablet:text-lg uppercase text-darkBrown leading-snug line-clamp-2 ${isBuddyHighlighted ? 'pr-24' : ''}`}>
                                 {prod.name}
                               </h3>
                               {prod.description && (
