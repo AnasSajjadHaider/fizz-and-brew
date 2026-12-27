@@ -9,26 +9,111 @@ import {
   Sparkles,
   TrendingUp,
   AlertTriangle,
+  Search,
+  BadgePercent,
+  Clock,
+  Truck,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import {
   adminApi,
   type BuddyRemoteConfigDTO,
   type BuddyRoiReportDTO,
+  type BuddyTonePreset,
 } from '../../services/adminApi';
 
 interface SimpleProduct {
   id: string;
   name: string;
+  categoryId: string;
   categoryName: string;
 }
+
+interface SimpleCategory {
+  id: string;
+  name: string;
+}
+
+type ProductListField =
+  | 'highMarginProductIds'
+  | 'clearanceProductIds'
+  | 'spotlightProductIds'
+  | 'mostDemandingProductIds';
 
 const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
   enabled: true,
   spotlightProductIds: [],
   mostDemandingProductIds: [],
   upsellThresholdRs: 1500,
+  freeDeliveryThresholdRs: 0,
+  highMarginProductIds: [],
+  clearanceProductIds: [],
+  clearanceBadgeText: 'Fresh Batch',
+  tonePreset: 'FRIENDLY',
+  maxNudgesPerSession: 6,
 };
+
+const TONE_PRESET_OPTIONS: Array<{ value: BuddyTonePreset; label: string }> = [
+  { value: 'FRIENDLY', label: 'Friendly Barista (Warm & helpful)' },
+  { value: 'CONCISE', label: 'Concise & Direct (Short, fast picks)' },
+  { value: 'PLAYFUL', label: 'Playful & Energetic (Fun cafe vibe)' },
+  { value: 'PREMIUM', label: 'Premium Host (Curated & refined)' },
+];
+
+interface ProductPickerSectionProps {
+  title: string;
+  subtitle?: string;
+  icon: React.ReactNode;
+  selectedIds: string[];
+  products: SimpleProduct[];
+  activeClassName: string;
+  onToggle: (productId: string) => void;
+}
+
+const ProductPickerSection: React.FC<ProductPickerSectionProps> = ({
+  title,
+  subtitle,
+  icon,
+  selectedIds,
+  products,
+  activeClassName,
+  onToggle,
+}) => (
+  <div>
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <p className="text-xs font-bold text-cafe-black flex items-center gap-1.5">
+        {icon}
+        <span>
+          {title} ({selectedIds.length} selected)
+        </span>
+      </p>
+      {subtitle && <span className="text-[11px] text-cafe-grey">{subtitle}</span>}
+    </div>
+    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl border border-cafe-border bg-white">
+      {products.length === 0 ? (
+        <span className="text-xs text-cafe-grey px-1 py-1">No products match the current filter.</span>
+      ) : (
+        products.map((p) => {
+          const active = selectedIds.includes(p.id);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onToggle(p.id)}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                active
+                  ? activeClassName
+                  : 'bg-cafe-surface text-cafe-black border-cafe-border hover:bg-cafe-hover'
+              }`}
+            >
+              {p.name}
+            </button>
+          );
+        })
+      )}
+    </div>
+  </div>
+);
 
 export const BrewBuddyAdminPanel: React.FC = () => {
   const [days, setDays] = useState<number>(30);
@@ -37,17 +122,10 @@ export const BrewBuddyAdminPanel: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [report, setReport] = useState<BuddyRoiReportDTO | null>(null);
   const [products, setProducts] = useState<SimpleProduct[]>([]);
-  const [baseConfig, setBaseConfig] = useState<{
-    isPaused: boolean;
-    flatDeliveryFee: number;
-    couponsEnabled: boolean;
-    cafePhone: string | null;
-  }>({
-    isPaused: false,
-    flatDeliveryFee: 0,
-    couponsEnabled: true,
-    cafePhone: null,
-  });
+  const [categories, setCategories] = useState<SimpleCategory[]>([]);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerCategoryId, setPickerCategoryId] = useState<string>('ALL');
+  const [flatDeliveryFee, setFlatDeliveryFee] = useState<number>(0);
   const [buddyConfig, setBuddyConfig] = useState<BuddyRemoteConfigDTO>(DEFAULT_REMOTE_CONFIG);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -61,27 +139,35 @@ export const BrewBuddyAdminPanel: React.FC = () => {
         api.getMenu(),
       ]);
       setReport(roi);
-      setBaseConfig({
-        isPaused: Boolean(pubCfg.isPaused),
-        flatDeliveryFee: Number(pubCfg.flatDeliveryFee ?? 0),
-        couponsEnabled: pubCfg.couponsEnabled ?? true,
-        cafePhone: pubCfg.cafePhone ?? null,
-      });
-      if (pubCfg.buddyConfig) {
+      setFlatDeliveryFee(Number(pubCfg.flatDeliveryFee ?? 0));
+      const remoteCfg = pubCfg.buddyConfig as Partial<BuddyRemoteConfigDTO> | null | undefined;
+      if (remoteCfg) {
         setBuddyConfig({
-          enabled: pubCfg.buddyConfig.enabled ?? true,
-          spotlightProductIds: pubCfg.buddyConfig.spotlightProductIds ?? [],
-          mostDemandingProductIds: pubCfg.buddyConfig.mostDemandingProductIds ?? [],
-          upsellThresholdRs: pubCfg.buddyConfig.upsellThresholdRs ?? 1500,
+          enabled: remoteCfg.enabled ?? true,
+          spotlightProductIds: remoteCfg.spotlightProductIds ?? [],
+          mostDemandingProductIds: remoteCfg.mostDemandingProductIds ?? [],
+          upsellThresholdRs: remoteCfg.upsellThresholdRs ?? 1500,
+          freeDeliveryThresholdRs: remoteCfg.freeDeliveryThresholdRs ?? 0,
+          highMarginProductIds: remoteCfg.highMarginProductIds ?? [],
+          clearanceProductIds: remoteCfg.clearanceProductIds ?? [],
+          clearanceBadgeText: remoteCfg.clearanceBadgeText ?? 'Fresh Batch',
+          tonePreset: remoteCfg.tonePreset ?? 'FRIENDLY',
+          maxNudgesPerSession: remoteCfg.maxNudgesPerSession ?? 6,
         });
       }
+      const cats: SimpleCategory[] = (menu.categories ?? []).map((cat: any) => ({
+        id: cat.id,
+        name: cat.name,
+      }));
       const flatProducts: SimpleProduct[] = (menu.categories ?? []).flatMap((cat: any) =>
         (cat.products ?? []).map((p: any) => ({
           id: p.id,
           name: p.name,
+          categoryId: cat.id,
           categoryName: cat.name,
         }))
       );
+      setCategories(cats);
       setProducts(flatProducts);
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message || 'Failed to load Brew Buddy data' });
@@ -94,12 +180,20 @@ export const BrewBuddyAdminPanel: React.FC = () => {
     void loadAll(days);
   }, [days, loadAll]);
 
-  const toggleProductId = (
-    field: 'spotlightProductIds' | 'mostDemandingProductIds',
-    productId: string
-  ) => {
+  const filteredProducts = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      if (pickerCategoryId !== 'ALL' && p.categoryId !== pickerCategoryId) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !p.categoryName.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [products, pickerSearch, pickerCategoryId]);
+
+  const toggleProductId = (field: ProductListField, productId: string) => {
     setBuddyConfig((prev) => {
-      const list = prev[field];
+      const list = prev[field] ?? [];
       const exists = list.includes(productId);
       return {
         ...prev,
@@ -112,10 +206,26 @@ export const BrewBuddyAdminPanel: React.FC = () => {
     setSaving(true);
     setMessage(null);
     try {
+      // Fetch latest WebsiteConfig right before saving so we never overwrite unrelated settings
+      const latestCfg = await api.getPublicConfig();
+      setFlatDeliveryFee(Number(latestCfg.flatDeliveryFee ?? 0));
+
+      const normalizedBuddyConfig: BuddyRemoteConfigDTO = {
+        ...buddyConfig,
+        upsellThresholdRs: Math.max(0, Number(buddyConfig.upsellThresholdRs) || 0),
+        freeDeliveryThresholdRs: Math.max(0, Number(buddyConfig.freeDeliveryThresholdRs) || 0),
+        clearanceBadgeText: (buddyConfig.clearanceBadgeText ?? '').trim().slice(0, 40) || 'Fresh Batch',
+        maxNudgesPerSession: Math.min(20, Math.max(1, Math.round(Number(buddyConfig.maxNudgesPerSession) || 6))),
+      };
+
       await adminApi.updateWebsiteConfig({
-        ...baseConfig,
-        buddyConfig,
+        isPaused: Boolean(latestCfg.isPaused),
+        flatDeliveryFee: Number(latestCfg.flatDeliveryFee ?? 0),
+        couponsEnabled: latestCfg.couponsEnabled ?? true,
+        cafePhone: latestCfg.cafePhone ?? null,
+        buddyConfig: normalizedBuddyConfig,
       });
+      setBuddyConfig(normalizedBuddyConfig);
       setMessage({
         type: 'success',
         text: 'Brew Buddy sales controls saved! Changes will sync to the website automatically.',
@@ -250,6 +360,9 @@ export const BrewBuddyAdminPanel: React.FC = () => {
             </p>
             <p className="text-xs text-cafe-grey mt-1">
               {report.buddyOrdersCount} Buddy vs {report.directOrdersCount} Direct orders
+              {typeof report.draftOrdersCount === 'number' && report.draftOrdersCount > 0
+                ? ` (${report.draftOrdersCount} draft excluded)`
+                : ''}
             </p>
           </div>
 
@@ -335,77 +448,175 @@ export const BrewBuddyAdminPanel: React.FC = () => {
           </label>
         </div>
 
-        <div className="max-w-xs">
-          <label className="block text-xs font-bold text-cafe-black mb-1">
-            Upsell Nudge Threshold (Rs.)
-          </label>
-          <input
-            type="number"
-            min={0}
-            value={buddyConfig.upsellThresholdRs}
-            onChange={(e) =>
-              setBuddyConfig((prev) => ({
-                ...prev,
-                upsellThresholdRs: Math.max(0, Number(e.target.value) || 0),
-              }))
-            }
-            className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
-          />
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label className="text-xs font-bold text-cafe-black flex items-center gap-1.5 mb-1">
+              <Truck size={13} />
+              <span>Free Delivery Above (Rs.)</span>
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={buddyConfig.freeDeliveryThresholdRs ?? 0}
+              onChange={(e) =>
+                setBuddyConfig((prev) => ({
+                  ...prev,
+                  freeDeliveryThresholdRs: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+            />
+            <p className="text-[11px] text-cafe-grey mt-1">
+              Set 0 to disable. When &gt; 0, delivery orders reaching this subtotal waive the Rs.{' '}
+              {flatDeliveryFee.toLocaleString('en-PK')} flat delivery fee.
+            </p>
+          </div>
 
-        {/* Spotlight Items Picker */}
-        <div>
-          <p className="text-xs font-bold text-cafe-black flex items-center gap-1.5 mb-2">
-            <Sparkles size={13} />
-            <span>Push / Spotlight Items ({buddyConfig.spotlightProductIds.length} selected)</span>
-          </p>
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl border border-cafe-border bg-white">
-            {products.map((p) => {
-              const active = buddyConfig.spotlightProductIds.includes(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => toggleProductId('spotlightProductIds', p.id)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-cafe-black text-cafe-bg border-cafe-black'
-                      : 'bg-cafe-surface text-cafe-black border-cafe-border hover:bg-cafe-hover'
-                  }`}
-                >
-                  {p.name}
-                </button>
-              );
-            })}
+          <div>
+            <label className="block text-xs font-bold text-cafe-black mb-1">
+              Upsell Nudge Threshold (Rs.)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={buddyConfig.upsellThresholdRs}
+              onChange={(e) =>
+                setBuddyConfig((prev) => ({
+                  ...prev,
+                  upsellThresholdRs: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+            />
+            <p className="text-[11px] text-cafe-grey mt-1">
+              Cart value target for Buddy gap-fill nudges when Free Delivery is 0.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-cafe-black mb-1">
+              Tone Preset
+            </label>
+            <select
+              value={buddyConfig.tonePreset ?? 'FRIENDLY'}
+              onChange={(e) =>
+                setBuddyConfig((prev) => ({
+                  ...prev,
+                  tonePreset: e.target.value as BuddyTonePreset,
+                }))
+              }
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+            >
+              {TONE_PRESET_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-cafe-black mb-1">
+              Clearance Badge Text
+            </label>
+            <input
+              type="text"
+              maxLength={40}
+              value={buddyConfig.clearanceBadgeText ?? 'Fresh Batch'}
+              onChange={(e) =>
+                setBuddyConfig((prev) => ({
+                  ...prev,
+                  clearanceBadgeText: e.target.value,
+                }))
+              }
+              placeholder="Fresh Batch"
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-cafe-black mb-1">
+              Max Nudges Per Session
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={buddyConfig.maxNudgesPerSession ?? 6}
+              onChange={(e) =>
+                setBuddyConfig((prev) => ({
+                  ...prev,
+                  maxNudgesPerSession: Math.min(20, Math.max(1, Number(e.target.value) || 6)),
+                }))
+              }
+              className="w-full h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+            />
           </div>
         </div>
 
-        {/* Most Demanding Items Picker */}
-        <div>
-          <p className="text-xs font-bold text-cafe-black flex items-center gap-1.5 mb-2">
-            <Flame size={13} />
-            <span>Most Demanding Items ({buddyConfig.mostDemandingProductIds.length} selected)</span>
-          </p>
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl border border-cafe-border bg-white">
-            {products.map((p) => {
-              const active = buddyConfig.mostDemandingProductIds.includes(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => toggleProductId('mostDemandingProductIds', p.id)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-amber-600 text-white border-amber-600'
-                      : 'bg-cafe-surface text-cafe-black border-cafe-border hover:bg-cafe-hover'
-                  }`}
-                >
-                  {p.name}
-                </button>
-              );
-            })}
+        {/* Shared Search & Category Filter for Product Pickers */}
+        <div className="pt-2 border-t border-cafe-border/70 flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
+            <input
+              type="text"
+              value={pickerSearch}
+              onChange={(e) => setPickerSearch(e.target.value)}
+              placeholder="Search products for pickers..."
+              className="w-full h-9 pl-8 pr-3 rounded-xl border border-cafe-border bg-white text-xs font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black"
+            />
           </div>
+          <select
+            value={pickerCategoryId}
+            onChange={(e) => setPickerCategoryId(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+          >
+            <option value="ALL">All Categories ({products.length})</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
         </div>
+
+        <ProductPickerSection
+          title="High-Margin Push"
+          subtitle="Prioritized first in Buddy recommendations"
+          icon={<BadgePercent size={13} className="text-emerald-700" />}
+          selectedIds={buddyConfig.highMarginProductIds ?? []}
+          products={filteredProducts}
+          activeClassName="bg-emerald-700 text-white border-emerald-700"
+          onToggle={(id) => toggleProductId('highMarginProductIds', id)}
+        />
+
+        <ProductPickerSection
+          title="Clearance Push"
+          subtitle={`Shown with "${(buddyConfig.clearanceBadgeText ?? '').trim() || 'Fresh Batch'}" badge`}
+          icon={<Clock size={13} className="text-rose-700" />}
+          selectedIds={buddyConfig.clearanceProductIds ?? []}
+          products={filteredProducts}
+          activeClassName="bg-rose-600 text-white border-rose-600"
+          onToggle={(id) => toggleProductId('clearanceProductIds', id)}
+        />
+
+        <ProductPickerSection
+          title="Push / Spotlight Items"
+          icon={<Sparkles size={13} />}
+          selectedIds={buddyConfig.spotlightProductIds}
+          products={filteredProducts}
+          activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+          onToggle={(id) => toggleProductId('spotlightProductIds', id)}
+        />
+
+        <ProductPickerSection
+          title="Most Demanding Items"
+          icon={<Flame size={13} />}
+          selectedIds={buddyConfig.mostDemandingProductIds}
+          products={filteredProducts}
+          activeClassName="bg-amber-600 text-white border-amber-600"
+          onToggle={(id) => toggleProductId('mostDemandingProductIds', id)}
+        />
 
         <div className="flex justify-end">
           <button

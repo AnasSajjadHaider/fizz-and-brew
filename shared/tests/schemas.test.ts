@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   CreateOrderSchema,
+  CollectPaymentSchema,
+  CreatePromotionSchema,
+  UpdatePromotionSchema,
+  CreateCarouselSlideSchema,
   CashMovementSchema,
   OpenShiftSchema,
   CloseShiftSchema,
@@ -10,6 +14,7 @@ import {
   OrderStatus,
   OrderType,
   PaymentMethod,
+  DiscountType,
 } from '../src/index.js';
 
 describe('Shared Domain Contracts & Enums', () => {
@@ -108,6 +113,127 @@ describe('Zod Validation Schemas', () => {
     const valid = { adminPassword: 'superSecretPassword123' };
     expect(VerifyAdminPasswordSchema.safeParse(valid).success).toBe(true);
     expect(VerifyAdminPasswordSchema.safeParse({ adminPassword: '' }).success).toBe(false);
+  });
+
+  it('rejects zero-amount or non-finite CollectPaymentSchema payloads', () => {
+    expect(
+      CollectPaymentSchema.safeParse({
+        paymentMethod: PaymentMethod.CASH,
+        amountPaidCash: 0,
+        amountPaidCard: 0,
+        amountPaidDigital: 0,
+      }).success
+    ).toBe(false);
+    expect(
+      CollectPaymentSchema.safeParse({
+        paymentMethod: PaymentMethod.CASH,
+        amountPaidCash: Infinity,
+      }).success
+    ).toBe(false);
+    expect(
+      CollectPaymentSchema.safeParse({
+        paymentMethod: PaymentMethod.CASH,
+        amountPaidCash: 500,
+      }).success
+    ).toBe(true);
+  });
+
+  it('enforces manual discount pairing and percentage <= 100 on CreateOrderSchema', () => {
+    const baseItem = { productVariantId: 'var-1', quantity: 1 };
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        manualDiscountType: DiscountType.PERCENTAGE,
+        items: [baseItem],
+      }).success
+    ).toBe(false);
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        manualDiscountType: DiscountType.PERCENTAGE,
+        manualDiscountValue: 150,
+        items: [baseItem],
+      }).success
+    ).toBe(false);
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        manualDiscountType: DiscountType.PERCENTAGE,
+        manualDiscountValue: 25,
+        items: [baseItem],
+      }).success
+    ).toBe(true);
+  });
+
+  it('enforces OrderItemInputSchema quantity, modifierIds, and notes bounds', () => {
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        items: [{ productVariantId: 'var-1', quantity: 101 }],
+      }).success
+    ).toBe(false);
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        items: [{ productVariantId: 'var-1', quantity: 1, modifierIds: [''] }],
+      }).success
+    ).toBe(false);
+    expect(
+      CreateOrderSchema.safeParse({
+        orderType: OrderType.TAKEAWAY,
+        items: [{ productVariantId: 'var-1', quantity: 1, notes: 'x'.repeat(301) }],
+      }).success
+    ).toBe(false);
+  });
+
+  it('caps percentage promotions at 100%', () => {
+    expect(
+      CreatePromotionSchema.safeParse({
+        name: 'Too High',
+        type: DiscountType.PERCENTAGE,
+        value: 120,
+      }).success
+    ).toBe(false);
+    expect(
+      UpdatePromotionSchema.safeParse({
+        type: DiscountType.PERCENTAGE,
+        value: 101,
+      }).success
+    ).toBe(false);
+    expect(
+      CreatePromotionSchema.safeParse({
+        name: 'Valid Fixed',
+        type: DiscountType.FIXED_AMOUNT,
+        value: 250,
+      }).success
+    ).toBe(true);
+  });
+
+  it('validates CreateCarouselSlideSchema linkUrl scheme', () => {
+    expect(
+      CreateCarouselSlideSchema.safeParse({
+        title: 'Promo',
+        linkUrl: 'javascript:alert(1)',
+      }).success
+    ).toBe(false);
+    expect(
+      CreateCarouselSlideSchema.safeParse({
+        title: 'Promo',
+        linkUrl: '//evil.com',
+      }).success
+    ).toBe(false);
+    expect(
+      CreateCarouselSlideSchema.safeParse({
+        title: 'Promo',
+        linkUrl: '/#menu',
+      }).success
+    ).toBe(true);
+    expect(
+      CreateCarouselSlideSchema.safeParse({
+        title: 'Promo',
+        linkUrl: 'https://fizzandbrew.pk/menu',
+      }).success
+    ).toBe(true);
   });
 });
 

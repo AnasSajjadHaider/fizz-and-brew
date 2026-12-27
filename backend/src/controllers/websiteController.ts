@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import {
@@ -18,6 +19,71 @@ import {
 const PauseWebsiteSchema = z.object({
   isPaused: z.boolean(),
 });
+
+const PUBLIC_CONFIG_TTL_MS = 30_000;
+const BESTSELLERS_TTL_MS = 15 * 60 * 1000;
+
+interface PublicConfigPayload {
+  isOpen: boolean;
+  isPaused: boolean;
+  flatDeliveryFee: number;
+  couponsEnabled: boolean;
+  taxRate: number;
+  taxEnabled: boolean;
+  cafePhone: string | null;
+  buddyConfig: unknown;
+  bestsellerProductIds: string[];
+  carouselSlides: Array<{
+    id: string;
+    title: string;
+    subtitle: string | null;
+    imageUrl: string | null;
+    linkUrl: string | null;
+    sortOrder: number;
+    isActive: boolean;
+  }>;
+}
+
+let publicConfigCache: { data: PublicConfigPayload; expiresAt: number } | null = null;
+let bestsellersCache: { data: string[]; expiresAt: number } | null = null;
+
+async function getCachedBestsellerProductIds(): Promise<string[]> {
+  if (bestsellersCache && bestsellersCache.expiresAt > Date.now()) {
+    return bestsellersCache.data;
+  }
+
+  try {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const rows = await prisma.$queryRaw<Array<{ productId: string }>>`
+      SELECT p.id AS "productId"
+      FROM "OrderItem" oi
+      INNER JOIN "Order" o ON o.id = oi."orderId"
+      INNER JOIN "ProductVariant" pv ON pv.id = oi."productVariantId"
+      INNER JOIN "Product" p ON p.id = pv."productId"
+      WHERE o.status = 'PAID'
+        AND o."createdAt" >= ${since}
+        AND p."isActive" = true
+        AND p."isAvailable" = true
+        AND p."showOnWebsite" = true
+      GROUP BY p.id
+      ORDER BY SUM(oi.quantity) DESC
+      LIMIT 12
+    `;
+    const ids = rows.map((r) => r.productId);
+    bestsellersCache = {
+      data: ids,
+      expiresAt: Date.now() + BESTSELLERS_TTL_MS,
+    };
+    return ids;
+  } catch (err) {
+    console.error('Error fetching bestseller product IDs:', err);
+    return bestsellersCache?.data ?? [];
+  }
+}
+
+export function invalidatePublicConfigCache(): void {
+  publicConfigCache = null;
+}
 
 function serializeWebsiteConfig(cfg: {
   id: string;
@@ -39,7 +105,13 @@ function serializeWebsiteConfig(cfg: {
 
 export async function getPublicConfig(_req: Request, res: Response) {
   try {
-    const [openShift, websiteConfig, taxConfig, carouselSlides] = await Promise.all([
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+
+    if (publicConfigCache && publicConfigCache.expiresAt > Date.now()) {
+      return res.json(publicConfigCache.data);
+    }
+
+    const [openShift, websiteConfig, taxConfig, carouselSlides, bestsellerProductIds] = await Promise.all([
       prisma.shift.findFirst({
         where: { status: 'OPEN' },
         select: { id: true },
@@ -74,13 +146,13 @@ export async function getPublicConfig(_req: Request, res: Response) {
           isActive: true,
         },
       }),
+      getCachedBestsellerProductIds(),
     ]);
 
     const isPaused = websiteConfig?.isPaused ?? false;
     const isOpen = Boolean(openShift) && !isPaused;
 
-    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
-    return res.json({
+    const payload: PublicConfigPayload = {
       isOpen,
       isPaused,
       flatDeliveryFee: Number(websiteConfig?.flatDeliveryFee ?? 0),
@@ -89,8 +161,16 @@ export async function getPublicConfig(_req: Request, res: Response) {
       taxEnabled: taxConfig?.isEnabled ?? true,
       cafePhone: websiteConfig?.cafePhone ?? null,
       buddyConfig: websiteConfig?.buddyConfig ?? null,
+      bestsellerProductIds,
       carouselSlides,
-    });
+    };
+
+    publicConfigCache = {
+      data: payload,
+      expiresAt: Date.now() + PUBLIC_CONFIG_TTL_MS,
+    };
+
+    return res.json(payload);
   } catch (err: any) {
     console.error('Error in getPublicConfig:', err);
     return res.status(500).json({ error: 'Failed to fetch public config' });
@@ -132,6 +212,7 @@ export async function updateWebsiteConfig(req: Request, res: Response) {
       },
     });
 
+    invalidatePublicConfigCache();
     return res.json({ success: true, config: serializeWebsiteConfig(config) });
   } catch (err: any) {
     console.error('Error in updateWebsiteConfig:', err);
@@ -157,9 +238,11 @@ export async function toggleWebsitePause(req: Request, res: Response) {
         flatDeliveryFee: true,
         couponsEnabled: true,
         cafePhone: true,
+        buddyConfig: true,
       },
     });
 
+    invalidatePublicConfigCache();
     return res.json({ success: true, config: serializeWebsiteConfig(config) });
   } catch (err: any) {
     console.error('Error in toggleWebsitePause:', err);
@@ -333,6 +416,7 @@ export async function createCarouselSlide(req: Request, res: Response) {
         isActive: isActive ?? true,
       },
     });
+    invalidatePublicConfigCache();
     return res.status(201).json({ success: true, slide });
   } catch (err: any) {
     console.error('Error in createCarouselSlide:', err);
@@ -351,8 +435,12 @@ export async function updateCarouselSlide(req: Request, res: Response) {
       where: { id },
       data: parsed.data,
     });
+    invalidatePublicConfigCache();
     return res.json({ success: true, slide });
   } catch (err: any) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Carousel slide not found' });
+    }
     console.error('Error in updateCarouselSlide:', err);
     return res.status(500).json({ error: 'Failed to update carousel slide' });
   }
@@ -370,6 +458,7 @@ export async function deleteCarouselSlide(req: Request, res: Response) {
     }
     await deleteImageFromCloudinary(existing.imageUrl);
     await prisma.websiteCarouselSlide.delete({ where: { id } });
+    invalidatePublicConfigCache();
     return res.json({ success: true });
   } catch (err: any) {
     console.error('Error in deleteCarouselSlide:', err);
@@ -399,6 +488,7 @@ export async function uploadCarouselSlideImage(req: Request, res: Response) {
       where: { id },
       data: { imageUrl },
     });
+    invalidatePublicConfigCache();
     return res.json({ success: true, slide: updated });
   } catch (err: any) {
     console.error('Error in uploadCarouselSlideImage:', err);
@@ -519,34 +609,43 @@ export function computeBuddyRoiMetrics(orders: BuddyRoiOrderRow[]): BuddyRoiMetr
 export async function getBuddyRoiReport(req: Request, res: Response) {
   try {
     const rawDays = Number(req.query.days ?? 30);
-    const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : 30;
+    const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 90) : 30;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-    const orders = await prisma.order.findMany({
-      where: {
-        orderType: OrderType.ONLINE,
-        status: { not: OrderStatus.CANCELLED },
-        createdAt: { gte: since },
-      },
-      select: {
-        id: true,
-        grandTotal: true,
-        items: {
-          select: {
-            quantity: true,
-            subtotal: true,
-            addedViaBuddy: true,
-            productVariant: {
-              select: {
-                product: {
-                  select: { id: true, name: true },
+    const [orders, draftOrdersCount] = await Promise.all([
+      prisma.order.findMany({
+        where: {
+          orderType: OrderType.ONLINE,
+          status: OrderStatus.PAID,
+          createdAt: { gte: since },
+        },
+        select: {
+          id: true,
+          grandTotal: true,
+          items: {
+            select: {
+              quantity: true,
+              subtotal: true,
+              addedViaBuddy: true,
+              productVariant: {
+                select: {
+                  product: {
+                    select: { id: true, name: true },
+                  },
                 },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.order.count({
+        where: {
+          orderType: OrderType.ONLINE,
+          status: OrderStatus.DRAFT,
+          createdAt: { gte: since },
+        },
+      }),
+    ]);
 
     const mapped: BuddyRoiOrderRow[] = orders.map((o) => ({
       id: o.id,
@@ -562,6 +661,7 @@ export async function getBuddyRoiReport(req: Request, res: Response) {
 
     return res.json({
       days,
+      draftOrdersCount,
       ...computeBuddyRoiMetrics(mapped),
     });
   } catch (err: any) {
