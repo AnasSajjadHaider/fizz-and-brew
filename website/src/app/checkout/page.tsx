@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   Coffee,
+  Minus,
   Phone,
+  Plus,
   ShoppingBag,
   Sparkles,
   Store,
@@ -50,6 +52,7 @@ export default function CheckoutPage() {
     guestDetails,
     isHydrated,
     addItem,
+    updateQuantity,
     removeItem,
     clearCart,
     addRecentOrder,
@@ -562,20 +565,41 @@ export default function CheckoutPage() {
                           )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
                           <span className="font-label text-base text-darkBrown">
                             {formatPrice(lineTotal)}
                           </span>
-                          {item.unavailable && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.cartKey, item.quantity - 1)}
+                              aria-label={`Decrease quantity of ${item.productName}`}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown transition-colors"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="min-w-[18px] text-center font-label text-xs text-darkBrown">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.cartKey, item.quantity + 1)}
+                              disabled={item.unavailable}
+                              aria-label={`Increase quantity of ${item.productName}`}
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-hairline bg-warmWhite text-darkBrown hover:border-darkBrown disabled:opacity-40 transition-colors"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => removeItem(item.cartKey)}
                               aria-label={`Remove ${item.productName}`}
-                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-pill border border-red-200 bg-white text-red-700"
+                              title="Remove item"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-darkBrown/55 hover:text-red-700 hover:bg-red-50 transition-colors ml-0.5"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                          </div>
                         </div>
                       </div>
                     </div>
