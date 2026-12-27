@@ -4,8 +4,9 @@ import { api } from '../../services/api';
 import { adminApi } from '../../services/adminApi';
 import { WebsiteMenuManager } from './WebsiteMenuManager';
 import { WebsiteCategoryBanners, WebsiteCarouselsManager } from './WebsiteBannersAndCarousels';
+import { BrewBuddyAdminPanel } from './BrewBuddyAdminPanel';
 
-type WebsiteSubTab = 'SETTINGS' | 'MENU' | 'BANNERS' | 'CAROUSELS';
+type WebsiteSubTab = 'SETTINGS' | 'MENU' | 'BANNERS' | 'CAROUSELS' | 'BUDDY';
 
 export const WebsiteSettingsPanel: React.FC = () => {
   const [subTab, setSubTab] = useState<WebsiteSubTab>('SETTINGS');
@@ -99,19 +100,25 @@ export const WebsiteSettingsPanel: React.FC = () => {
             { id: 'MENU', label: 'Menu & Images' },
             { id: 'BANNERS', label: 'Category Banners' },
             { id: 'CAROUSELS', label: 'Carousels' },
+            { id: 'BUDDY', label: 'Brew Buddy & ROI' },
           ] as Array<{ id: WebsiteSubTab; label: string }>
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
-            className={`h-8 px-3.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+            className={`relative h-8 px-3.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
               subTab === tab.id
                 ? 'bg-cafe-black text-cafe-bg'
                 : 'border border-cafe-border bg-cafe-surface text-cafe-grey hover:bg-cafe-hover hover:text-cafe-black'
             }`}
           >
             {tab.label}
+            {tab.id === 'BUDDY' && (
+              <span className="absolute -top-2 -right-2 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white ring-2 ring-white shadow-sm leading-none">
+                BUDDY
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -119,6 +126,7 @@ export const WebsiteSettingsPanel: React.FC = () => {
       {subTab === 'MENU' && <WebsiteMenuManager />}
       {subTab === 'BANNERS' && <WebsiteCategoryBanners />}
       {subTab === 'CAROUSELS' && <WebsiteCarouselsManager />}
+      {subTab === 'BUDDY' && <BrewBuddyAdminPanel />}
 
       {subTab === 'SETTINGS' && (
         <>

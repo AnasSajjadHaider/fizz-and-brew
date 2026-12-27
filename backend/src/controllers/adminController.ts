@@ -341,10 +341,23 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
       : trendGranularity === 'year'
       ? Prisma.sql`to_char(${localTsExpr}, 'YYYY')`
       : Prisma.sql`to_char(${localTsExpr}, 'YYYY-MM-DD')`;
-  const trendDateClause =
-    period === 'today' && startDate
-      ? Prisma.sql`AND "createdAt" >= ${startDate}`
-      : Prisma.empty;
+  const trendStartDate = (() => {
+    if (period === 'today' && startDate) return startDate;
+    const d = new Date();
+    if (period === 'week' || period === 'all') {
+      d.setDate(d.getDate() - 90);
+      return d;
+    }
+    if (period === 'month') {
+      d.setDate(d.getDate() - 366);
+      return d;
+    }
+    // 'year' — cap at 3 years
+    d.setFullYear(d.getFullYear() - 3, 0, 1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  })();
+  const trendDateClause = Prisma.sql`AND "createdAt" >= ${trendStartDate}`;
 
   // Parallelize database aggregates to minimize payload & latency over remote Neon DB
   const [
@@ -356,6 +369,10 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
     vendorPaymentAgg,
     topItemRows,
     salesTrendRows,
+    onlineChannelRows,
+    channelRows,
+    peakHourRows,
+    deadItemRows,
   ] = await Promise.all([
     prisma.order.aggregate({
       where: {
@@ -434,6 +451,75 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
       GROUP BY 1
       ORDER BY 1 ASC
     `),
+    prisma.$queryRaw<
+      Array<{ onlineOrdersCount: number; buddyRevenue: string | number; onlineDirectRevenue: string | number }>
+    >(Prisma.sql`
+      SELECT
+        COUNT(DISTINCT o.id)::int AS "onlineOrdersCount",
+        COALESCE(SUM(CASE WHEN oi."addedViaBuddy" = true THEN oi.subtotal ELSE 0 END), 0)::numeric(12,2) AS "buddyRevenue",
+        COALESCE(SUM(CASE WHEN oi."addedViaBuddy" = false THEN oi.subtotal ELSE 0 END), 0)::numeric(12,2) AS "onlineDirectRevenue"
+      FROM "OrderItem" oi
+      INNER JOIN "Order" o ON o.id = oi."orderId"
+      WHERE o.status = 'PAID'
+        AND o."orderType" = 'ONLINE'
+        ${topItemsDateClause}
+    `),
+    prisma.order.groupBy({
+      by: ['orderType'],
+      where: {
+        status: 'PAID',
+        ...orderDateFilter,
+      },
+      _sum: { grandTotal: true },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<
+      Array<{ hour: number; ordersCount: number; revenue: string | number }>
+    >(Prisma.sql`
+      SELECT
+        EXTRACT(HOUR FROM (${localTsExpr}))::int AS "hour",
+        COUNT(*)::int AS "ordersCount",
+        COALESCE(SUM("grandTotal"), 0)::numeric(12,2) AS "revenue"
+      FROM "Order"
+      WHERE status = 'PAID'
+        ${topItemsDateClause}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
+    prisma.$queryRaw<
+      Array<{
+        variantId: string;
+        productName: string;
+        variantName: string;
+        categoryName: string;
+        price: string | number;
+        quantitySold: number;
+        revenue: string | number;
+      }>
+    >(Prisma.sql`
+      SELECT
+        pv.id AS "variantId",
+        p.name AS "productName",
+        pv.name AS "variantName",
+        c.name AS "categoryName",
+        pv.price::numeric(12,2) AS "price",
+        COALESCE(SUM(oi.quantity), 0)::int AS "quantitySold",
+        COALESCE(SUM(oi.subtotal), 0)::numeric(12,2) AS "revenue"
+      FROM "ProductVariant" pv
+      INNER JOIN "Product" p ON p.id = pv."productId"
+      INNER JOIN "Category" c ON c.id = p."categoryId"
+      LEFT JOIN (
+        SELECT oi."productVariantId", oi.quantity, oi.subtotal
+        FROM "OrderItem" oi
+        INNER JOIN "Order" o ON o.id = oi."orderId"
+        WHERE o.status = 'PAID'
+          ${topItemsDateClause}
+      ) oi ON oi."productVariantId" = pv.id
+      WHERE p."isActive" = true
+        AND pv."isActive" = true
+      GROUP BY pv.id, p.name, pv.name, c.name, pv.price
+      ORDER BY "quantitySold" ASC, c.name ASC, p.name ASC, pv.name ASC
+    `),
   ]);
 
   const activeShiftAgg = activeShift
@@ -445,6 +531,7 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
     : null;
 
   const ingStats = ingStatsRows[0] || { total: 0, low_stock: 0, negative_stock: 0 };
+  const onlineStats = onlineChannelRows[0] || { onlineOrdersCount: 0, buddyRevenue: 0, onlineDirectRevenue: 0 };
 
   const formattedShift = activeShift
     ? {
@@ -490,6 +577,38 @@ export async function getAnalyticsSummary(req: Request, res: Response) {
     })),
     salesTrend: buildSalesTrendSeries(period, salesTrendRows, startDate),
     activeShift: formattedShift,
+    onlineOrdersCount: Number(onlineStats.onlineOrdersCount || 0),
+    buddyRevenue: round2(Number(onlineStats.buddyRevenue || 0)),
+    onlineDirectRevenue: round2(Number(onlineStats.onlineDirectRevenue || 0)),
+    channelSummary: (['DINE_IN', 'TAKEAWAY', 'ONLINE'] as const).map((type) => {
+      const hit = channelRows.find((r) => r.orderType === type);
+      return {
+        orderType: type,
+        ordersCount: hit?._count._all ?? 0,
+        revenue: round2(Number(hit?._sum.grandTotal || 0)),
+      };
+    }),
+    peakHours: peakHourRows.map((row) => {
+      const h = Number(row.hour);
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return {
+        hour: h,
+        label: `${h12} ${suffix}`,
+        ordersCount: Number(row.ordersCount || 0),
+        revenue: round2(Number(row.revenue || 0)),
+      };
+    }),
+    deadItemsCount: deadItemRows.filter((row) => Number(row.quantitySold || 0) === 0).length,
+    itemSales: deadItemRows.map((row) => ({
+      variantId: row.variantId,
+      productName: row.productName,
+      variantName: row.variantName,
+      categoryName: row.categoryName,
+      price: round2(Number(row.price || 0)),
+      quantitySold: Number(row.quantitySold || 0),
+      revenue: round2(Number(row.revenue || 0)),
+    })),
   };
 
   setCachedAnalytics(summary, period);
@@ -549,46 +668,74 @@ export async function updateStaffUser(req: Request, res: Response) {
     updateData.passwordHash = await bcrypt.hash(password, salt);
   }
 
-  const updated = await prisma.user.update({
-    where: { id },
-    data: updateData,
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-    },
-  });
-  invalidateUserAuthCache(id);
+  try {
+    const updated = await prisma.user.update({
+      where: { id },
+      data: updateData,
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+    invalidateUserAuthCache(id);
 
-  return res.json({ success: true, user: updated });
+    return res.json({ success: true, user: updated });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Staff user not found.' });
+    }
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      return res.status(400).json({ error: 'Username is already taken by another employee.' });
+    }
+    throw err;
+  }
 }
+
+const ToggleUserStatusSchema = z.object({
+  isActive: z.boolean({
+    required_error: 'isActive must be a boolean',
+    invalid_type_error: 'isActive must be a boolean',
+  }),
+});
 
 export async function toggleUserStatus(req: Request, res: Response) {
   const { id } = req.params;
-  const { isActive } = req.body;
+  const parsed = ToggleUserStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'isActive must be a boolean' });
+  }
+  const { isActive } = parsed.data;
 
   // Review Focus 1: Prevent admin from deactivating their own account
   if (req.user!.userId === id && isActive === false) {
     return res.status(400).json({ error: 'You cannot deactivate your own account.' });
   }
 
-  const updated = await prisma.user.update({
-    where: { id },
-    data: { isActive: Boolean(isActive) },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      role: true,
-      isActive: true,
-    },
-  });
-  invalidateUserAuthCache(id);
+  try {
+    const updated = await prisma.user.update({
+      where: { id },
+      data: { isActive },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        isActive: true,
+      },
+    });
+    invalidateUserAuthCache(id);
 
-  return res.json({ success: true, user: updated });
+    return res.json({ success: true, user: updated });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Staff user not found.' });
+    }
+    throw err;
+  }
 }
 
 export async function adjustInventory(req: Request, res: Response) {

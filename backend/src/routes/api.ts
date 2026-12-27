@@ -96,6 +96,7 @@ import {
   updateCarouselSlide,
   deleteCarouselSlide,
   uploadCarouselSlideImage,
+  getBuddyRoiReport,
 } from '../controllers/websiteController.js';
 import {
   createPublicOrder,
@@ -241,6 +242,7 @@ router.get('/public/config', getPublicConfig);
 router.post('/public/orders', publicOrderRateLimiter, createPublicOrder);
 router.get('/public/orders/:orderNumber', publicTrackingRateLimiter, getPublicOrderStatus);
 router.put('/admin/website/config', requireAuth, requireRole([UserRole.SUPER_ADMIN]), updateWebsiteConfig);
+router.get('/admin/website/buddy-report', requireAuth, requireRole([UserRole.SUPER_ADMIN]), getBuddyRoiReport);
 router.post('/admin/website/pause', requireAuth, requireRole([UserRole.COUNTER, UserRole.SUPER_ADMIN]), toggleWebsitePause);
 router.post('/admin/website/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), uploadProductImageMiddleware.single('image'), uploadWebsiteProductImage);
 router.delete('/admin/website/products/:id/image', requireAuth, requireRole([UserRole.SUPER_ADMIN]), removeWebsiteProductImage);

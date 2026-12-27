@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { fetchPublicConfig, fetchWebsiteMenu, type PublicConfigDTO } from '@/lib/api';
+import { fetchPublicConfig, fetchWebsiteMenu, type PublicConfigDTO, type WebsiteCategoryDTO } from '@/lib/api';
 
 interface CartUIContextValue {
   isCartOpen: boolean;
@@ -10,6 +10,7 @@ interface CartUIContextValue {
   toggleCart: () => void;
   publicConfig: PublicConfigDTO | null;
   menuTickerItems: string[];
+  menuCategories: WebsiteCategoryDTO[];
   refreshPublicConfig: (init?: RequestInit) => Promise<void>;
 }
 
@@ -19,6 +20,7 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [publicConfig, setPublicConfig] = useState<PublicConfigDTO | null>(null);
   const [menuTickerItems, setMenuTickerItems] = useState<string[]>([]);
+  const [menuCategories, setMenuCategories] = useState<WebsiteCategoryDTO[]>([]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
@@ -38,6 +40,7 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       try {
         const menu = await fetchWebsiteMenu();
+        setMenuCategories(menu.categories);
         const names = menu.categories
           .flatMap((cat) => cat.products)
           .filter((prod) => prod.isAvailable)
@@ -62,6 +65,7 @@ export function CartUIProvider({ children }: { children: React.ReactNode }) {
         toggleCart,
         publicConfig,
         menuTickerItems,
+        menuCategories,
         refreshPublicConfig,
       }}
     >
