@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Phone,
   ShoppingBag,
+  Sparkles,
   Store,
   Trash2,
   Truck,
@@ -16,9 +17,14 @@ import {
 import type { OnlineFulfillmentType } from '@fizz-and-brew/shared';
 import {
   ApiError,
-  fetchWebsiteMenu,
   submitPublicOrder,
 } from '@/lib/api';
+import { DEFAULT_BUDDY_SALES_CONFIG } from '@/lib/buddySalesConfig';
+import {
+  getPairingsForCart,
+  recordBuddyConversion,
+  type BuddyRecommendation,
+} from '@/lib/buddySalesEngine';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
 import { formatPhoneHref, formatPrice } from '@/lib/format';
@@ -41,13 +47,14 @@ export default function CheckoutPage() {
     subtotal,
     guestDetails,
     isHydrated,
+    addItem,
     removeItem,
     clearCart,
     addRecentOrder,
     saveGuestDetails,
     reconcileWithMenu,
   } = useCart();
-  const { publicConfig, refreshPublicConfig } = useCartUI();
+  const { publicConfig, menuCategories, refreshPublicConfig } = useCartUI();
 
   const [fulfillmentType, setFulfillmentType] = useState<OnlineFulfillmentType>('PICKUP');
   const [customerName, setCustomerName] = useState('');
@@ -72,38 +79,76 @@ export default function CheckoutPage() {
     setHasPrefilled(true);
   }, [isHydrated, hasPrefilled, guestDetails]);
 
-  // Reconcile cart & refresh public config on mount
+  // Refresh publicConfig once on checkout mount so delivery fee & store status are live
   useEffect(() => {
-    if (!isHydrated) return;
-    let active = true;
-    (async () => {
-      await refreshPublicConfig({ cache: 'no-store' });
-      try {
-        const menu = await fetchWebsiteMenu({ cache: 'no-store' });
-        if (!active) return;
-        const res = reconcileWithMenu(menu.categories);
-        if (res.unavailableCount > 0) {
-          setReconcileNotice(
-            `${res.unavailableCount} item(s) in your cart are currently sold out. Please remove them below to continue.`
-          );
-        } else if (res.updatedCount > 0) {
-          setReconcileNotice('Cart prices were refreshed to match the live cafe menu.');
-        }
-      } catch {
-        // Ignore silent sync error
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [isHydrated, reconcileWithMenu, refreshPublicConfig]);
+    void refreshPublicConfig({ cache: 'no-store' });
+  }, [refreshPublicConfig]);
+
+  // Reconcile cart once against fresh context menu without duplicating mount fetches
+  const hasReconciledRef = useRef(false);
+  useEffect(() => {
+    if (!isHydrated || hasReconciledRef.current || menuCategories.length === 0) return;
+    hasReconciledRef.current = true;
+    const res = reconcileWithMenu(menuCategories);
+    if (res.unavailableCount > 0) {
+      setReconcileNotice(
+        `${res.unavailableCount} item(s) in your cart are currently sold out. Please remove them below to continue.`
+      );
+    } else if (res.updatedCount > 0) {
+      setReconcileNotice('Cart prices were refreshed to match the live cafe menu.');
+    }
+  }, [isHydrated, menuCategories, reconcileWithMenu]);
 
   const hasUnavailable = items.some((i) => i.unavailable);
   const isStoreClosed = publicConfig !== null && (!publicConfig.isOpen || publicConfig.isPaused);
   const phoneHref = formatPhoneHref(publicConfig?.cafePhone);
 
+  const freeDeliveryThresholdRs = Number(publicConfig?.buddyConfig?.freeDeliveryThresholdRs ?? 0);
+  const flatDeliveryFee = Number(publicConfig?.flatDeliveryFee ?? 0);
+  const qualifiesForFreeDelivery =
+    freeDeliveryThresholdRs > 0 && subtotal >= freeDeliveryThresholdRs;
   const deliveryFee =
-    fulfillmentType === 'DELIVERY' ? Number(publicConfig?.flatDeliveryFee ?? 0) : 0;
+    fulfillmentType === 'DELIVERY'
+      ? qualifiesForFreeDelivery
+        ? 0
+        : flatDeliveryFee
+      : 0;
+
+  const checkoutAddOns = useMemo(() => {
+    if (isStoreClosed || hasUnavailable || items.length === 0 || menuCategories.length === 0) {
+      return [];
+    }
+    const cartText = items.map((i) => i.productName.toLowerCase()).join(' ');
+    const hasDrink = DEFAULT_BUDDY_SALES_CONFIG.drinkKeywords.some((kw) =>
+      cartText.includes(kw)
+    );
+    const hasDessert = DEFAULT_BUDDY_SALES_CONFIG.dessertKeywords.some((kw) =>
+      cartText.includes(kw)
+    );
+    if (!hasDrink || hasDessert) return [];
+    return getPairingsForCart(menuCategories, items, {
+      limit: 2,
+      highMarginIds: publicConfig?.buddyConfig?.highMarginProductIds,
+      clearanceIds: publicConfig?.buddyConfig?.clearanceProductIds,
+      clearanceBadgeText: publicConfig?.buddyConfig?.clearanceBadgeText,
+      bestsellerIds: publicConfig?.buddyConfig?.bestsellerProductIds,
+    });
+  }, [isStoreClosed, hasUnavailable, items, menuCategories, publicConfig?.buddyConfig]);
+
+  const handleQuickAddOn = (rec: BuddyRecommendation) => {
+    addItem({
+      productId: rec.product.id,
+      productName: rec.product.name,
+      imageUrl: rec.product.imageUrl,
+      productVariantId: rec.variant.id,
+      variantName: rec.variant.name,
+      unitPrice: rec.variant.price,
+      quantity: 1,
+      modifiers: [],
+      addedViaBuddy: true,
+    });
+    recordBuddyConversion(rec.variant.price);
+  };
   const { taxableSubtotal, hasNonTaxableItems } = useMemo(() => {
     let taxableSub = 0;
     let hasNonTax = false;
@@ -521,6 +566,39 @@ export default function CheckoutPage() {
                 })}
               </div>
 
+              {checkoutAddOns.length > 0 && (
+                <div className="rounded-faq border-2 border-pink-400 bg-gradient-to-br from-pink-50 via-rose-50 to-pink-100/70 p-3 space-y-2.5 ring-2 ring-pink-300/60 shadow-[0_0_20px_rgba(236,72,153,0.24)]">
+                  <p className="flex items-center gap-1.5 rounded-faq border border-pink-200 bg-pink-100/85 px-2.5 py-1.5 font-label text-xs uppercase tracking-wider text-pink-800">
+                    <Sparkles className="h-3.5 w-3.5 text-pink-600 shrink-0" />
+                    <span>BrewBuddy · Forgot a bite?</span>
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {checkoutAddOns.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="flex flex-col justify-between gap-2 rounded-faq border border-pink-200 bg-white p-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-label text-xs uppercase text-darkBrown line-clamp-1">
+                            {rec.product.name}
+                          </p>
+                          <p className="font-body text-xs text-pink-800/80">
+                            {formatPrice(rec.variant.price)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddOn(rec)}
+                          className="min-h-[32px] w-full rounded-pill bg-pink-600 px-2.5 font-label text-xs uppercase tracking-wider text-[#FFFFFF] hover:bg-pink-700 transition-colors"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2 border-t border-hairline pt-4 font-body text-base text-darkBrown">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
@@ -542,7 +620,11 @@ export default function CheckoutPage() {
                   <div className="flex justify-between text-darkBrown/80">
                     <span>Delivery Fee</span>
                     <span>
-                      {deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}
+                      {deliveryFee > 0
+                        ? formatPrice(deliveryFee)
+                        : qualifiesForFreeDelivery
+                          ? 'Free (Unlocked!)'
+                          : 'Free'}
                     </span>
                   </div>
                 )}
