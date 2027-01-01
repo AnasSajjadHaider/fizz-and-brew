@@ -132,14 +132,14 @@ export function BrewBuddy() {
   const [activeTab, setActiveTab] = useState<BuddyTab>('foryou');
   const [emote, setEmote] = useState<BuddyEmote>('idle');
   const [character, setCharacter] = useState<BuddyCharacter>(() => {
-    if (typeof window === 'undefined') return 'classic';
+    if (typeof window === 'undefined') return 'girl';
     try {
       const saved = window.localStorage.getItem(BUDDY_CHARACTER_STORAGE_KEY);
       if (saved === 'classic' || saved === 'waiter' || saved === 'girl') return saved;
     } catch {
       // Ignore storage read errors
     }
-    return 'classic';
+    return 'girl';
   });
   const [isMuted, setIsMuted] = useState(false);
 
@@ -184,6 +184,7 @@ export function BrewBuddy() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
   const [isDragging, setIsDragging] = useState(false);
+  const [swayAngle, setSwayAngle] = useState(0);
   const [showOrbitControls, setShowOrbitControls] = useState(false);
   const [isDashing, setIsDashing] = useState(false);
   const [smokeOrigin, setSmokeOrigin] = useState<{ x: number; y: number; key: number } | null>(null);
@@ -192,6 +193,8 @@ export function BrewBuddy() {
   const huddleTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const dashTimerRef = useRef<number | null>(null);
+  const swayResetTimerRef = useRef<number | null>(null);
+  const lastDragXRef = useRef<number>(0);
   const lastActivityRef = useRef<number>(Date.now());
   const lastDashAtRef = useRef<number>(0);
   const prevItemCountRef = useRef<number>(itemCount);
@@ -211,6 +214,7 @@ export function BrewBuddy() {
       if (huddleTimerRef.current) window.clearTimeout(huddleTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       if (dashTimerRef.current) window.clearTimeout(dashTimerRef.current);
+      if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
     };
   }, []);
 
@@ -302,12 +306,32 @@ export function BrewBuddy() {
     () => remoteBuddy?.spotlightProductIds ?? [],
     [remoteBuddy?.spotlightProductIds]
   );
+  const excludedCategoryIds = useMemo(
+    () => remoteBuddy?.excludedCategoryIds ?? [],
+    [remoteBuddy?.excludedCategoryIds]
+  );
+  const excludedProductIds = useMemo(
+    () => remoteBuddy?.excludedProductIds ?? [],
+    [remoteBuddy?.excludedProductIds]
+  );
+  const adminDemandingIds = useMemo(
+    () => remoteBuddy?.mostDemandingProductIds ?? [],
+    [remoteBuddy?.mostDemandingProductIds]
+  );
+  const mixAutoBestsellersInTrending = remoteBuddy?.mixAutoBestsellersInTrending === true;
   const demandingIds = useMemo(() => {
-    const merged = [...bestsellerIds, ...(remoteBuddy?.mostDemandingProductIds ?? [])];
+    if (adminDemandingIds.length > 0 && !mixAutoBestsellersInTrending) {
+      return adminDemandingIds;
+    }
+    const merged = [...adminDemandingIds, ...bestsellerIds];
     return Array.from(new Set(merged));
-  }, [bestsellerIds, remoteBuddy?.mostDemandingProductIds]);
+  }, [adminDemandingIds, bestsellerIds, mixAutoBestsellersInTrending]);
 
   const inCartProductIds = useMemo(() => cartItems.map((i) => i.productId), [cartItems]);
+  const allExcludedProductIds = useMemo(
+    () => [...inCartProductIds, ...excludedProductIds],
+    [inCartProductIds, excludedProductIds]
+  );
 
   const prioritySignals: BuddyPrioritySignals = useMemo(
     () => ({
@@ -316,7 +340,9 @@ export function BrewBuddy() {
       clearanceBadgeText,
       bestsellerIds,
       spotlightIds,
-      excludeProductIds: inCartProductIds,
+      upsellProductIds: remoteBuddy?.upsellProductIds ?? [],
+      excludeProductIds: allExcludedProductIds,
+      excludedCategoryIds,
       tonePreset: remoteBuddy?.tonePreset,
     }),
     [
@@ -325,14 +351,35 @@ export function BrewBuddy() {
       clearanceBadgeText,
       bestsellerIds,
       spotlightIds,
-      inCartProductIds,
+      remoteBuddy?.upsellProductIds,
+      allExcludedProductIds,
+      excludedCategoryIds,
       remoteBuddy?.tonePreset,
     ]
   );
 
+  const currentTimeSlot = useMemo(() => {
+    const h = new Date().getHours();
+    if (h >= 6 && h <= 11) return 'morning';
+    if (h >= 12 && h <= 16) return 'afternoon';
+    if (h >= 17 && h <= 21) return 'evening';
+    return 'latenight';
+  }, []);
+
   const timeSuggestion = useMemo(
-    () => getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig, inCartProductIds),
-    [menuCategories, effectiveSalesConfig, inCartProductIds]
+    () =>
+      getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig, allExcludedProductIds, {
+        excludedCategoryIds,
+        overrideProductIds: remoteBuddy?.timeSlotProductIds?.[currentTimeSlot],
+      }),
+    [
+      menuCategories,
+      effectiveSalesConfig,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      remoteBuddy?.timeSlotProductIds,
+      currentTimeSlot,
+    ]
   );
 
   const spotlightRec = useMemo(
@@ -348,25 +395,67 @@ export function BrewBuddy() {
         3,
         demandingSeed,
         demandingIds,
-        inCartProductIds
+        allExcludedProductIds,
+        {
+          excludedCategoryIds,
+          strictPriorityOnly: adminDemandingIds.length > 0 && !mixAutoBestsellersInTrending,
+        }
       ),
-    [menuCategories, effectiveSalesConfig, demandingSeed, demandingIds, inCartProductIds]
+    [
+      menuCategories,
+      effectiveSalesConfig,
+      demandingSeed,
+      demandingIds,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      adminDemandingIds.length,
+      mixAutoBestsellersInTrending,
+    ]
   );
 
   const moodRecs = useMemo(
     () =>
       selectedMood
-        ? getMoodRecommendations(menuCategories, selectedMood, 2, inCartProductIds)
+        ? getMoodRecommendations(menuCategories, selectedMood, 3, allExcludedProductIds, {
+            excludedCategoryIds,
+            overrideProductIds: remoteBuddy?.moodProductIds?.[selectedMood],
+          })
         : [],
-    [menuCategories, selectedMood, inCartProductIds]
+    [menuCategories, selectedMood, allExcludedProductIds, excludedCategoryIds, remoteBuddy?.moodProductIds]
   );
 
   const objectionRecs = useMemo(
     () =>
       selectedFilter
-        ? getObjectionFilteredRecommendations(menuCategories, selectedFilter, 3, inCartProductIds)
+        ? getObjectionFilteredRecommendations(menuCategories, selectedFilter, 3, allExcludedProductIds, {
+            excludedCategoryIds,
+            overrideProductIds: remoteBuddy?.filterProductIds?.[selectedFilter],
+          })
         : [],
-    [menuCategories, selectedFilter, inCartProductIds]
+    [
+      menuCategories,
+      selectedFilter,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      remoteBuddy?.filterProductIds,
+    ]
+  );
+
+  const groupPlanOpts = useMemo(
+    () => ({
+      excludedCategoryIds,
+      excludedProductIds,
+      groupDrinkProductIds: remoteBuddy?.groupDrinkProductIds,
+      groupTreatProductIds: remoteBuddy?.groupTreatProductIds,
+      groupPlanCounts: remoteBuddy?.groupPlanCounts,
+    }),
+    [
+      excludedCategoryIds,
+      excludedProductIds,
+      remoteBuddy?.groupDrinkProductIds,
+      remoteBuddy?.groupTreatProductIds,
+      remoteBuddy?.groupPlanCounts,
+    ]
   );
 
   const comboPlans = useMemo(
@@ -378,11 +467,12 @@ export function BrewBuddy() {
             n,
             effectiveSalesConfig,
             comboSeeds[n] ?? 0,
-            inCartProductIds
+            inCartProductIds,
+            groupPlanOpts
           )
         )
         .filter((plan): plan is BuddyGroupPlan => plan !== null),
-    [menuCategories, effectiveSalesConfig, comboSeeds, inCartProductIds]
+    [menuCategories, effectiveSalesConfig, comboSeeds, inCartProductIds, groupPlanOpts]
   );
 
   // React to new cart additions with an upsell suggestion
@@ -496,15 +586,86 @@ export function BrewBuddy() {
     return () => window.clearInterval(interval);
   }, [isBuddyEnabled, isOpen, isDragging, isTouring, isHuddling, pos !== null, viewport.w, viewport.h, clampPos]);
 
-  // Rotate 2-3 word Gen-Z comic speech bubble above Buddy when closed
+  const ambientSlides = useMemo(() => {
+    const customMsgs = (remoteBuddy?.ambientMessages ?? [])
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0)
+      .map((text) => ({ kind: 'text' as const, text, tab: 'foryou' as BuddyTab }));
+    const textSlides =
+      customMsgs.length > 0
+        ? customMsgs
+        : AMBIENT_BUBBLES.map((b) => ({ kind: 'text' as const, text: b.text, tab: b.tab }));
+
+    if (remoteBuddy?.showAmbientProductImages === false) {
+      return textSlides;
+    }
+
+    const excludedCats = new Set(excludedCategoryIds);
+    const excludedProds = new Set(excludedProductIds);
+    const preferredIds = new Set(remoteBuddy?.ambientImageProductIds ?? []);
+
+    const imageProducts = menuCategories
+      .filter((cat) => !excludedCats.has(cat.id))
+      .flatMap((cat) => cat.products ?? [])
+      .filter(
+        (p) =>
+          p.isAvailable &&
+          !excludedProds.has(p.id) &&
+          Boolean(resolveAssetUrl(p.imageUrl)) &&
+          (preferredIds.size === 0 || preferredIds.has(p.id))
+      );
+
+    if (imageProducts.length === 0) {
+      return textSlides;
+    }
+
+    // Interleave text messages with random product image previews
+    const shuffledImages = [...imageProducts].sort((a, b) => {
+      const ha = (a.id.charCodeAt(0) * 31 + a.name.length) % 97;
+      const hb = (b.id.charCodeAt(0) * 31 + b.name.length) % 97;
+      return ha - hb;
+    });
+
+    const combined: Array<
+      | { kind: 'text'; text: string; tab: BuddyTab }
+      | { kind: 'image'; productId: string; productName: string; imageUrl: string }
+    > = [];
+
+    const maxLen = Math.max(textSlides.length, shuffledImages.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (i < textSlides.length) {
+        combined.push(textSlides[i]);
+      }
+      const imgProd = shuffledImages[i % shuffledImages.length];
+      const resolved = resolveAssetUrl(imgProd.imageUrl);
+      if (resolved) {
+        combined.push({
+          kind: 'image',
+          productId: imgProd.id,
+          productName: imgProd.name,
+          imageUrl: resolved,
+        });
+      }
+    }
+    return combined;
+  }, [
+    remoteBuddy?.ambientMessages,
+    remoteBuddy?.showAmbientProductImages,
+    remoteBuddy?.ambientImageProductIds,
+    excludedCategoryIds,
+    excludedProductIds,
+    menuCategories,
+  ]);
+
+  // Rotate 2-3 word Gen-Z comic speech bubble & product image previews above Buddy when closed
   useEffect(() => {
-    if (!isBuddyEnabled || isOpen || proactiveBubble) return;
+    if (!isBuddyEnabled || isOpen || proactiveBubble || ambientSlides.length === 0) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      setAmbientIndex((prev) => (prev + 1) % AMBIENT_BUBBLES.length);
+      setAmbientIndex((prev) => (prev + 1) % ambientSlides.length);
     }, 4200);
     return () => window.clearInterval(timer);
-  }, [isBuddyEnabled, isOpen, proactiveBubble]);
+  }, [isBuddyEnabled, isOpen, proactiveBubble, ambientSlides.length]);
 
   // 18s idle nudge when cart is empty and popover is closed
   useEffect(() => {
@@ -566,6 +727,7 @@ export function BrewBuddy() {
   const handleAddGroupPlan = useCallback(
     (plan: BuddyGroupPlan) => {
       for (const item of plan.items) {
+        const qty = item.quantity ?? 1;
         addItem({
           productId: item.product.id,
           productName: item.product.name,
@@ -573,11 +735,11 @@ export function BrewBuddy() {
           productVariantId: item.variant.id,
           variantName: item.variant.name,
           unitPrice: item.variant.price,
-          quantity: 1,
+          quantity: qty,
           modifiers: [],
           addedViaBuddy: true,
         });
-        recordBuddyConversion(item.variant.price);
+        recordBuddyConversion(item.variant.price * qty);
       }
       setEmote('excited');
       playBuddySfx('celebrate');
@@ -654,11 +816,25 @@ export function BrewBuddy() {
       playBuddySfx('huddle');
       speakBuddyLine(`Hold on! Calling ${count} buddies to show you our picks!`);
       huddleTimerRef.current = window.setTimeout(() => {
-        const plan = buildGroupPlan(menuCategories, count, effectiveSalesConfig, 0, inCartProductIds);
+        const plan = buildGroupPlan(
+          menuCategories,
+          count,
+          effectiveSalesConfig,
+          0,
+          inCartProductIds,
+          groupPlanOpts
+        );
         finalizePlan(plan);
       }, 1100);
     } else {
-      const plan = buildGroupPlan(menuCategories, 1, effectiveSalesConfig, 0, inCartProductIds);
+      const plan = buildGroupPlan(
+        menuCategories,
+        1,
+        effectiveSalesConfig,
+        0,
+        inCartProductIds,
+        groupPlanOpts
+      );
       finalizePlan(plan);
     }
   };
@@ -701,7 +877,9 @@ export function BrewBuddy() {
     setSelectedFilter(null);
     setEmote('thinking');
     playBuddySfx('pop');
-    const rec = getSurpriseSuggestion(menuCategories, Date.now(), inCartProductIds);
+    const rec = getSurpriseSuggestion(menuCategories, Date.now(), allExcludedProductIds, {
+      excludedCategoryIds,
+    });
     setSurpriseRec(rec);
     if (rec) {
       setEmote('whisper');
@@ -712,6 +890,7 @@ export function BrewBuddy() {
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!pos) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    lastDragXRef.current = e.clientX;
     dragStateRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -734,6 +913,16 @@ export function BrewBuddy() {
     }
 
     if (drag.moved) {
+      const stepDx = e.clientX - lastDragXRef.current;
+      lastDragXRef.current = e.clientX;
+      if (Math.abs(stepDx) > 0.5) {
+        const nextAngle = Math.max(-28, Math.min(28, stepDx * 1.6));
+        setSwayAngle(nextAngle);
+        if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
+        swayResetTimerRef.current = window.setTimeout(() => {
+          setSwayAngle(0);
+        }, 110);
+      }
       setPos(clampPos(drag.origX + dx, drag.origY + dy, viewport.w, viewport.h));
     }
   };
@@ -747,6 +936,8 @@ export function BrewBuddy() {
     const wasDragged = drag.moved;
     dragStateRef.current = null;
     setIsDragging(false);
+    if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
+    setSwayAngle(0);
 
     if (!wasDragged) {
       setIsOpen((prev) => {
@@ -918,41 +1109,79 @@ export function BrewBuddy() {
             aria-hidden="true"
           />
         )}
-        {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
-        {!isOpen && !proactiveBubble && !isDragging && (
-          <button
-            type="button"
-            onClick={() => {
-              const current = AMBIENT_BUBBLES[ambientIndex];
-              setActiveTab(current.tab);
-              setIsOpen(true);
-              setEmote(current.tab === 'trending' ? 'whisper' : 'barista');
-              playBuddySfx('pop');
-              speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
-            }}
-            style={{
-              left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
-              ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
-            }}
-            className="absolute min-w-[164px] sm:min-w-[192px] max-w-[230px] sm:max-w-[260px] whitespace-nowrap rounded-2xl border-2 border-pink-500 bg-pink-50 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-center shadow-[0_0_22px_-4px_rgba(236,72,153,0.52)] text-pink-950 hover:scale-105 transition-transform cursor-pointer"
-            aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
-          >
-            <span
-              key={ambientIndex}
-              className="block font-body text-xs sm:text-[13px] font-semibold text-pink-950 leading-tight"
+        {/* Gen-Z Comic Speech Bubble & Product Image Preview above Buddy when Closed */}
+        {!isOpen && !proactiveBubble && !isDragging && ambientSlides.length > 0 && (() => {
+          const currentSlide = ambientSlides[ambientIndex % ambientSlides.length];
+          const anchorRight = pos.x + size / 2 > viewport.w / 2;
+          const tailOffset = Math.max(18, Math.round(size / 2) - 5);
+          return (
+            <button
+              type="button"
+              onClick={() => {
+                if (currentSlide.kind === 'image') {
+                  const el = document.querySelector<HTMLElement>(
+                    `[data-buddy-product-id="${currentSlide.productId}"]`
+                  );
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.classList.add('brew-buddy-card-highlight');
+                    window.setTimeout(() => el.classList.remove('brew-buddy-card-highlight'), 2400);
+                  }
+                  setActiveTab('foryou');
+                  setIsOpen(true);
+                  setEmote('excited');
+                  playBuddySfx('pop');
+                  return;
+                }
+                setActiveTab(currentSlide.tab);
+                setIsOpen(true);
+                setEmote(currentSlide.tab === 'trending' ? 'whisper' : 'barista');
+                playBuddySfx('pop');
+                speakBuddyLine(currentSlide.text.replace(/[^\w\s?$.!]/g, ''));
+              }}
+              style={{
+                ...(anchorRight ? { right: '0px' } : { left: '0px' }),
+                ...(openAbove ? { bottom: `${size + 10}px` } : { top: `${size + 10}px` }),
+                maxWidth: `${Math.max(180, viewport.w - 24)}px`,
+              }}
+              className={`absolute rounded-2xl border-2 border-pink-500 bg-pink-50 shadow-[0_0_22px_-4px_rgba(236,72,153,0.52)] text-pink-950 hover:scale-105 transition-transform cursor-pointer ${
+                currentSlide.kind === 'image'
+                  ? 'p-1.5'
+                  : 'min-w-[150px] max-w-[240px] sm:max-w-[260px] px-3 py-1.5 sm:px-3.5 sm:py-2 text-center'
+              }`}
+              aria-label={
+                currentSlide.kind === 'image'
+                  ? `Brew Buddy preview: ${currentSlide.productName}`
+                  : `Brew Buddy says: ${currentSlide.text}`
+              }
             >
-              {AMBIENT_BUBBLES[ambientIndex].text}
-            </span>
-            {/* Speech bubble tail */}
-            <span
-              aria-hidden="true"
-              className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-pink-50 border-pink-500 ${openAbove
-                ? '-bottom-[6px] border-r-2 border-b-2'
-                : '-top-[6px] border-l-2 border-t-2'
-                }`}
-            />
-          </button>
-        )}
+              {currentSlide.kind === 'image' ? (
+                <img
+                  key={currentSlide.productId}
+                  src={currentSlide.imageUrl}
+                  alt={currentSlide.productName}
+                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-cover block"
+                />
+              ) : (
+                <span
+                  key={ambientIndex}
+                  className="block font-body text-xs sm:text-[13px] font-semibold text-pink-950 leading-tight break-words"
+                >
+                  {currentSlide.text}
+                </span>
+              )}
+              {/* Speech bubble tail pointing to Buddy */}
+              <span
+                aria-hidden="true"
+                style={anchorRight ? { right: `${tailOffset}px` } : { left: `${tailOffset}px` }}
+                className={`absolute h-2.5 w-2.5 rotate-45 bg-pink-50 border-pink-500 ${openAbove
+                  ? '-bottom-[6px] border-r-2 border-b-2'
+                  : '-top-[6px] border-l-2 border-t-2'
+                  }`}
+              />
+            </button>
+          );
+        })()}
 
         {/* Proactive Floating Speech Bubble when Closed */}
         {!isOpen && proactiveBubble && (
@@ -1231,7 +1460,8 @@ export function BrewBuddy() {
                                 groupPlan.peopleCount,
                                 effectiveSalesConfig,
                                 nextSeed,
-                                inCartProductIds
+                                inCartProductIds,
+                                groupPlanOpts
                               );
                               if (refreshed) setGroupPlan(refreshed);
                               playBuddySfx('pop');
@@ -1259,10 +1489,13 @@ export function BrewBuddy() {
                                 name={item.product.name}
                                 className="h-7 w-7 rounded-lg"
                               />
-                              <span className="truncate font-medium text-pink-950">{item.product.name}</span>
+                              <span className="truncate font-medium text-pink-950">
+                                {(item.quantity ?? 1) > 1 ? `${item.quantity}x ` : ''}
+                                {item.product.name}
+                              </span>
                             </div>
                             <span className="shrink-0 text-pink-900/80">
-                              Rs. {item.variant.price}
+                              Rs. {item.variant.price * (item.quantity ?? 1)}
                             </span>
                           </li>
                         ))}
@@ -1439,7 +1672,10 @@ export function BrewBuddy() {
                               name={item.product.name}
                               className="h-5 w-5 rounded"
                             />
-                            <span className="truncate max-w-[130px]">{item.product.name}</span>
+                            <span className="truncate max-w-[130px]">
+                              {(item.quantity ?? 1) > 1 ? `${item.quantity}x ` : ''}
+                              {item.product.name}
+                            </span>
                           </span>
                         ))}
                       </div>
@@ -1597,7 +1833,18 @@ export function BrewBuddy() {
               className={`group relative flex items-center justify-center touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full ${isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab hover:scale-105'
                 } transition-transform duration-150`}
             >
-              <BrewBuddySvg emote={emote} character={character} isActive={isDragging || isOpen} />
+              <span
+                style={{
+                  transform: `rotate(${swayAngle}deg)`,
+                  transformOrigin: '50% 10%',
+                  transition: isDragging
+                    ? 'transform 90ms ease-out'
+                    : 'transform 560ms cubic-bezier(0.22, 1.45, 0.36, 1)',
+                }}
+                className="inline-flex h-full w-full items-center justify-center"
+              >
+                <BrewBuddySvg emote={emote} character={character} isActive={isDragging || isOpen} />
+              </span>
             </button>
           </div>
         )}

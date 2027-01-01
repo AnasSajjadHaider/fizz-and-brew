@@ -79,6 +79,17 @@ export const OBJECTION_FILTERS: Array<{
     id: 'under500',
     label: 'Under Rs. 500',
     maxPrice: 500,
+    excludeKeywords: [
+      'water',
+      'mineral',
+      'bottle',
+      'add-on',
+      'addon',
+      'extra shot',
+      'syrup',
+      'topping',
+      'packaging',
+    ],
   },
   {
     id: 'notTooSweet',

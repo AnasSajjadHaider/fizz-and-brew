@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Sparkles, Trash2, Truck, X, AlertCircle, Coffee } from 'lucide-react';
+import { Bot, Minus, Plus, ShoppingBag, Sparkles, Trash2, Truck, X, AlertCircle, Coffee } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCartUI } from '@/context/CartUIContext';
 import { resolveAssetUrl } from '@/lib/api';
@@ -47,14 +47,25 @@ export function CartDrawer() {
 
   const starterPicks = useMemo(() => {
     if (items.length > 0 || isStoreClosed || menuCategories.length === 0) return [];
+    const adminTrending = publicConfig?.buddyConfig?.mostDemandingProductIds ?? [];
+    const mixAuto = publicConfig?.buddyConfig?.mixAutoBestsellersInTrending === true;
+    const priorityIds =
+      adminTrending.length > 0 && !mixAuto
+        ? adminTrending
+        : [...adminTrending, ...(publicConfig?.bestsellerProductIds ?? publicConfig?.buddyConfig?.bestsellerProductIds ?? [])];
     return getMostDemandingSuggestions(
       menuCategories,
       DEFAULT_BUDDY_SALES_CONFIG,
       2,
       0,
-      publicConfig?.buddyConfig?.bestsellerProductIds ?? []
+      priorityIds,
+      publicConfig?.buddyConfig?.excludedProductIds,
+      {
+        excludedCategoryIds: publicConfig?.buddyConfig?.excludedCategoryIds,
+        strictPriorityOnly: adminTrending.length > 0 && !mixAuto,
+      }
     );
-  }, [items.length, isStoreClosed, menuCategories, publicConfig?.buddyConfig?.bestsellerProductIds]);
+  }, [items.length, isStoreClosed, menuCategories, publicConfig?.buddyConfig, publicConfig?.bestsellerProductIds]);
 
   const pairingPicks = useMemo(() => {
     if (items.length === 0 || hasUnavailable || isStoreClosed || menuCategories.length === 0) {
@@ -65,9 +76,12 @@ export function CartDrawer() {
       highMarginIds: publicConfig?.buddyConfig?.highMarginProductIds,
       clearanceIds: publicConfig?.buddyConfig?.clearanceProductIds,
       clearanceBadgeText: publicConfig?.buddyConfig?.clearanceBadgeText,
-      bestsellerIds: publicConfig?.buddyConfig?.bestsellerProductIds,
+      bestsellerIds: publicConfig?.bestsellerProductIds ?? publicConfig?.buddyConfig?.bestsellerProductIds,
+      upsellProductIds: publicConfig?.buddyConfig?.upsellProductIds,
+      excludeProductIds: publicConfig?.buddyConfig?.excludedProductIds,
+      excludedCategoryIds: publicConfig?.buddyConfig?.excludedCategoryIds,
     });
-  }, [items, hasUnavailable, isStoreClosed, menuCategories, publicConfig?.buddyConfig]);
+  }, [items, hasUnavailable, isStoreClosed, menuCategories, publicConfig?.buddyConfig, publicConfig?.bestsellerProductIds]);
 
   const handleQuickAdd = (rec: BuddyRecommendation) => {
     addItem({
@@ -247,6 +261,15 @@ export function CartDrawer() {
                           <h3 className="font-label text-lg uppercase text-darkBrown leading-tight">
                             {item.productName}
                           </h3>
+                          {item.addedViaBuddy && (
+                            <span
+                              title="Recommended by BrewBuddy"
+                              className="inline-flex items-center gap-1 rounded-pill border border-pink-300 bg-pink-50 px-2 py-0.5 font-label text-[10px] uppercase tracking-wider text-pink-700"
+                            >
+                              <Bot className="h-3 w-3 shrink-0" />
+                              Buddy Pick
+                            </span>
+                          )}
                           {item.unavailable && (
                             <span className="inline-flex items-center gap-1 rounded-pill bg-red-100 px-2.5 py-0.5 font-label text-xs uppercase text-red-800">
                               <AlertCircle className="h-3.5 w-3.5" />
