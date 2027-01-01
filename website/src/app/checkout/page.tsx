@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowLeft,
+  Bot,
   CheckCircle2,
   Coffee,
   Minus,
@@ -136,7 +137,10 @@ export default function CheckoutPage() {
       highMarginIds: publicConfig?.buddyConfig?.highMarginProductIds,
       clearanceIds: publicConfig?.buddyConfig?.clearanceProductIds,
       clearanceBadgeText: publicConfig?.buddyConfig?.clearanceBadgeText,
-      bestsellerIds: publicConfig?.buddyConfig?.bestsellerProductIds,
+      bestsellerIds: publicConfig?.bestsellerProductIds ?? publicConfig?.buddyConfig?.bestsellerProductIds,
+      upsellProductIds: publicConfig?.buddyConfig?.upsellProductIds,
+      excludeProductIds: publicConfig?.buddyConfig?.excludedProductIds,
+      excludedCategoryIds: publicConfig?.buddyConfig?.excludedCategoryIds,
     });
   }, [isStoreClosed, hasUnavailable, items, menuCategories, publicConfig?.buddyConfig]);
 
@@ -544,9 +548,20 @@ export default function CheckoutPage() {
                             </span>
                           )}
                           <div className="min-w-0">
-                          <p className="font-label text-base uppercase text-darkBrown">
-                            {item.quantity}x {item.productName}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-label text-base uppercase text-darkBrown">
+                              {item.quantity}x {item.productName}
+                            </p>
+                            {item.addedViaBuddy && (
+                              <span
+                                title="Recommended by BrewBuddy"
+                                className="inline-flex items-center gap-1 rounded-pill border border-pink-300 bg-pink-50 px-1.5 py-0.5 font-label text-[10px] uppercase tracking-wider text-pink-700"
+                              >
+                                <Bot className="h-3 w-3 shrink-0" />
+                                Buddy
+                              </span>
+                            )}
+                          </div>
                           <p className="font-body text-xs text-darkBrown/70">
                             {item.variantName}
                             {item.modifiers.length > 0
