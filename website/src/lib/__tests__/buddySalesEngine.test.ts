@@ -281,5 +281,36 @@ describe('buddySalesEngine', () => {
     });
     expect(timeOverride?.product.id).toBe('p-sandwich');
   });
+
+  it('scales group plans per person: 1 person gets 1 drink + 1 treat, 2 people get 2 drinks + 1-2 treats', () => {
+    const solo = buildGroupPlan(SAMPLE_CATEGORIES, 1, undefined, 0);
+    expect(solo).not.toBeNull();
+    const soloTotalQty = solo!.items.reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    expect(soloTotalQty).toBe(2);
+
+    const duo = buildGroupPlan(SAMPLE_CATEGORIES, 2, undefined, 0);
+    expect(duo).not.toBeNull();
+    // Duo must have 2 drink units (e.g., 2 drinks or 1 drink x2) + at least 1 treat
+    const drinkIds = new Set(['p-latte', 'p-mojito']);
+    const duoDrinkQty = duo!.items
+      .filter((i) => drinkIds.has(i.product.id))
+      .reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    const duoTreatQty = duo!.items
+      .filter((i) => i.product.id === 'p-brownie')
+      .reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    expect(duoDrinkQty).toBe(2);
+    expect(duoTreatQty).toBeGreaterThanOrEqual(1);
+    expect(duo!.totalPrice).toBe(
+      duo!.items.reduce((sum, i) => sum + i.variant.price * (i.quantity ?? 1), 0)
+    );
+
+    // Honors admin-selected groupDrinkProductIds and groupTreatProductIds
+    const customDuo = buildGroupPlan(SAMPLE_CATEGORIES, 2, undefined, 0, undefined, {
+      groupDrinkProductIds: ['p-latte'],
+      groupTreatProductIds: ['p-brownie'],
+    });
+    expect(customDuo?.items.some((i) => i.product.id === 'p-latte' && (i.quantity ?? 1) === 2)).toBe(true);
+    expect(customDuo?.items.some((i) => i.product.id === 'p-brownie')).toBe(true);
+  });
 });
 

@@ -302,12 +302,32 @@ export function BrewBuddy() {
     () => remoteBuddy?.spotlightProductIds ?? [],
     [remoteBuddy?.spotlightProductIds]
   );
+  const excludedCategoryIds = useMemo(
+    () => remoteBuddy?.excludedCategoryIds ?? [],
+    [remoteBuddy?.excludedCategoryIds]
+  );
+  const excludedProductIds = useMemo(
+    () => remoteBuddy?.excludedProductIds ?? [],
+    [remoteBuddy?.excludedProductIds]
+  );
+  const adminDemandingIds = useMemo(
+    () => remoteBuddy?.mostDemandingProductIds ?? [],
+    [remoteBuddy?.mostDemandingProductIds]
+  );
+  const mixAutoBestsellersInTrending = remoteBuddy?.mixAutoBestsellersInTrending === true;
   const demandingIds = useMemo(() => {
-    const merged = [...bestsellerIds, ...(remoteBuddy?.mostDemandingProductIds ?? [])];
+    if (adminDemandingIds.length > 0 && !mixAutoBestsellersInTrending) {
+      return adminDemandingIds;
+    }
+    const merged = [...adminDemandingIds, ...bestsellerIds];
     return Array.from(new Set(merged));
-  }, [bestsellerIds, remoteBuddy?.mostDemandingProductIds]);
+  }, [adminDemandingIds, bestsellerIds, mixAutoBestsellersInTrending]);
 
   const inCartProductIds = useMemo(() => cartItems.map((i) => i.productId), [cartItems]);
+  const allExcludedProductIds = useMemo(
+    () => [...inCartProductIds, ...excludedProductIds],
+    [inCartProductIds, excludedProductIds]
+  );
 
   const prioritySignals: BuddyPrioritySignals = useMemo(
     () => ({
@@ -316,7 +336,9 @@ export function BrewBuddy() {
       clearanceBadgeText,
       bestsellerIds,
       spotlightIds,
-      excludeProductIds: inCartProductIds,
+      upsellProductIds: remoteBuddy?.upsellProductIds ?? [],
+      excludeProductIds: allExcludedProductIds,
+      excludedCategoryIds,
       tonePreset: remoteBuddy?.tonePreset,
     }),
     [
@@ -325,14 +347,35 @@ export function BrewBuddy() {
       clearanceBadgeText,
       bestsellerIds,
       spotlightIds,
-      inCartProductIds,
+      remoteBuddy?.upsellProductIds,
+      allExcludedProductIds,
+      excludedCategoryIds,
       remoteBuddy?.tonePreset,
     ]
   );
 
+  const currentTimeSlot = useMemo(() => {
+    const h = new Date().getHours();
+    if (h >= 6 && h <= 11) return 'morning';
+    if (h >= 12 && h <= 16) return 'afternoon';
+    if (h >= 17 && h <= 21) return 'evening';
+    return 'latenight';
+  }, []);
+
   const timeSuggestion = useMemo(
-    () => getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig, inCartProductIds),
-    [menuCategories, effectiveSalesConfig, inCartProductIds]
+    () =>
+      getTimeAwareSuggestion(menuCategories, undefined, effectiveSalesConfig, allExcludedProductIds, {
+        excludedCategoryIds,
+        overrideProductIds: remoteBuddy?.timeSlotProductIds?.[currentTimeSlot],
+      }),
+    [
+      menuCategories,
+      effectiveSalesConfig,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      remoteBuddy?.timeSlotProductIds,
+      currentTimeSlot,
+    ]
   );
 
   const spotlightRec = useMemo(
@@ -348,25 +391,65 @@ export function BrewBuddy() {
         3,
         demandingSeed,
         demandingIds,
-        inCartProductIds
+        allExcludedProductIds,
+        {
+          excludedCategoryIds,
+          strictPriorityOnly: adminDemandingIds.length > 0 && !mixAutoBestsellersInTrending,
+        }
       ),
-    [menuCategories, effectiveSalesConfig, demandingSeed, demandingIds, inCartProductIds]
+    [
+      menuCategories,
+      effectiveSalesConfig,
+      demandingSeed,
+      demandingIds,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      adminDemandingIds.length,
+      mixAutoBestsellersInTrending,
+    ]
   );
 
   const moodRecs = useMemo(
     () =>
       selectedMood
-        ? getMoodRecommendations(menuCategories, selectedMood, 2, inCartProductIds)
+        ? getMoodRecommendations(menuCategories, selectedMood, 3, allExcludedProductIds, {
+            excludedCategoryIds,
+            overrideProductIds: remoteBuddy?.moodProductIds?.[selectedMood],
+          })
         : [],
-    [menuCategories, selectedMood, inCartProductIds]
+    [menuCategories, selectedMood, allExcludedProductIds, excludedCategoryIds, remoteBuddy?.moodProductIds]
   );
 
   const objectionRecs = useMemo(
     () =>
       selectedFilter
-        ? getObjectionFilteredRecommendations(menuCategories, selectedFilter, 3, inCartProductIds)
+        ? getObjectionFilteredRecommendations(menuCategories, selectedFilter, 3, allExcludedProductIds, {
+            excludedCategoryIds,
+            overrideProductIds: remoteBuddy?.filterProductIds?.[selectedFilter],
+          })
         : [],
-    [menuCategories, selectedFilter, inCartProductIds]
+    [
+      menuCategories,
+      selectedFilter,
+      allExcludedProductIds,
+      excludedCategoryIds,
+      remoteBuddy?.filterProductIds,
+    ]
+  );
+
+  const groupPlanOpts = useMemo(
+    () => ({
+      excludedCategoryIds,
+      excludedProductIds,
+      groupDrinkProductIds: remoteBuddy?.groupDrinkProductIds,
+      groupTreatProductIds: remoteBuddy?.groupTreatProductIds,
+    }),
+    [
+      excludedCategoryIds,
+      excludedProductIds,
+      remoteBuddy?.groupDrinkProductIds,
+      remoteBuddy?.groupTreatProductIds,
+    ]
   );
 
   const comboPlans = useMemo(
@@ -378,11 +461,12 @@ export function BrewBuddy() {
             n,
             effectiveSalesConfig,
             comboSeeds[n] ?? 0,
-            inCartProductIds
+            inCartProductIds,
+            groupPlanOpts
           )
         )
         .filter((plan): plan is BuddyGroupPlan => plan !== null),
-    [menuCategories, effectiveSalesConfig, comboSeeds, inCartProductIds]
+    [menuCategories, effectiveSalesConfig, comboSeeds, inCartProductIds, groupPlanOpts]
   );
 
   // React to new cart additions with an upsell suggestion
@@ -566,6 +650,7 @@ export function BrewBuddy() {
   const handleAddGroupPlan = useCallback(
     (plan: BuddyGroupPlan) => {
       for (const item of plan.items) {
+        const qty = item.quantity ?? 1;
         addItem({
           productId: item.product.id,
           productName: item.product.name,
@@ -573,11 +658,11 @@ export function BrewBuddy() {
           productVariantId: item.variant.id,
           variantName: item.variant.name,
           unitPrice: item.variant.price,
-          quantity: 1,
+          quantity: qty,
           modifiers: [],
           addedViaBuddy: true,
         });
-        recordBuddyConversion(item.variant.price);
+        recordBuddyConversion(item.variant.price * qty);
       }
       setEmote('excited');
       playBuddySfx('celebrate');
@@ -654,11 +739,25 @@ export function BrewBuddy() {
       playBuddySfx('huddle');
       speakBuddyLine(`Hold on! Calling ${count} buddies to show you our picks!`);
       huddleTimerRef.current = window.setTimeout(() => {
-        const plan = buildGroupPlan(menuCategories, count, effectiveSalesConfig, 0, inCartProductIds);
+        const plan = buildGroupPlan(
+          menuCategories,
+          count,
+          effectiveSalesConfig,
+          0,
+          inCartProductIds,
+          groupPlanOpts
+        );
         finalizePlan(plan);
       }, 1100);
     } else {
-      const plan = buildGroupPlan(menuCategories, 1, effectiveSalesConfig, 0, inCartProductIds);
+      const plan = buildGroupPlan(
+        menuCategories,
+        1,
+        effectiveSalesConfig,
+        0,
+        inCartProductIds,
+        groupPlanOpts
+      );
       finalizePlan(plan);
     }
   };
@@ -701,7 +800,9 @@ export function BrewBuddy() {
     setSelectedFilter(null);
     setEmote('thinking');
     playBuddySfx('pop');
-    const rec = getSurpriseSuggestion(menuCategories, Date.now(), inCartProductIds);
+    const rec = getSurpriseSuggestion(menuCategories, Date.now(), allExcludedProductIds, {
+      excludedCategoryIds,
+    });
     setSurpriseRec(rec);
     if (rec) {
       setEmote('whisper');
@@ -1231,7 +1332,8 @@ export function BrewBuddy() {
                                 groupPlan.peopleCount,
                                 effectiveSalesConfig,
                                 nextSeed,
-                                inCartProductIds
+                                inCartProductIds,
+                                groupPlanOpts
                               );
                               if (refreshed) setGroupPlan(refreshed);
                               playBuddySfx('pop');
@@ -1259,10 +1361,13 @@ export function BrewBuddy() {
                                 name={item.product.name}
                                 className="h-7 w-7 rounded-lg"
                               />
-                              <span className="truncate font-medium text-pink-950">{item.product.name}</span>
+                              <span className="truncate font-medium text-pink-950">
+                                {(item.quantity ?? 1) > 1 ? `${item.quantity}x ` : ''}
+                                {item.product.name}
+                              </span>
                             </div>
                             <span className="shrink-0 text-pink-900/80">
-                              Rs. {item.variant.price}
+                              Rs. {item.variant.price * (item.quantity ?? 1)}
                             </span>
                           </li>
                         ))}
@@ -1439,7 +1544,10 @@ export function BrewBuddy() {
                               name={item.product.name}
                               className="h-5 w-5 rounded"
                             />
-                            <span className="truncate max-w-[130px]">{item.product.name}</span>
+                            <span className="truncate max-w-[130px]">
+                              {(item.quantity ?? 1) > 1 ? `${item.quantity}x ` : ''}
+                              {item.product.name}
+                            </span>
                           </span>
                         ))}
                       </div>

@@ -21,6 +21,7 @@ export interface BuddyRecommendation {
   badge: string;
   pitch: string;
   reasonTag: 'spotlight' | 'demanding' | 'upsell' | 'mood' | 'time' | 'surprise';
+  quantity?: number;
 }
 
 export interface VariantUpgradePitch {
@@ -184,7 +185,8 @@ function toRecommendation(
   entry: CatalogEntry,
   badge: string,
   pitch: string,
-  reasonTag: BuddyRecommendation['reasonTag']
+  reasonTag: BuddyRecommendation['reasonTag'],
+  quantity = 1
 ): BuddyRecommendation {
   return {
     id: `${reasonTag}-${entry.product.id}-${entry.variant.id}`,
@@ -194,6 +196,7 @@ function toRecommendation(
     badge,
     pitch,
     reasonTag,
+    quantity,
   };
 }
 
@@ -721,14 +724,26 @@ export function getCartUpsellSuggestion(
   return toRecommendation(target, 'Smart Add-On', pitch, 'upsell');
 }
 
+export interface BuddyGroupPlanOpts {
+  excludedCategoryIds?: Iterable<string>;
+  excludedProductIds?: Iterable<string>;
+  groupDrinkProductIds?: string[];
+  groupTreatProductIds?: string[];
+}
+
 export function buildGroupPlan(
   categories: WebsiteCategoryDTO[],
   peopleCount: number,
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   variantSeed = 0,
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyGroupPlanOpts
 ): BuddyGroupPlan | null {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return null;
 
   const safePeople = Math.max(1, Math.min(8, Math.floor(peopleCount)));
@@ -736,50 +751,79 @@ export function buildGroupPlan(
     config.comboBoxes.find((b) => safePeople >= b.minPeople && safePeople <= b.maxPeople) ??
     config.comboBoxes[config.comboBoxes.length - 1];
 
-  const desiredCount = Math.min(Math.max(safePeople, 2), Math.min(4, catalog.length));
-  const drinks = matchByKeywords(catalog, config.drinkKeywords);
-  const sweets = matchByKeywords(catalog, config.dessertKeywords);
+  const customDrinkSet = new Set(opts?.groupDrinkProductIds ?? []);
+  const customDrinks =
+    customDrinkSet.size > 0 ? catalog.filter((c) => customDrinkSet.has(c.product.id)) : [];
+  const drinks =
+    customDrinks.length > 0 ? customDrinks : matchByKeywords(catalog, config.drinkKeywords);
+
+  const customTreatSet = new Set(opts?.groupTreatProductIds ?? []);
+  const customTreats =
+    customTreatSet.size > 0 ? catalog.filter((c) => customTreatSet.has(c.product.id)) : [];
+  const sweets =
+    customTreats.length > 0 ? customTreats : matchByKeywords(catalog, config.dessertKeywords);
+
   const keywordMatches = combo ? matchByKeywords(catalog, combo.itemKeywords) : [];
 
   const seed = Math.abs(Math.floor(variantSeed));
-  const picked: CatalogEntry[] = [];
+  const picked: Array<{ entry: CatalogEntry; quantity: number }> = [];
   const pickedIds = new Set<string>();
 
-  const pickFromPool = (pool: CatalogEntry[], shift: number) => {
-    if (pool.length === 0) return;
+  const pickUniqueFromPool = (pool: CatalogEntry[], shift: number, quantity = 1): boolean => {
+    if (pool.length === 0) return false;
     const start = (seed + shift) % pool.length;
     for (let i = 0; i < pool.length; i++) {
       const candidate = pool[(start + i) % pool.length];
       if (!pickedIds.has(candidate.product.id)) {
         pickedIds.add(candidate.product.id);
-        picked.push(candidate);
-        return;
+        picked.push({ entry: candidate, quantity });
+        return true;
       }
     }
+    return false;
   };
 
-  // Guarantee at least one beverage + one sweet treat (cookie/cake/ice cream) when available
-  pickFromPool(drinks, 0);
-  pickFromPool(sweets, 0);
-
-  const fallbackPool = [
-    ...keywordMatches,
-    ...catalog.filter((c) => !keywordMatches.some((m) => m.product.id === c.product.id)),
-  ];
-  for (let shift = 0; picked.length < desiredCount && shift < fallbackPool.length; shift++) {
-    pickFromPool(fallbackPool, shift);
+  // Scale drinks to match peopleCount (1 for solo, 2 for duo, etc.)
+  const maxDistinctDrinks = Math.min(safePeople, Math.min(3, drinks.length));
+  if (maxDistinctDrinks > 0) {
+    const baseQty = Math.floor(safePeople / maxDistinctDrinks);
+    let remainder = safePeople % maxDistinctDrinks;
+    for (let d = 0; d < maxDistinctDrinks; d++) {
+      const qty = baseQty + (remainder > 0 ? 1 : 0);
+      if (remainder > 0) remainder--;
+      pickUniqueFromPool(drinks, d, qty);
+    }
   }
 
-  const items = picked.slice(0, desiredCount).map((entry) =>
+  // Pick 1 treat for 1-2 people, or up to 2 treats for 3+ people
+  const targetTreatSlots = safePeople >= 3 ? Math.min(2, sweets.length) : Math.min(1, sweets.length);
+  for (let t = 0; t < targetTreatSlots; t++) {
+    pickUniqueFromPool(sweets, t, 1);
+  }
+
+  // Fallback if catalog has neither drinks nor sweets
+  if (picked.length === 0) {
+    const fallbackPool = [
+      ...keywordMatches,
+      ...catalog.filter((c) => !keywordMatches.some((m) => m.product.id === c.product.id)),
+    ];
+    const targetFallback = Math.min(Math.max(safePeople, 2), fallbackPool.length);
+    for (let shift = 0; picked.length < targetFallback && shift < fallbackPool.length; shift++) {
+      pickUniqueFromPool(fallbackPool, shift, 1);
+    }
+  }
+
+  const items = picked.map(({ entry, quantity }) =>
     toRecommendation(
       entry,
       `For ${safePeople}`,
       `Picked for your group of ${safePeople}!`,
-      'spotlight'
+      'spotlight',
+      quantity
     )
   );
 
-  const totalPrice = items.reduce((sum, item) => sum + item.variant.price, 0);
+  const totalPrice = items.reduce((sum, item) => sum + item.variant.price * (item.quantity ?? 1), 0);
   const perPersonPrice = Math.round(totalPrice / safePeople);
 
   return {
