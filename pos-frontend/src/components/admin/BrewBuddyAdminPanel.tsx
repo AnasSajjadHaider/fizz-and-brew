@@ -13,6 +13,12 @@ import {
   BadgePercent,
   Clock,
   Truck,
+  Ban,
+  Coffee,
+  CupSoda,
+  Filter,
+  Users,
+  ShoppingBag,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import {
@@ -38,7 +44,15 @@ type ProductListField =
   | 'highMarginProductIds'
   | 'clearanceProductIds'
   | 'spotlightProductIds'
-  | 'mostDemandingProductIds';
+  | 'mostDemandingProductIds'
+  | 'excludedProductIds'
+  | 'groupDrinkProductIds'
+  | 'groupTreatProductIds'
+  | 'upsellProductIds';
+
+type NestedMapField = 'moodProductIds' | 'filterProductIds' | 'timeSlotProductIds';
+
+type ControlTab = 'trending' | 'exclusions' | 'moods' | 'filters' | 'combos';
 
 const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
   enabled: true,
@@ -51,6 +65,15 @@ const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
   clearanceBadgeText: 'Fresh Batch',
   tonePreset: 'FRIENDLY',
   maxNudgesPerSession: 6,
+  excludedCategoryIds: [],
+  excludedProductIds: [],
+  mixAutoBestsellersInTrending: false,
+  moodProductIds: { coffee: [], fizz: [], sweet: [], savory: [] },
+  filterProductIds: { under500: [], notTooSweet: [], caffeineFree: [] },
+  timeSlotProductIds: { morning: [], afternoon: [], evening: [], latenight: [] },
+  groupDrinkProductIds: [],
+  groupTreatProductIds: [],
+  upsellProductIds: [],
 };
 
 const TONE_PRESET_OPTIONS: Array<{ value: BuddyTonePreset; label: string }> = [
@@ -127,6 +150,7 @@ export const BrewBuddyAdminPanel: React.FC = () => {
   const [pickerCategoryId, setPickerCategoryId] = useState<string>('ALL');
   const [flatDeliveryFee, setFlatDeliveryFee] = useState<number>(0);
   const [buddyConfig, setBuddyConfig] = useState<BuddyRemoteConfigDTO>(DEFAULT_REMOTE_CONFIG);
+  const [controlTab, setControlTab] = useState<ControlTab>('trending');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadAll = useCallback(async (selectedDays: number) => {
@@ -153,6 +177,29 @@ export const BrewBuddyAdminPanel: React.FC = () => {
           clearanceBadgeText: remoteCfg.clearanceBadgeText ?? 'Fresh Batch',
           tonePreset: remoteCfg.tonePreset ?? 'FRIENDLY',
           maxNudgesPerSession: remoteCfg.maxNudgesPerSession ?? 6,
+          excludedCategoryIds: remoteCfg.excludedCategoryIds ?? [],
+          excludedProductIds: remoteCfg.excludedProductIds ?? [],
+          mixAutoBestsellersInTrending: remoteCfg.mixAutoBestsellersInTrending ?? false,
+          moodProductIds: {
+            coffee: remoteCfg.moodProductIds?.coffee ?? [],
+            fizz: remoteCfg.moodProductIds?.fizz ?? [],
+            sweet: remoteCfg.moodProductIds?.sweet ?? [],
+            savory: remoteCfg.moodProductIds?.savory ?? [],
+          },
+          filterProductIds: {
+            under500: remoteCfg.filterProductIds?.under500 ?? [],
+            notTooSweet: remoteCfg.filterProductIds?.notTooSweet ?? [],
+            caffeineFree: remoteCfg.filterProductIds?.caffeineFree ?? [],
+          },
+          timeSlotProductIds: {
+            morning: remoteCfg.timeSlotProductIds?.morning ?? [],
+            afternoon: remoteCfg.timeSlotProductIds?.afternoon ?? [],
+            evening: remoteCfg.timeSlotProductIds?.evening ?? [],
+            latenight: remoteCfg.timeSlotProductIds?.latenight ?? [],
+          },
+          groupDrinkProductIds: remoteCfg.groupDrinkProductIds ?? [],
+          groupTreatProductIds: remoteCfg.groupTreatProductIds ?? [],
+          upsellProductIds: remoteCfg.upsellProductIds ?? [],
         });
       }
       const cats: SimpleCategory[] = (menu.categories ?? []).map((cat: any) => ({
@@ -198,6 +245,32 @@ export const BrewBuddyAdminPanel: React.FC = () => {
       return {
         ...prev,
         [field]: exists ? list.filter((id) => id !== productId) : [...list, productId],
+      };
+    });
+  };
+
+  const toggleExcludedCategoryId = (categoryId: string) => {
+    setBuddyConfig((prev) => {
+      const list = prev.excludedCategoryIds ?? [];
+      const exists = list.includes(categoryId);
+      return {
+        ...prev,
+        excludedCategoryIds: exists ? list.filter((id) => id !== categoryId) : [...list, categoryId],
+      };
+    });
+  };
+
+  const toggleNestedProductId = (mapField: NestedMapField, key: string, productId: string) => {
+    setBuddyConfig((prev) => {
+      const currentMap = (prev[mapField] ?? {}) as Record<string, string[] | undefined>;
+      const list = currentMap[key] ?? [];
+      const exists = list.includes(productId);
+      return {
+        ...prev,
+        [mapField]: {
+          ...currentMap,
+          [key]: exists ? list.filter((id) => id !== productId) : [...list, productId],
+        },
       };
     });
   };
@@ -554,8 +627,32 @@ export const BrewBuddyAdminPanel: React.FC = () => {
           </div>
         </div>
 
+        {/* Control Section Tabs */}
+        <div className="pt-2 border-t border-cafe-border/70 flex flex-wrap gap-1.5">
+          {[
+            { id: 'trending' as ControlTab, label: 'Trending & Spotlight' },
+            { id: 'exclusions' as ControlTab, label: `Exclusions (${(buddyConfig.excludedCategoryIds?.length ?? 0) + (buddyConfig.excludedProductIds?.length ?? 0)})` },
+            { id: 'moods' as ControlTab, label: 'Mood Buttons (Fizz/Coffee/Sweet/Savory)' },
+            { id: 'filters' as ControlTab, label: 'Quick Filters (Under 500 / Dietary)' },
+            { id: 'combos' as ControlTab, label: 'Group Combos, Upsells & Time' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setControlTab(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                controlTab === tab.id
+                  ? 'bg-cafe-black text-cafe-bg border-cafe-black'
+                  : 'bg-white text-cafe-black border-cafe-border hover:bg-cafe-hover'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {/* Shared Search & Category Filter for Product Pickers */}
-        <div className="pt-2 border-t border-cafe-border/70 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-cafe-grey" />
             <input
@@ -580,43 +677,249 @@ export const BrewBuddyAdminPanel: React.FC = () => {
           </select>
         </div>
 
-        <ProductPickerSection
-          title="High-Margin Push"
-          subtitle="Prioritized first in Buddy recommendations"
-          icon={<BadgePercent size={13} className="text-emerald-700" />}
-          selectedIds={buddyConfig.highMarginProductIds ?? []}
-          products={filteredProducts}
-          activeClassName="bg-emerald-700 text-white border-emerald-700"
-          onToggle={(id) => toggleProductId('highMarginProductIds', id)}
-        />
+        {controlTab === 'trending' && (
+          <div className="space-y-4">
+            <ProductPickerSection
+              title="High-Margin Push"
+              subtitle="Prioritized first in Buddy Spotlight"
+              icon={<BadgePercent size={13} className="text-emerald-700" />}
+              selectedIds={buddyConfig.highMarginProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-emerald-700 text-white border-emerald-700"
+              onToggle={(id) => toggleProductId('highMarginProductIds', id)}
+            />
 
-        <ProductPickerSection
-          title="Clearance Push"
-          subtitle={`Shown with "${(buddyConfig.clearanceBadgeText ?? '').trim() || 'Fresh Batch'}" badge`}
-          icon={<Clock size={13} className="text-rose-700" />}
-          selectedIds={buddyConfig.clearanceProductIds ?? []}
-          products={filteredProducts}
-          activeClassName="bg-rose-600 text-white border-rose-600"
-          onToggle={(id) => toggleProductId('clearanceProductIds', id)}
-        />
+            <ProductPickerSection
+              title="Clearance Push"
+              subtitle={`Shown with "${(buddyConfig.clearanceBadgeText ?? '').trim() || 'Fresh Batch'}" badge`}
+              icon={<Clock size={13} className="text-rose-700" />}
+              selectedIds={buddyConfig.clearanceProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-rose-600 text-white border-rose-600"
+              onToggle={(id) => toggleProductId('clearanceProductIds', id)}
+            />
 
-        <ProductPickerSection
-          title="Push / Spotlight Items"
-          icon={<Sparkles size={13} />}
-          selectedIds={buddyConfig.spotlightProductIds}
-          products={filteredProducts}
-          activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
-          onToggle={(id) => toggleProductId('spotlightProductIds', id)}
-        />
+            <ProductPickerSection
+              title="Push / Spotlight Items"
+              subtitle="Shown as Barista's Pick when High-Margin/Clearance are empty"
+              icon={<Sparkles size={13} />}
+              selectedIds={buddyConfig.spotlightProductIds}
+              products={filteredProducts}
+              activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+              onToggle={(id) => toggleProductId('spotlightProductIds', id)}
+            />
 
-        <ProductPickerSection
-          title="Most Demanding Items"
-          icon={<Flame size={13} />}
-          selectedIds={buddyConfig.mostDemandingProductIds}
-          products={filteredProducts}
-          activeClassName="bg-amber-600 text-white border-amber-600"
-          onToggle={(id) => toggleProductId('mostDemandingProductIds', id)}
-        />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-cafe-grey">
+                  When items are selected below, Buddy shows ONLY these in Trending unless auto-mixing is enabled.
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-cafe-black cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(buddyConfig.mixAutoBestsellersInTrending)}
+                    onChange={(e) =>
+                      setBuddyConfig((prev) => ({
+                        ...prev,
+                        mixAutoBestsellersInTrending: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 accent-cafe-black"
+                  />
+                  <span>Also mix auto-bestsellers into Trending</span>
+                </label>
+              </div>
+              <ProductPickerSection
+                title="Most Demanding / Trending Items"
+                icon={<Flame size={13} />}
+                selectedIds={buddyConfig.mostDemandingProductIds}
+                products={filteredProducts}
+                activeClassName="bg-amber-600 text-white border-amber-600"
+                onToggle={(id) => toggleProductId('mostDemandingProductIds', id)}
+              />
+            </div>
+          </div>
+        )}
+
+        {controlTab === 'exclusions' && (
+          <div className="space-y-4">
+            <div>
+              <p className="text-xs font-bold text-cafe-black flex items-center gap-1.5 mb-2">
+                <Ban size={13} className="text-red-600" />
+                <span>Excluded Categories ({buddyConfig.excludedCategoryIds?.length ?? 0} selected)</span>
+              </p>
+              <p className="text-[11px] text-cafe-grey mb-2">
+                Buddy will NEVER recommend any item from these categories (e.g., Add-ons, Water, Extras) anywhere on the website.
+              </p>
+              <div className="flex flex-wrap gap-1.5 p-2 rounded-xl border border-cafe-border bg-white">
+                {categories.map((cat) => {
+                  const active = (buddyConfig.excludedCategoryIds ?? []).includes(cat.id);
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => toggleExcludedCategoryId(cat.id)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-red-600 text-white border-red-600'
+                          : 'bg-cafe-surface text-cafe-black border-cafe-border hover:bg-cafe-hover'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <ProductPickerSection
+              title="Excluded Individual Products"
+              subtitle="Never recommended by Buddy (e.g., Mineral Water Bottle)"
+              icon={<Ban size={13} className="text-red-600" />}
+              selectedIds={buddyConfig.excludedProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-red-600 text-white border-red-600"
+              onToggle={(id) => toggleProductId('excludedProductIds', id)}
+            />
+          </div>
+        )}
+
+        {controlTab === 'moods' && (
+          <div className="space-y-4">
+            <ProductPickerSection
+              title="Coffee Mood Picks"
+              subtitle="Leave empty for smart coffee fallback"
+              icon={<Coffee size={13} className="text-amber-800" />}
+              selectedIds={buddyConfig.moodProductIds?.coffee ?? []}
+              products={filteredProducts}
+              activeClassName="bg-amber-800 text-white border-amber-800"
+              onToggle={(id) => toggleNestedProductId('moodProductIds', 'coffee', id)}
+            />
+            <ProductPickerSection
+              title="Fizz Mood Picks (Sodas & Mocktails)"
+              subtitle="Coffee/iced lattes are automatically blocked here"
+              icon={<CupSoda size={13} className="text-sky-700" />}
+              selectedIds={buddyConfig.moodProductIds?.fizz ?? []}
+              products={filteredProducts}
+              activeClassName="bg-sky-700 text-white border-sky-700"
+              onToggle={(id) => toggleNestedProductId('moodProductIds', 'fizz', id)}
+            />
+            <ProductPickerSection
+              title="Sweet Mood Picks"
+              subtitle="Leave empty for smart dessert fallback"
+              icon={<Sparkles size={13} className="text-pink-700" />}
+              selectedIds={buddyConfig.moodProductIds?.sweet ?? []}
+              products={filteredProducts}
+              activeClassName="bg-pink-600 text-white border-pink-600"
+              onToggle={(id) => toggleNestedProductId('moodProductIds', 'sweet', id)}
+            />
+            <ProductPickerSection
+              title="Savory Mood Picks"
+              subtitle="Leave empty for smart savory fallback"
+              icon={<Flame size={13} className="text-orange-700" />}
+              selectedIds={buddyConfig.moodProductIds?.savory ?? []}
+              products={filteredProducts}
+              activeClassName="bg-orange-600 text-white border-orange-600"
+              onToggle={(id) => toggleNestedProductId('moodProductIds', 'savory', id)}
+            />
+          </div>
+        )}
+
+        {controlTab === 'filters' && (
+          <div className="space-y-4">
+            <ProductPickerSection
+              title="Under Rs. 500 Picks"
+              subtitle="Water bottles & add-ons are excluded by default; pick exact items here for full control"
+              icon={<Filter size={13} className="text-emerald-700" />}
+              selectedIds={buddyConfig.filterProductIds?.under500 ?? []}
+              products={filteredProducts}
+              activeClassName="bg-emerald-700 text-white border-emerald-700"
+              onToggle={(id) => toggleNestedProductId('filterProductIds', 'under500', id)}
+            />
+            <ProductPickerSection
+              title="Not Too Sweet Picks"
+              icon={<Filter size={13} className="text-slate-700" />}
+              selectedIds={buddyConfig.filterProductIds?.notTooSweet ?? []}
+              products={filteredProducts}
+              activeClassName="bg-slate-800 text-white border-slate-800"
+              onToggle={(id) => toggleNestedProductId('filterProductIds', 'notTooSweet', id)}
+            />
+            <ProductPickerSection
+              title="Caffeine-Free Picks"
+              icon={<Filter size={13} className="text-indigo-700" />}
+              selectedIds={buddyConfig.filterProductIds?.caffeineFree ?? []}
+              products={filteredProducts}
+              activeClassName="bg-indigo-700 text-white border-indigo-700"
+              onToggle={(id) => toggleNestedProductId('filterProductIds', 'caffeineFree', id)}
+            />
+          </div>
+        )}
+
+        {controlTab === 'combos' && (
+          <div className="space-y-4">
+            <ProductPickerSection
+              title="Group Combo Drinks Pool"
+              subtitle="Used for 1, 2, and 3+ people recommendations (2 people = 2 drinks)"
+              icon={<Users size={13} className="text-pink-700" />}
+              selectedIds={buddyConfig.groupDrinkProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-pink-600 text-white border-pink-600"
+              onToggle={(id) => toggleProductId('groupDrinkProductIds', id)}
+            />
+            <ProductPickerSection
+              title="Group Combo Treats Pool"
+              subtitle="Cakes, cookies, brownies & snacks paired with group drinks"
+              icon={<Users size={13} className="text-purple-700" />}
+              selectedIds={buddyConfig.groupTreatProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-purple-700 text-white border-purple-700"
+              onToggle={(id) => toggleProductId('groupTreatProductIds', id)}
+            />
+            <ProductPickerSection
+              title="Cart Upsell / Pairing Picks"
+              subtitle="Suggested inside Cart Drawer & Checkout"
+              icon={<ShoppingBag size={13} className="text-amber-700" />}
+              selectedIds={buddyConfig.upsellProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-amber-700 text-white border-amber-700"
+              onToggle={(id) => toggleProductId('upsellProductIds', id)}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-cafe-border/60">
+              <ProductPickerSection
+                title="Morning Picks (6 AM – 12 PM)"
+                icon={<Clock size={13} />}
+                selectedIds={buddyConfig.timeSlotProductIds?.morning ?? []}
+                products={filteredProducts}
+                activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+                onToggle={(id) => toggleNestedProductId('timeSlotProductIds', 'morning', id)}
+              />
+              <ProductPickerSection
+                title="Afternoon Picks (12 PM – 5 PM)"
+                icon={<Clock size={13} />}
+                selectedIds={buddyConfig.timeSlotProductIds?.afternoon ?? []}
+                products={filteredProducts}
+                activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+                onToggle={(id) => toggleNestedProductId('timeSlotProductIds', 'afternoon', id)}
+              />
+              <ProductPickerSection
+                title="Evening Picks (5 PM – 10 PM)"
+                icon={<Clock size={13} />}
+                selectedIds={buddyConfig.timeSlotProductIds?.evening ?? []}
+                products={filteredProducts}
+                activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+                onToggle={(id) => toggleNestedProductId('timeSlotProductIds', 'evening', id)}
+              />
+              <ProductPickerSection
+                title="Late-Night Picks (10 PM – 6 AM)"
+                icon={<Clock size={13} />}
+                selectedIds={buddyConfig.timeSlotProductIds?.latenight ?? []}
+                products={filteredProducts}
+                activeClassName="bg-cafe-black text-cafe-bg border-cafe-black"
+                onToggle={(id) => toggleNestedProductId('timeSlotProductIds', 'latenight', id)}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="flex justify-end">
           <button
