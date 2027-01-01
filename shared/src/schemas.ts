@@ -428,6 +428,35 @@ export const BuddyRemoteConfigSchema = z.object({
   clearanceBadgeText: z.string().trim().max(40).optional(),
   tonePreset: z.enum(['FRIENDLY', 'CONCISE', 'PLAYFUL', 'PREMIUM']).optional(),
   maxNudgesPerSession: z.number().int().min(1).max(20).optional(),
+  excludedCategoryIds: z.array(z.string().min(1)).max(50).optional(),
+  excludedProductIds: z.array(z.string().min(1)).max(100).optional(),
+  mixAutoBestsellersInTrending: z.boolean().optional(),
+  moodProductIds: z
+    .object({
+      coffee: z.array(z.string().min(1)).max(30).optional(),
+      fizz: z.array(z.string().min(1)).max(30).optional(),
+      sweet: z.array(z.string().min(1)).max(30).optional(),
+      savory: z.array(z.string().min(1)).max(30).optional(),
+    })
+    .optional(),
+  filterProductIds: z
+    .object({
+      under500: z.array(z.string().min(1)).max(30).optional(),
+      notTooSweet: z.array(z.string().min(1)).max(30).optional(),
+      caffeineFree: z.array(z.string().min(1)).max(30).optional(),
+    })
+    .optional(),
+  timeSlotProductIds: z
+    .object({
+      morning: z.array(z.string().min(1)).max(30).optional(),
+      afternoon: z.array(z.string().min(1)).max(30).optional(),
+      evening: z.array(z.string().min(1)).max(30).optional(),
+      latenight: z.array(z.string().min(1)).max(30).optional(),
+    })
+    .optional(),
+  groupDrinkProductIds: z.array(z.string().min(1)).max(50).optional(),
+  groupTreatProductIds: z.array(z.string().min(1)).max(50).optional(),
+  upsellProductIds: z.array(z.string().min(1)).max(50).optional(),
 });
 export type BuddyRemoteConfig = z.infer<typeof BuddyRemoteConfigSchema>;
 

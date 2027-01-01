@@ -331,6 +331,29 @@ export interface BuddyRemoteConfigDTO {
   clearanceBadgeText?: string;
   tonePreset?: BuddyTonePreset;
   maxNudgesPerSession?: number;
+  excludedCategoryIds?: string[];
+  excludedProductIds?: string[];
+  mixAutoBestsellersInTrending?: boolean;
+  moodProductIds?: {
+    coffee?: string[];
+    fizz?: string[];
+    sweet?: string[];
+    savory?: string[];
+  };
+  filterProductIds?: {
+    under500?: string[];
+    notTooSweet?: string[];
+    caffeineFree?: string[];
+  };
+  timeSlotProductIds?: {
+    morning?: string[];
+    afternoon?: string[];
+    evening?: string[];
+    latenight?: string[];
+  };
+  groupDrinkProductIds?: string[];
+  groupTreatProductIds?: string[];
+  upsellProductIds?: string[];
 }
 
 export interface BuddyRoiReportDTO {
