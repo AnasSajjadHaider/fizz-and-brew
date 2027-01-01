@@ -132,14 +132,14 @@ export function BrewBuddy() {
   const [activeTab, setActiveTab] = useState<BuddyTab>('foryou');
   const [emote, setEmote] = useState<BuddyEmote>('idle');
   const [character, setCharacter] = useState<BuddyCharacter>(() => {
-    if (typeof window === 'undefined') return 'classic';
+    if (typeof window === 'undefined') return 'girl';
     try {
       const saved = window.localStorage.getItem(BUDDY_CHARACTER_STORAGE_KEY);
       if (saved === 'classic' || saved === 'waiter' || saved === 'girl') return saved;
     } catch {
       // Ignore storage read errors
     }
-    return 'classic';
+    return 'girl';
   });
   const [isMuted, setIsMuted] = useState(false);
 
@@ -184,6 +184,7 @@ export function BrewBuddy() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1200, h: 800 });
   const [isDragging, setIsDragging] = useState(false);
+  const [swayAngle, setSwayAngle] = useState(0);
   const [showOrbitControls, setShowOrbitControls] = useState(false);
   const [isDashing, setIsDashing] = useState(false);
   const [smokeOrigin, setSmokeOrigin] = useState<{ x: number; y: number; key: number } | null>(null);
@@ -192,6 +193,8 @@ export function BrewBuddy() {
   const huddleTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const dashTimerRef = useRef<number | null>(null);
+  const swayResetTimerRef = useRef<number | null>(null);
+  const lastDragXRef = useRef<number>(0);
   const lastActivityRef = useRef<number>(Date.now());
   const lastDashAtRef = useRef<number>(0);
   const prevItemCountRef = useRef<number>(itemCount);
@@ -211,6 +214,7 @@ export function BrewBuddy() {
       if (huddleTimerRef.current) window.clearTimeout(huddleTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       if (dashTimerRef.current) window.clearTimeout(dashTimerRef.current);
+      if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
     };
   }, []);
 
@@ -886,6 +890,7 @@ export function BrewBuddy() {
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!pos) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    lastDragXRef.current = e.clientX;
     dragStateRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -908,6 +913,16 @@ export function BrewBuddy() {
     }
 
     if (drag.moved) {
+      const stepDx = e.clientX - lastDragXRef.current;
+      lastDragXRef.current = e.clientX;
+      if (Math.abs(stepDx) > 0.5) {
+        const nextAngle = Math.max(-28, Math.min(28, stepDx * 1.6));
+        setSwayAngle(nextAngle);
+        if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
+        swayResetTimerRef.current = window.setTimeout(() => {
+          setSwayAngle(0);
+        }, 110);
+      }
       setPos(clampPos(drag.origX + dx, drag.origY + dy, viewport.w, viewport.h));
     }
   };
@@ -921,6 +936,8 @@ export function BrewBuddy() {
     const wasDragged = drag.moved;
     dragStateRef.current = null;
     setIsDragging(false);
+    if (swayResetTimerRef.current) window.clearTimeout(swayResetTimerRef.current);
+    setSwayAngle(0);
 
     if (!wasDragged) {
       setIsOpen((prev) => {
@@ -1816,7 +1833,18 @@ export function BrewBuddy() {
               className={`group relative flex items-center justify-center touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full ${isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab hover:scale-105'
                 } transition-transform duration-150`}
             >
-              <BrewBuddySvg emote={emote} character={character} isActive={isDragging || isOpen} />
+              <span
+                style={{
+                  transform: `rotate(${swayAngle}deg)`,
+                  transformOrigin: '50% 10%',
+                  transition: isDragging
+                    ? 'transform 90ms ease-out'
+                    : 'transform 560ms cubic-bezier(0.22, 1.45, 0.36, 1)',
+                }}
+                className="inline-flex h-full w-full items-center justify-center"
+              >
+                <BrewBuddySvg emote={emote} character={character} isActive={isDragging || isOpen} />
+              </span>
             </button>
           </div>
         )}
