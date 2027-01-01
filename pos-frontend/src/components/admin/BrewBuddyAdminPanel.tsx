@@ -73,6 +73,12 @@ const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
   timeSlotProductIds: { morning: [], afternoon: [], evening: [], latenight: [] },
   groupDrinkProductIds: [],
   groupTreatProductIds: [],
+  groupPlanCounts: {
+    solo: { drinks: 1, treats: 1 },
+    duo: { drinks: 2, treats: 1 },
+    squad: { drinks: 4, treats: 2 },
+    party: { drinks: 6, treats: 2 },
+  },
   upsellProductIds: [],
 };
 
@@ -199,6 +205,24 @@ export const BrewBuddyAdminPanel: React.FC = () => {
           },
           groupDrinkProductIds: remoteCfg.groupDrinkProductIds ?? [],
           groupTreatProductIds: remoteCfg.groupTreatProductIds ?? [],
+          groupPlanCounts: {
+            solo: {
+              drinks: remoteCfg.groupPlanCounts?.solo?.drinks ?? 1,
+              treats: remoteCfg.groupPlanCounts?.solo?.treats ?? 1,
+            },
+            duo: {
+              drinks: remoteCfg.groupPlanCounts?.duo?.drinks ?? 2,
+              treats: remoteCfg.groupPlanCounts?.duo?.treats ?? 1,
+            },
+            squad: {
+              drinks: remoteCfg.groupPlanCounts?.squad?.drinks ?? 4,
+              treats: remoteCfg.groupPlanCounts?.squad?.treats ?? 2,
+            },
+            party: {
+              drinks: remoteCfg.groupPlanCounts?.party?.drinks ?? 6,
+              treats: remoteCfg.groupPlanCounts?.party?.treats ?? 2,
+            },
+          },
           upsellProductIds: remoteCfg.upsellProductIds ?? [],
         });
       }
@@ -237,6 +261,24 @@ export const BrewBuddyAdminPanel: React.FC = () => {
       return true;
     });
   }, [products, pickerSearch, pickerCategoryId]);
+
+  const updateGroupCount = (
+    tier: 'solo' | 'duo' | 'squad' | 'party',
+    kind: 'drinks' | 'treats',
+    value: number
+  ) => {
+    const clamped = Math.max(0, Math.min(tier === 'party' ? 20 : 12, Math.round(value) || 0));
+    setBuddyConfig((prev) => ({
+      ...prev,
+      groupPlanCounts: {
+        ...prev.groupPlanCounts,
+        [tier]: {
+          ...prev.groupPlanCounts?.[tier],
+          [kind]: clamped,
+        },
+      },
+    }));
+  };
 
   const toggleProductId = (field: ProductListField, productId: string) => {
     setBuddyConfig((prev) => {
@@ -857,6 +899,54 @@ export const BrewBuddyAdminPanel: React.FC = () => {
 
         {controlTab === 'combos' && (
           <div className="space-y-4">
+            <div className="rounded-xl border border-cafe-border bg-white p-3 space-y-2.5">
+              <p className="text-xs font-bold text-cafe-black flex items-center gap-1.5">
+                <Users size={13} className="text-pink-700" />
+                <span>Item Counts per Group Size (Drinks &amp; Treats)</span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {(
+                  [
+                    { key: 'solo', label: '1 Person (Solo)', defD: 1, defT: 1 },
+                    { key: 'duo', label: '2 People (Duo)', defD: 2, defT: 1 },
+                    { key: 'squad', label: '3–4 People (Squad)', defD: 4, defT: 2 },
+                    { key: 'party', label: '5+ People (Group)', defD: 6, defT: 2 },
+                  ] as const
+                ).map((tier) => (
+                  <div
+                    key={tier.key}
+                    className="rounded-xl border border-cafe-border bg-cafe-surface p-2.5 space-y-1.5"
+                  >
+                    <p className="text-[11px] font-bold text-cafe-black">{tier.label}</p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="block">
+                        <span className="text-[10px] font-semibold text-cafe-grey">Drinks</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={tier.key === 'party' ? 20 : 12}
+                          value={buddyConfig.groupPlanCounts?.[tier.key]?.drinks ?? tier.defD}
+                          onChange={(e) => updateGroupCount(tier.key, 'drinks', Number(e.target.value))}
+                          className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10px] font-semibold text-cafe-grey">Treats</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={tier.key === 'party' ? 20 : 12}
+                          value={buddyConfig.groupPlanCounts?.[tier.key]?.treats ?? tier.defT}
+                          onChange={(e) => updateGroupCount(tier.key, 'treats', Number(e.target.value))}
+                          className="w-full h-8 px-2 rounded-lg border border-cafe-border bg-white text-xs font-bold text-cafe-black"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <ProductPickerSection
               title="Group Combo Drinks Pool"
               subtitle="Used for 1, 2, and 3+ people recommendations (2 people = 2 drinks)"

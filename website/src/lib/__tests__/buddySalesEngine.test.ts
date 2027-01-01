@@ -312,5 +312,23 @@ describe('buddySalesEngine', () => {
     expect(customDuo?.items.some((i) => i.product.id === 'p-latte' && (i.quantity ?? 1) === 2)).toBe(true);
     expect(customDuo?.items.some((i) => i.product.id === 'p-brownie')).toBe(true);
   });
+
+  it('honors admin-configured groupPlanCounts for 4 people (squad)', () => {
+    const squad = buildGroupPlan(SAMPLE_CATEGORIES, 4, undefined, 0, undefined, {
+      groupPlanCounts: {
+        squad: { drinks: 4, treats: 3 },
+      },
+    });
+    expect(squad).not.toBeNull();
+    const drinkIds = new Set(['p-latte', 'p-mojito']);
+    const drinkQty = squad!.items
+      .filter((i) => drinkIds.has(i.product.id))
+      .reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    const treatQty = squad!.items
+      .filter((i) => i.product.id === 'p-brownie')
+      .reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    expect(drinkQty).toBe(4);
+    expect(treatQty).toBe(3);
+  });
 });
 

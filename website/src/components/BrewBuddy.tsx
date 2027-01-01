@@ -443,12 +443,14 @@ export function BrewBuddy() {
       excludedProductIds,
       groupDrinkProductIds: remoteBuddy?.groupDrinkProductIds,
       groupTreatProductIds: remoteBuddy?.groupTreatProductIds,
+      groupPlanCounts: remoteBuddy?.groupPlanCounts,
     }),
     [
       excludedCategoryIds,
       excludedProductIds,
       remoteBuddy?.groupDrinkProductIds,
       remoteBuddy?.groupTreatProductIds,
+      remoteBuddy?.groupPlanCounts,
     ]
   );
 

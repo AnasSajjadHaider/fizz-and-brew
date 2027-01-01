@@ -456,6 +456,14 @@ export const BuddyRemoteConfigSchema = z.object({
     .optional(),
   groupDrinkProductIds: z.array(z.string().min(1)).max(50).optional(),
   groupTreatProductIds: z.array(z.string().min(1)).max(50).optional(),
+  groupPlanCounts: z
+    .object({
+      solo: z.object({ drinks: z.number().int().min(0).max(10).optional(), treats: z.number().int().min(0).max(10).optional() }).optional(),
+      duo: z.object({ drinks: z.number().int().min(0).max(10).optional(), treats: z.number().int().min(0).max(10).optional() }).optional(),
+      squad: z.object({ drinks: z.number().int().min(0).max(12).optional(), treats: z.number().int().min(0).max(12).optional() }).optional(),
+      party: z.object({ drinks: z.number().int().min(0).max(20).optional(), treats: z.number().int().min(0).max(20).optional() }).optional(),
+    })
+    .optional(),
   upsellProductIds: z.array(z.string().min(1)).max(50).optional(),
 });
 export type BuddyRemoteConfig = z.infer<typeof BuddyRemoteConfigSchema>;

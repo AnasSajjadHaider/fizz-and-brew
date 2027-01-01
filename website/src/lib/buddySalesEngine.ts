@@ -724,11 +724,19 @@ export function getCartUpsellSuggestion(
   return toRecommendation(target, 'Smart Add-On', pitch, 'upsell');
 }
 
+export interface BuddyGroupPlanCounts {
+  solo?: { drinks?: number; treats?: number };
+  duo?: { drinks?: number; treats?: number };
+  squad?: { drinks?: number; treats?: number };
+  party?: { drinks?: number; treats?: number };
+}
+
 export interface BuddyGroupPlanOpts {
   excludedCategoryIds?: Iterable<string>;
   excludedProductIds?: Iterable<string>;
   groupDrinkProductIds?: string[];
   groupTreatProductIds?: string[];
+  groupPlanCounts?: BuddyGroupPlanCounts;
 }
 
 export function buildGroupPlan(
@@ -783,11 +791,23 @@ export function buildGroupPlan(
     return false;
   };
 
-  // Scale drinks to match peopleCount (1 for solo, 2 for duo, etc.)
-  const maxDistinctDrinks = Math.min(safePeople, Math.min(3, drinks.length));
+  const tierKey =
+    safePeople === 1 ? 'solo' : safePeople === 2 ? 'duo' : safePeople <= 4 ? 'squad' : 'party';
+  const tierRule = opts?.groupPlanCounts?.[tierKey];
+  const targetDrinkQty =
+    typeof tierRule?.drinks === 'number' && tierRule.drinks >= 0 ? tierRule.drinks : safePeople;
+  const defaultTreatQty = safePeople >= 3 ? 2 : 1;
+  const targetTreatQty =
+    typeof tierRule?.treats === 'number' && tierRule.treats >= 0
+      ? tierRule.treats
+      : defaultTreatQty;
+
+  // Scale drinks to match targetDrinkQty (distributed across distinct available drinks)
+  const maxDistinctDrinks =
+    targetDrinkQty > 0 ? Math.min(targetDrinkQty, Math.min(3, drinks.length)) : 0;
   if (maxDistinctDrinks > 0) {
-    const baseQty = Math.floor(safePeople / maxDistinctDrinks);
-    let remainder = safePeople % maxDistinctDrinks;
+    const baseQty = Math.floor(targetDrinkQty / maxDistinctDrinks);
+    let remainder = targetDrinkQty % maxDistinctDrinks;
     for (let d = 0; d < maxDistinctDrinks; d++) {
       const qty = baseQty + (remainder > 0 ? 1 : 0);
       if (remainder > 0) remainder--;
@@ -795,10 +815,17 @@ export function buildGroupPlan(
     }
   }
 
-  // Pick 1 treat for 1-2 people, or up to 2 treats for 3+ people
-  const targetTreatSlots = safePeople >= 3 ? Math.min(2, sweets.length) : Math.min(1, sweets.length);
-  for (let t = 0; t < targetTreatSlots; t++) {
-    pickUniqueFromPool(sweets, t, 1);
+  // Scale treats to match targetTreatQty (distributed across distinct available treats)
+  const maxDistinctTreats =
+    targetTreatQty > 0 ? Math.min(targetTreatQty, Math.min(3, sweets.length)) : 0;
+  if (maxDistinctTreats > 0) {
+    const baseQty = Math.floor(targetTreatQty / maxDistinctTreats);
+    let remainder = targetTreatQty % maxDistinctTreats;
+    for (let t = 0; t < maxDistinctTreats; t++) {
+      const qty = baseQty + (remainder > 0 ? 1 : 0);
+      if (remainder > 0) remainder--;
+      pickUniqueFromPool(sweets, t, qty);
+    }
   }
 
   // Fallback if catalog has neither drinks nor sweets

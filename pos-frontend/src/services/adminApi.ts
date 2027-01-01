@@ -353,6 +353,12 @@ export interface BuddyRemoteConfigDTO {
   };
   groupDrinkProductIds?: string[];
   groupTreatProductIds?: string[];
+  groupPlanCounts?: {
+    solo?: { drinks?: number; treats?: number };
+    duo?: { drinks?: number; treats?: number };
+    squad?: { drinks?: number; treats?: number };
+    party?: { drinks?: number; treats?: number };
+  };
   upsellProductIds?: string[];
 }
 
