@@ -5,7 +5,10 @@ import {
   buildGroupPlan,
   getCartUpsellSuggestion,
   getMoodRecommendations,
+  getMostDemandingSuggestions,
+  getObjectionFilteredRecommendations,
   getSpotlightSuggestion,
+  getTimeAwareSuggestion,
 } from '../buddySalesEngine';
 
 const SAMPLE_CATEGORIES: WebsiteCategoryDTO[] = [
@@ -162,6 +165,121 @@ describe('buddySalesEngine', () => {
     const fizzRecs = getMoodRecommendations(SAMPLE_CATEGORIES, 'fizz', 2);
     expect(fizzRecs.length).toBeGreaterThan(0);
     expect(fizzRecs[0].product.id).toBe('p-mojito');
+  });
+
+  it('never returns coffee or iced latte items under the fizz mood', () => {
+    const withMoreCoffee: WebsiteCategoryDTO[] = [
+      ...SAMPLE_CATEGORIES,
+      {
+        id: 'cat-cold-coffee',
+        name: 'Iced Coffee',
+        sortOrder: 5,
+        products: [
+          {
+            id: 'p-iced-frappe',
+            categoryId: 'cat-cold-coffee',
+            name: 'Coffee Frappe',
+            description: 'Blended espresso frappe',
+            imageUrl: null,
+            isKitchenItem: false,
+            isAvailable: true,
+            variants: [
+              { id: 'v-frappe', productId: 'p-iced-frappe', name: 'Regular', price: 690, isDefault: true, isAvailable: true },
+            ],
+            modifierGroups: [],
+          },
+        ],
+      },
+    ];
+    const fizzRecs = getMoodRecommendations(withMoreCoffee, 'fizz', 5);
+    expect(fizzRecs.map((r) => r.product.id)).toEqual(['p-mojito']);
+  });
+
+  it('excludes water bottles, add-ons, and excluded categories/products from under500 filter', () => {
+    const withWaterAndAddons: WebsiteCategoryDTO[] = [
+      ...SAMPLE_CATEGORIES,
+      {
+        id: 'cat-addons',
+        name: 'Add-ons',
+        sortOrder: 6,
+        products: [
+          {
+            id: 'p-extra-shot',
+            categoryId: 'cat-addons',
+            name: 'Extra Espresso Shot',
+            description: 'Add-on shot',
+            imageUrl: null,
+            isKitchenItem: false,
+            isAvailable: true,
+            variants: [
+              { id: 'v-shot', productId: 'p-extra-shot', name: 'Single', price: 120, isDefault: true, isAvailable: true },
+            ],
+            modifierGroups: [],
+          },
+        ],
+      },
+      {
+        id: 'cat-beverages',
+        name: 'Beverages',
+        sortOrder: 7,
+        products: [
+          {
+            id: 'p-water',
+            categoryId: 'cat-beverages',
+            name: 'Mineral Water Bottle',
+            description: '500ml water',
+            imageUrl: null,
+            isKitchenItem: false,
+            isAvailable: true,
+            variants: [
+              { id: 'v-water', productId: 'p-water', name: '500ml', price: 80, isDefault: true, isAvailable: true },
+            ],
+            modifierGroups: [],
+          },
+        ],
+      },
+    ];
+
+    const recs = getObjectionFilteredRecommendations(withWaterAndAddons, 'under500', 5);
+    const ids = recs.map((r) => r.product.id);
+    expect(ids).not.toContain('p-water');
+    expect(ids).not.toContain('p-extra-shot');
+    expect(ids).toContain('p-brownie');
+    expect(ids).toContain('p-mojito');
+
+    // Explicit category/product exclusions also apply
+    const excludedRecs = getObjectionFilteredRecommendations(withWaterAndAddons, 'under500', 5, undefined, {
+      excludedCategoryIds: ['cat-dessert'],
+    });
+    expect(excludedRecs.map((r) => r.product.id)).not.toContain('p-brownie');
+  });
+
+  it('honors admin-selected mood, filter, timeSlot, and strict trending lists', () => {
+    const trending = getMostDemandingSuggestions(
+      SAMPLE_CATEGORIES,
+      undefined,
+      3,
+      0,
+      ['p-brownie'],
+      undefined,
+      { strictPriorityOnly: true }
+    );
+    expect(trending.map((r) => r.product.id)).toEqual(['p-brownie']);
+
+    const fizzOverride = getMoodRecommendations(SAMPLE_CATEGORIES, 'fizz', 2, undefined, {
+      overrideProductIds: ['p-mojito'],
+    });
+    expect(fizzOverride.map((r) => r.product.id)).toEqual(['p-mojito']);
+
+    const under500Override = getObjectionFilteredRecommendations(SAMPLE_CATEGORIES, 'under500', 3, undefined, {
+      overrideProductIds: ['p-brownie'],
+    });
+    expect(under500Override.map((r) => r.product.id)).toEqual(['p-brownie']);
+
+    const timeOverride = getTimeAwareSuggestion(SAMPLE_CATEGORIES, 9, undefined, undefined, {
+      overrideProductIds: ['p-sandwich'],
+    });
+    expect(timeOverride?.product.id).toBe('p-sandwich');
   });
 });
 

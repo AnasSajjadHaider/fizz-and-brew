@@ -35,8 +35,18 @@ export interface BuddyPrioritySignals {
   clearanceBadgeText?: string;
   bestsellerIds?: string[];
   spotlightIds?: string[];
+  upsellProductIds?: string[];
   excludeProductIds?: Iterable<string>;
+  excludedCategoryIds?: Iterable<string>;
   tonePreset?: BuddyTonePreset;
+}
+
+export interface BuddyEngineFilterOpts {
+  excludedCategoryIds?: Iterable<string>;
+  excludedProductIds?: Iterable<string>;
+  overrideProductIds?: string[];
+  strictPriorityOnly?: boolean;
+  seed?: number;
 }
 
 export interface BuddyGroupPlan {
@@ -65,9 +75,13 @@ const ATTRIBUTION_STORAGE_KEY = 'fizz_brew_buddy_attribution_v1';
 
 const MOOD_KEYWORDS: Record<BuddyMood, string[]> = {
   coffee: ['espresso', 'latte', 'cappuccino', 'americano', 'mocha', 'coffee', 'brew', 'macchiato'],
-  fizz: ['fizz', 'mojito', 'soda', 'cooler', 'frappe', 'iced', 'lemonade', 'mint', 'peach', 'berry'],
+  fizz: ['fizz', 'mojito', 'soda', 'cooler', 'mocktail', 'lemonade', 'spritzer'],
   sweet: ['brownie', 'cake', 'cheesecake', 'cookie', 'waffle', 'donut', 'muffin', 'pastry', 'lotus', 'chocolate'],
   savory: ['sandwich', 'burger', 'wrap', 'panini', 'fries', 'pasta', 'chicken', 'croissant', 'toast'],
+};
+
+const MOOD_EXCLUDE_KEYWORDS: Partial<Record<BuddyMood, string[]>> = {
+  fizz: ['espresso', 'coffee', 'latte', 'cappuccino', 'americano', 'mocha', 'macchiato', 'frappe'],
 };
 
 const TIME_PITCH_MAP: Record<TimeSlot, { badge: string; keywords: string[]; pitch: (name: string) => string }> = {
@@ -104,17 +118,30 @@ function toExcludeSet(excludeProductIds?: Iterable<string>): Set<string> {
   return excludeProductIds ? new Set(excludeProductIds) : new Set<string>();
 }
 
+function mergeExcludeIds(
+  a?: Iterable<string>,
+  b?: Iterable<string>
+): Set<string> {
+  const set = new Set<string>();
+  if (a) for (const id of a) set.add(id);
+  if (b) for (const id of b) set.add(id);
+  return set;
+}
+
 function getAvailableCatalog(
   categories: WebsiteCategoryDTO[],
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  excludedCategoryIds?: Iterable<string>
 ): CatalogEntry[] {
   if (!Array.isArray(categories) || categories.length === 0) return [];
-  const excluded = toExcludeSet(excludeProductIds);
+  const excludedProds = toExcludeSet(excludeProductIds);
+  const excludedCats = toExcludeSet(excludedCategoryIds);
   const entries: CatalogEntry[] = [];
   for (const cat of categories) {
+    if (excludedCats.has(cat.id)) continue;
     if (!Array.isArray(cat.products)) continue;
     for (const prod of cat.products) {
-      if (excluded.has(prod.id)) continue;
+      if (excludedProds.has(prod.id)) continue;
       const variant = pickDefaultVariant(prod);
       if (!variant) continue;
       entries.push({
@@ -197,9 +224,10 @@ export function getSpotlightSuggestion(
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   seed = 0,
   priorityProductIds: string[] = [],
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  excludedCategoryIds?: Iterable<string>
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(categories, excludeProductIds, excludedCategoryIds);
   if (catalog.length === 0) return null;
 
   const idSet = new Set(priorityProductIds);
@@ -227,7 +255,11 @@ export function getPrioritizedSpotlight(
   seed = 0,
   signals: BuddyPrioritySignals = {}
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories, signals.excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    signals.excludeProductIds,
+    signals.excludedCategoryIds
+  );
   if (catalog.length === 0) return null;
 
   const tiers: Array<{ ids: string[]; badge: string; pitch: (name: string) => string }> = [
@@ -263,20 +295,43 @@ export function getPrioritizedSpotlight(
     }
   }
 
-  return getSpotlightSuggestion(categories, config, seed, [], signals.excludeProductIds);
+  return getSpotlightSuggestion(
+    categories,
+    config,
+    seed,
+    [],
+    signals.excludeProductIds,
+    signals.excludedCategoryIds
+  );
 }
 
 export function getTimeAwareSuggestion(
   categories: WebsiteCategoryDTO[],
   hour = new Date().getHours(),
   _config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyEngineFilterOpts
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return null;
 
   const slot = getTimeSlot(hour);
   const rule = TIME_PITCH_MAP[slot];
+
+  if (opts?.overrideProductIds && opts.overrideProductIds.length > 0) {
+    const overrideSet = new Set(opts.overrideProductIds);
+    const overrideMatches = catalog.filter((c) => overrideSet.has(c.product.id));
+    if (overrideMatches.length > 0) {
+      const idx = Math.abs(Math.floor(opts.seed ?? 0)) % overrideMatches.length;
+      const chosen = overrideMatches[idx];
+      return toRecommendation(chosen, rule.badge, rule.pitch(chosen.product.name), 'time');
+    }
+  }
+
   const matches = matchByKeywords(catalog, rule.keywords);
   const chosen = matches[0] ?? catalog[0];
 
@@ -289,13 +344,31 @@ export function getMostDemandingSuggestions(
   limit = 3,
   seed = 0,
   priorityProductIds: string[] = [],
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyEngineFilterOpts
 ): BuddyRecommendation[] {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return [];
 
   const idSet = new Set(priorityProductIds);
   const idMatches = idSet.size > 0 ? catalog.filter((c) => idSet.has(c.product.id)) : [];
+  if (opts?.strictPriorityOnly && idMatches.length > 0) {
+    const offset = Math.abs(Math.floor(seed)) % idMatches.length;
+    const rotated = [...idMatches.slice(offset), ...idMatches.slice(0, offset)];
+    return rotated.slice(0, limit).map((entry, idx) =>
+      toRecommendation(
+        entry,
+        idx === 0 ? 'Most Demanding' : 'Trending Now',
+        `Guests can't stop ordering ${entry.product.name} right now!`,
+        'demanding'
+      )
+    );
+  }
+
   const matches =
     idMatches.length > 0 ? idMatches : matchByKeywords(catalog, config.mostDemandingKeywords);
   const pool = [...matches, ...catalog.filter((c) => !matches.some((m) => m.product.id === c.product.id))];
@@ -316,18 +389,46 @@ export function getMoodRecommendations(
   categories: WebsiteCategoryDTO[],
   mood: BuddyMood,
   limit = 2,
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyEngineFilterOpts
 ): BuddyRecommendation[] {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return [];
 
-  const matches = matchByKeywords(catalog, MOOD_KEYWORDS[mood]);
-  const pool = matches.length > 0 ? matches : catalog;
+  const moodLabel = `${mood.charAt(0).toUpperCase() + mood.slice(1)} Match`;
+
+  if (opts?.overrideProductIds && opts.overrideProductIds.length > 0) {
+    const overrideSet = new Set(opts.overrideProductIds);
+    const overrideMatches = catalog.filter((c) => overrideSet.has(c.product.id));
+    if (overrideMatches.length > 0) {
+      return overrideMatches.slice(0, limit).map((entry) =>
+        toRecommendation(
+          entry,
+          moodLabel,
+          `Matches your ${mood} mood perfectly — ${entry.product.name} (${entry.variant.name}).`,
+          'mood'
+        )
+      );
+    }
+  }
+
+  const excludeKws = MOOD_EXCLUDE_KEYWORDS[mood] ?? [];
+  const safeCatalog =
+    excludeKws.length > 0
+      ? catalog.filter((entry) => !excludeKws.some((kw) => entry.searchText.includes(kw)))
+      : catalog;
+
+  const matches = matchByKeywords(safeCatalog, MOOD_KEYWORDS[mood]);
+  const pool = matches.length > 0 ? matches : safeCatalog;
 
   return pool.slice(0, limit).map((entry) =>
     toRecommendation(
       entry,
-      `${mood.charAt(0).toUpperCase() + mood.slice(1)} Match`,
+      moodLabel,
       `Matches your ${mood} mood perfectly — ${entry.product.name} (${entry.variant.name}).`,
       'mood'
     )
@@ -337,9 +438,14 @@ export function getMoodRecommendations(
 export function getSurpriseSuggestion(
   categories: WebsiteCategoryDTO[],
   seed = Math.floor(Math.random() * 1000),
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyEngineFilterOpts
 ): BuddyRecommendation | null {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return null;
 
   const chosen = catalog[Math.abs(seed) % catalog.length];
@@ -355,13 +461,33 @@ export function getObjectionFilteredRecommendations(
   categories: WebsiteCategoryDTO[],
   filter: BuddyObjectionFilter,
   limit = 3,
-  excludeProductIds?: Iterable<string>
+  excludeProductIds?: Iterable<string>,
+  opts?: BuddyEngineFilterOpts
 ): BuddyRecommendation[] {
-  const catalog = getAvailableCatalog(categories, excludeProductIds);
+  const catalog = getAvailableCatalog(
+    categories,
+    mergeExcludeIds(excludeProductIds, opts?.excludedProductIds),
+    opts?.excludedCategoryIds
+  );
   if (catalog.length === 0) return [];
 
   const rule = OBJECTION_FILTERS.find((f) => f.id === filter);
   if (!rule) return [];
+
+  if (opts?.overrideProductIds && opts.overrideProductIds.length > 0) {
+    const overrideSet = new Set(opts.overrideProductIds);
+    const overrideMatches = catalog.filter((c) => overrideSet.has(c.product.id));
+    if (overrideMatches.length > 0) {
+      return overrideMatches.slice(0, limit).map((entry) =>
+        toRecommendation(
+          entry,
+          rule.label,
+          `${entry.product.name} (${entry.variant.name}) — ${rule.label.toLowerCase()} pick!`,
+          'mood'
+        )
+      );
+    }
+  }
 
   const filtered = catalog.filter((entry) => {
     if (rule.maxPrice !== undefined && entry.variant.price > rule.maxPrice) {
@@ -418,8 +544,26 @@ export function getPairingsForCart(
     for (const id of opts.excludeProductIds) inCartIds.add(id);
   }
 
-  const catalog = getAvailableCatalog(categories, inCartIds);
+  const catalog = getAvailableCatalog(categories, inCartIds, opts?.excludedCategoryIds);
   if (catalog.length === 0 || cartItems.length === 0) return [];
+
+  if (opts?.upsellProductIds && opts.upsellProductIds.length > 0) {
+    const upsellSet = new Set(opts.upsellProductIds);
+    const adminUpsells = rankByPriority(
+      catalog.filter((c) => upsellSet.has(c.product.id)),
+      opts
+    );
+    if (adminUpsells.length > 0) {
+      return adminUpsells.slice(0, limit).map((entry) =>
+        toRecommendation(
+          entry,
+          'Barista Pairing',
+          `Pairs great with your order — add ${entry.product.name} (+Rs. ${entry.variant.price})!`,
+          'upsell'
+        )
+      );
+    }
+  }
 
   const cartText = cartItems.map((i) => i.productName.toLowerCase()).join(' ');
   const results: BuddyRecommendation[] = [];
@@ -484,9 +628,28 @@ export function getCartUpsellSuggestion(
   config: BuddySalesConfig = DEFAULT_BUDDY_SALES_CONFIG,
   opts?: BuddyPrioritySignals & { freeDeliveryThresholdRs?: number }
 ): BuddyRecommendation | null {
-  const inCartIds = new Set(cartItems.map((item) => item.productId));
-  const catalog = getAvailableCatalog(categories, inCartIds);
+  const inCartIds = mergeExcludeIds(
+    cartItems.map((item) => item.productId),
+    opts?.excludeProductIds
+  );
+  const catalog = getAvailableCatalog(categories, inCartIds, opts?.excludedCategoryIds);
   if (catalog.length === 0 || cartItems.length === 0) return null;
+
+  if (opts?.upsellProductIds && opts.upsellProductIds.length > 0) {
+    const upsellSet = new Set(opts.upsellProductIds);
+    const adminUpsells = rankByPriority(
+      catalog.filter((c) => upsellSet.has(c.product.id)),
+      opts
+    );
+    if (adminUpsells[0]) {
+      return toRecommendation(
+        adminUpsells[0],
+        'Barista Pairing',
+        `Complete your order with ${adminUpsells[0].product.name} (+Rs. ${adminUpsells[0].variant.price})!`,
+        'upsell'
+      );
+    }
+  }
 
   const freeDeliveryTarget =
     opts?.freeDeliveryThresholdRs && opts.freeDeliveryThresholdRs > 0
