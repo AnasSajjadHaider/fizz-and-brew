@@ -360,6 +360,9 @@ export interface BuddyRemoteConfigDTO {
     party?: { drinks?: number; treats?: number };
   };
   upsellProductIds?: string[];
+  ambientMessages?: string[];
+  showAmbientProductImages?: boolean;
+  ambientImageProductIds?: string[];
 }
 
 export interface BuddyRoiReportDTO {

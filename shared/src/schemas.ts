@@ -465,6 +465,9 @@ export const BuddyRemoteConfigSchema = z.object({
     })
     .optional(),
   upsellProductIds: z.array(z.string().min(1)).max(50).optional(),
+  ambientMessages: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+  showAmbientProductImages: z.boolean().optional(),
+  ambientImageProductIds: z.array(z.string().min(1)).max(50).optional(),
 });
 export type BuddyRemoteConfig = z.infer<typeof BuddyRemoteConfigSchema>;
 

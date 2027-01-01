@@ -582,15 +582,86 @@ export function BrewBuddy() {
     return () => window.clearInterval(interval);
   }, [isBuddyEnabled, isOpen, isDragging, isTouring, isHuddling, pos !== null, viewport.w, viewport.h, clampPos]);
 
-  // Rotate 2-3 word Gen-Z comic speech bubble above Buddy when closed
+  const ambientSlides = useMemo(() => {
+    const customMsgs = (remoteBuddy?.ambientMessages ?? [])
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0)
+      .map((text) => ({ kind: 'text' as const, text, tab: 'foryou' as BuddyTab }));
+    const textSlides =
+      customMsgs.length > 0
+        ? customMsgs
+        : AMBIENT_BUBBLES.map((b) => ({ kind: 'text' as const, text: b.text, tab: b.tab }));
+
+    if (remoteBuddy?.showAmbientProductImages === false) {
+      return textSlides;
+    }
+
+    const excludedCats = new Set(excludedCategoryIds);
+    const excludedProds = new Set(excludedProductIds);
+    const preferredIds = new Set(remoteBuddy?.ambientImageProductIds ?? []);
+
+    const imageProducts = menuCategories
+      .filter((cat) => !excludedCats.has(cat.id))
+      .flatMap((cat) => cat.products ?? [])
+      .filter(
+        (p) =>
+          p.isAvailable &&
+          !excludedProds.has(p.id) &&
+          Boolean(resolveAssetUrl(p.imageUrl)) &&
+          (preferredIds.size === 0 || preferredIds.has(p.id))
+      );
+
+    if (imageProducts.length === 0) {
+      return textSlides;
+    }
+
+    // Interleave text messages with random product image previews
+    const shuffledImages = [...imageProducts].sort((a, b) => {
+      const ha = (a.id.charCodeAt(0) * 31 + a.name.length) % 97;
+      const hb = (b.id.charCodeAt(0) * 31 + b.name.length) % 97;
+      return ha - hb;
+    });
+
+    const combined: Array<
+      | { kind: 'text'; text: string; tab: BuddyTab }
+      | { kind: 'image'; productId: string; productName: string; imageUrl: string }
+    > = [];
+
+    const maxLen = Math.max(textSlides.length, shuffledImages.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (i < textSlides.length) {
+        combined.push(textSlides[i]);
+      }
+      const imgProd = shuffledImages[i % shuffledImages.length];
+      const resolved = resolveAssetUrl(imgProd.imageUrl);
+      if (resolved) {
+        combined.push({
+          kind: 'image',
+          productId: imgProd.id,
+          productName: imgProd.name,
+          imageUrl: resolved,
+        });
+      }
+    }
+    return combined;
+  }, [
+    remoteBuddy?.ambientMessages,
+    remoteBuddy?.showAmbientProductImages,
+    remoteBuddy?.ambientImageProductIds,
+    excludedCategoryIds,
+    excludedProductIds,
+    menuCategories,
+  ]);
+
+  // Rotate 2-3 word Gen-Z comic speech bubble & product image previews above Buddy when closed
   useEffect(() => {
-    if (!isBuddyEnabled || isOpen || proactiveBubble) return;
+    if (!isBuddyEnabled || isOpen || proactiveBubble || ambientSlides.length === 0) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      setAmbientIndex((prev) => (prev + 1) % AMBIENT_BUBBLES.length);
+      setAmbientIndex((prev) => (prev + 1) % ambientSlides.length);
     }, 4200);
     return () => window.clearInterval(timer);
-  }, [isBuddyEnabled, isOpen, proactiveBubble]);
+  }, [isBuddyEnabled, isOpen, proactiveBubble, ambientSlides.length]);
 
   // 18s idle nudge when cart is empty and popover is closed
   useEffect(() => {
@@ -1021,41 +1092,79 @@ export function BrewBuddy() {
             aria-hidden="true"
           />
         )}
-        {/* Gen-Z Comic Speech Bubble above Buddy when Closed */}
-        {!isOpen && !proactiveBubble && !isDragging && (
-          <button
-            type="button"
-            onClick={() => {
-              const current = AMBIENT_BUBBLES[ambientIndex];
-              setActiveTab(current.tab);
-              setIsOpen(true);
-              setEmote(current.tab === 'trending' ? 'whisper' : 'barista');
-              playBuddySfx('pop');
-              speakBuddyLine(current.text.replace(/[^\w\s?$.!]/g, ''));
-            }}
-            style={{
-              left: `${Math.min(Math.max(12 - pos.x, size / 2 - 92), viewport.w - 196 - pos.x)}px`,
-              ...(openAbove ? { bottom: `${size + 8}px` } : { top: `${size + 8}px` }),
-            }}
-            className="absolute min-w-[164px] sm:min-w-[192px] max-w-[230px] sm:max-w-[260px] whitespace-nowrap rounded-2xl border-2 border-pink-500 bg-pink-50 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-center shadow-[0_0_22px_-4px_rgba(236,72,153,0.52)] text-pink-950 hover:scale-105 transition-transform cursor-pointer"
-            aria-label={`Brew Buddy says: ${AMBIENT_BUBBLES[ambientIndex].text}`}
-          >
-            <span
-              key={ambientIndex}
-              className="block font-body text-xs sm:text-[13px] font-semibold text-pink-950 leading-tight"
+        {/* Gen-Z Comic Speech Bubble & Product Image Preview above Buddy when Closed */}
+        {!isOpen && !proactiveBubble && !isDragging && ambientSlides.length > 0 && (() => {
+          const currentSlide = ambientSlides[ambientIndex % ambientSlides.length];
+          const anchorRight = pos.x + size / 2 > viewport.w / 2;
+          const tailOffset = Math.max(18, Math.round(size / 2) - 5);
+          return (
+            <button
+              type="button"
+              onClick={() => {
+                if (currentSlide.kind === 'image') {
+                  const el = document.querySelector<HTMLElement>(
+                    `[data-buddy-product-id="${currentSlide.productId}"]`
+                  );
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.classList.add('brew-buddy-card-highlight');
+                    window.setTimeout(() => el.classList.remove('brew-buddy-card-highlight'), 2400);
+                  }
+                  setActiveTab('foryou');
+                  setIsOpen(true);
+                  setEmote('excited');
+                  playBuddySfx('pop');
+                  return;
+                }
+                setActiveTab(currentSlide.tab);
+                setIsOpen(true);
+                setEmote(currentSlide.tab === 'trending' ? 'whisper' : 'barista');
+                playBuddySfx('pop');
+                speakBuddyLine(currentSlide.text.replace(/[^\w\s?$.!]/g, ''));
+              }}
+              style={{
+                ...(anchorRight ? { right: '0px' } : { left: '0px' }),
+                ...(openAbove ? { bottom: `${size + 10}px` } : { top: `${size + 10}px` }),
+                maxWidth: `${Math.max(180, viewport.w - 24)}px`,
+              }}
+              className={`absolute rounded-2xl border-2 border-pink-500 bg-pink-50 shadow-[0_0_22px_-4px_rgba(236,72,153,0.52)] text-pink-950 hover:scale-105 transition-transform cursor-pointer ${
+                currentSlide.kind === 'image'
+                  ? 'p-1.5'
+                  : 'min-w-[150px] max-w-[240px] sm:max-w-[260px] px-3 py-1.5 sm:px-3.5 sm:py-2 text-center'
+              }`}
+              aria-label={
+                currentSlide.kind === 'image'
+                  ? `Brew Buddy preview: ${currentSlide.productName}`
+                  : `Brew Buddy says: ${currentSlide.text}`
+              }
             >
-              {AMBIENT_BUBBLES[ambientIndex].text}
-            </span>
-            {/* Speech bubble tail */}
-            <span
-              aria-hidden="true"
-              className={`absolute left-1/2 -translate-x-1/2 h-2.5 w-2.5 rotate-45 bg-pink-50 border-pink-500 ${openAbove
-                ? '-bottom-[6px] border-r-2 border-b-2'
-                : '-top-[6px] border-l-2 border-t-2'
-                }`}
-            />
-          </button>
-        )}
+              {currentSlide.kind === 'image' ? (
+                <img
+                  key={currentSlide.productId}
+                  src={currentSlide.imageUrl}
+                  alt={currentSlide.productName}
+                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-cover block"
+                />
+              ) : (
+                <span
+                  key={ambientIndex}
+                  className="block font-body text-xs sm:text-[13px] font-semibold text-pink-950 leading-tight break-words"
+                >
+                  {currentSlide.text}
+                </span>
+              )}
+              {/* Speech bubble tail pointing to Buddy */}
+              <span
+                aria-hidden="true"
+                style={anchorRight ? { right: `${tailOffset}px` } : { left: `${tailOffset}px` }}
+                className={`absolute h-2.5 w-2.5 rotate-45 bg-pink-50 border-pink-500 ${openAbove
+                  ? '-bottom-[6px] border-r-2 border-b-2'
+                  : '-top-[6px] border-l-2 border-t-2'
+                  }`}
+              />
+            </button>
+          );
+        })()}
 
         {/* Proactive Floating Speech Bubble when Closed */}
         {!isOpen && proactiveBubble && (

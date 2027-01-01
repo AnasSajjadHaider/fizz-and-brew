@@ -48,11 +48,12 @@ type ProductListField =
   | 'excludedProductIds'
   | 'groupDrinkProductIds'
   | 'groupTreatProductIds'
-  | 'upsellProductIds';
+  | 'upsellProductIds'
+  | 'ambientImageProductIds';
 
 type NestedMapField = 'moodProductIds' | 'filterProductIds' | 'timeSlotProductIds';
 
-type ControlTab = 'trending' | 'exclusions' | 'moods' | 'filters' | 'combos';
+type ControlTab = 'trending' | 'exclusions' | 'moods' | 'filters' | 'combos' | 'bubble';
 
 const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
   enabled: true,
@@ -80,6 +81,9 @@ const DEFAULT_REMOTE_CONFIG: BuddyRemoteConfigDTO = {
     party: { drinks: 6, treats: 2 },
   },
   upsellProductIds: [],
+  ambientMessages: [],
+  showAmbientProductImages: true,
+  ambientImageProductIds: [],
 };
 
 const TONE_PRESET_OPTIONS: Array<{ value: BuddyTonePreset; label: string }> = [
@@ -224,6 +228,9 @@ export const BrewBuddyAdminPanel: React.FC = () => {
             },
           },
           upsellProductIds: remoteCfg.upsellProductIds ?? [],
+          ambientMessages: remoteCfg.ambientMessages ?? [],
+          showAmbientProductImages: remoteCfg.showAmbientProductImages ?? true,
+          ambientImageProductIds: remoteCfg.ambientImageProductIds ?? [],
         });
       }
       const cats: SimpleCategory[] = (menu.categories ?? []).map((cat: any) => ({
@@ -331,6 +338,10 @@ export const BrewBuddyAdminPanel: React.FC = () => {
         freeDeliveryThresholdRs: Math.max(0, Number(buddyConfig.freeDeliveryThresholdRs) || 0),
         clearanceBadgeText: (buddyConfig.clearanceBadgeText ?? '').trim().slice(0, 40) || 'Fresh Batch',
         maxNudgesPerSession: Math.min(20, Math.max(1, Math.round(Number(buddyConfig.maxNudgesPerSession) || 6))),
+        ambientMessages: (buddyConfig.ambientMessages ?? [])
+          .map((m) => m.trim().slice(0, 80))
+          .filter((m) => m.length > 0)
+          .slice(0, 30),
       };
 
       await adminApi.updateWebsiteConfig({
@@ -677,6 +688,7 @@ export const BrewBuddyAdminPanel: React.FC = () => {
             { id: 'moods' as ControlTab, label: 'Mood Buttons (Fizz/Coffee/Sweet/Savory)' },
             { id: 'filters' as ControlTab, label: 'Quick Filters (Under 500 / Dietary)' },
             { id: 'combos' as ControlTab, label: 'Group Combos, Upsells & Time' },
+            { id: 'bubble' as ControlTab, label: 'Floating Bubble & Images' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1008,6 +1020,65 @@ export const BrewBuddyAdminPanel: React.FC = () => {
                 onToggle={(id) => toggleNestedProductId('timeSlotProductIds', 'latenight', id)}
               />
             </div>
+          </div>
+        )}
+
+        {controlTab === 'bubble' && (
+          <div className="space-y-4">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-cafe-black cursor-pointer">
+              <input
+                type="checkbox"
+                checked={buddyConfig.showAmbientProductImages !== false}
+                onChange={(e) =>
+                  setBuddyConfig((prev) => ({
+                    ...prev,
+                    showAmbientProductImages: e.target.checked,
+                  }))
+                }
+                className="h-4 w-4 accent-cafe-black"
+              />
+              <span>Show random product image previews in floating bubble above Buddy</span>
+            </label>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-bold text-cafe-black">
+                  Floating Bubble Messages (one per line)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setBuddyConfig((prev) => ({ ...prev, ambientMessages: [] }))}
+                  className="text-[11px] font-semibold text-cafe-grey hover:text-cafe-black underline cursor-pointer"
+                >
+                  Reset to defaults
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={(buddyConfig.ambientMessages ?? []).join('\n')}
+                onChange={(e) =>
+                  setBuddyConfig((prev) => ({
+                    ...prev,
+                    ambientMessages: e.target.value.split('\n'),
+                  }))
+                }
+                placeholder={'Order Buddy — combos & deals!\nTap me! I\'ll pick your order\ni can save you money'}
+                className="w-full p-2.5 rounded-xl border border-cafe-border bg-white text-xs font-medium text-cafe-black focus:outline-hidden focus:border-cafe-black"
+              />
+              <p className="text-[11px] text-cafe-grey mt-1">
+                Leave empty to use default messages. Each line rotates above Buddy on the website.
+              </p>
+            </div>
+
+            <ProductPickerSection
+              title="Floating Image Preview Products (Optional)"
+              subtitle="Leave empty to randomly show all available menu items with images"
+              icon={<Sparkles size={13} className="text-pink-700" />}
+              selectedIds={buddyConfig.ambientImageProductIds ?? []}
+              products={filteredProducts}
+              activeClassName="bg-pink-600 text-white border-pink-600"
+              onToggle={(id) => toggleProductId('ambientImageProductIds', id)}
+            />
           </div>
         )}
 
